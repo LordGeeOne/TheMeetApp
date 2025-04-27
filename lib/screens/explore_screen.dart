@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
-import 'package:the_meet_app/screens/meet_detail_screen.dart';
-import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:intl/intl.dart';
+import '../pages/create_meet/meet_templates_page.dart';
+import '../screens/map_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -48,37 +48,42 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     final meetProvider = Provider.of<MeetProvider>(context);
     final authProvider = Provider.of<AuthProvider>(context);
     final userId = authProvider.user?.uid ?? 'demo-user-1';
-    
+    // Combine upcoming and nearby meets, remove duplicates, and filter
+    final allMeets = [
+      ...meetProvider.upcomingMeets,
+      ...meetProvider.nearbyMeets
+    ];
+    final uniqueMeets = {
+      for (var m in allMeets) m.id: m
+    }.values.toList();
     // Filter meets based on search query and filters
-    final List<Meet> filteredMeets = meetProvider.upcomingMeets
+    final List<Meet> filteredMeets = uniqueMeets
         .where((meet) {
-          // Skip meets created by the user
-          if (meet.creatorId == userId) {
-            return false;
-          }
-          
-          // Search query filter
+          if (meet.creatorId == userId) return false;
           if (_searchQuery.isNotEmpty) {
             return meet.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                 meet.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                 meet.location.toLowerCase().contains(_searchQuery.toLowerCase());
           }
-          
           return true;
         })
         .where((meet) {
-          // Type filter
           if (_selectedType != 'All') {
             return meet.type == _selectedType;
           }
           return true;
         })
         .where((meet) {
-          // Date filter
           if (_selectedDate != null) {
-            return meet.date.year == _selectedDate!.year &&
-                meet.date.month == _selectedDate!.month &&
-                meet.date.day == _selectedDate!.day;
+            return meet.time.year == _selectedDate!.year &&
+                meet.time.month == _selectedDate!.month &&
+                meet.time.day == _selectedDate!.day;
+          }
+          return true;
+        })
+        .where((meet) {
+          if (meet.distance != null) {
+            return meet.distance! <= _maxDistance;
           }
           return true;
         })
@@ -345,11 +350,9 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                 _buildListView(filteredMeets, userId),
                 
                 // Map view
-                MapScreen(
-                  meets: filteredMeets,
-                  userId: userId,
-                  showAppBar: false,
-                ),
+                filteredMeets.isNotEmpty
+                  ? MapScreen(meet: filteredMeets.first)
+                  : const Center(child: Text('No meets to show on map')),
               ],
             ),
           ),
@@ -429,13 +432,28 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
       ),
       child: InkWell(
         onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => MeetDetailScreen(
-                meet: meet,
-                userId: userId,
+          // Show meet details in a dialog or page (no MeetDetailScreen)
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(meet.title),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Type: ${meet.type}'),
+                  Text('Location: ${meet.location}'),
+                  Text('Time: ${meet.getFormattedDate()}'),
+                  Text('Participants: ${meet.participantCount}/${meet.maxParticipants}'),
+                  Text('Description: ${meet.description}'),
+                ],
               ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ],
             ),
           );
         },
@@ -460,10 +478,11 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                     ),
                   ),
                   const Spacer(),
+                  // Date label (replace meet.date)
                   Text(
-                    meet.date.isBefore(DateTime.now().add(const Duration(days: 1)))
+                    meet.time.isBefore(DateTime.now().add(const Duration(days: 1)))
                         ? 'Today'
-                        : DateFormat('MMM d').format(meet.date),
+                        : DateFormat('MMM d').format(meet.time),
                     style: TextStyle(
                       color: Colors.grey[400],
                     ),
@@ -538,13 +557,13 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                   
                   const SizedBox(height: 4),
                   
-                  // Time
+                  // Time (replace getFormattedTime)
                   Row(
                     children: [
                       const Icon(Icons.access_time, size: 16, color: Colors.grey),
                       const SizedBox(width: 4),
                       Text(
-                        meet.getFormattedTime(),
+                        meet.getFormattedDate(),
                         style: TextStyle(
                           color: Colors.grey[400],
                         ),
@@ -617,13 +636,27 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
         action: SnackBarAction(
           label: 'VIEW',
           onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MeetDetailScreen(
-                  meet: meet,
-                  userId: userId,
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(meet.title),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Type: ${meet.type}'),
+                    Text('Location: ${meet.location}'),
+                    Text('Time: ${meet.getFormattedDate()}'),
+                    Text('Participants: ${meet.participantCount}/${meet.maxParticipants}'),
+                    Text('Description: ${meet.description}'),
+                  ],
                 ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Close'),
+                  ),
+                ],
               ),
             );
           },

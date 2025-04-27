@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'create_meet_page.dart';
 
 class MeetTemplatesPage extends StatelessWidget {
   const MeetTemplatesPage({super.key});
@@ -298,26 +299,11 @@ class MeetTemplatesPage extends StatelessWidget {
       );
       return;
     }
-    
-    // Handle other meet types
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Create $meetType Meet'),
-        content: const Text('This would open the meet creation form in the final app. Demo mode only.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context); // Go back to home after "creating" in demo mode
-            },
-            child: const Text('OK'),
-          ),
-        ],
+    // For all other meet types, navigate to CreateMeetPage
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreateMeetPage(meetType: meetType),
       ),
     );
   }

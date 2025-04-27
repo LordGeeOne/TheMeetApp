@@ -845,62 +845,14 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
   
   // Mock direct messages
   final List<Map<String, dynamic>> _mockDirectMessages = [
-    {
-      'id': 'dm1',
-      'senderId': 'demo-user-2',
-      'message': 'Hey there! Are you going to the coffee meetup tomorrow?',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 3)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm2',
-      'senderId': 'demo-user-1',
-      'message': 'Hi! Yes, I'm planning to go. Are you?',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 55)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm3',
-      'senderId': 'demo-user-2',
-      'message': 'Definitely! I've heard great things about it.',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 50)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm4',
-      'senderId': 'demo-user-1',
-      'message': 'Me too. It'll be nice to meet some people on campus.',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 45)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm5',
-      'senderId': 'demo-user-2',
-      'message': 'Absolutely! Do you know who else is coming?',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 40)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm6',
-      'senderId': 'demo-user-1',
-      'message': 'I think there are a few students from the CS department. Should be about 6-8 people total.',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 30)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm7',
-      'senderId': 'demo-user-2',
-      'message': 'Perfect size for a good conversation! Looking forward to it.',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 25)),
-      'isRead': true,
-    },
-    {
-      'id': 'dm8',
-      'senderId': 'demo-user-2',
-      'message': 'Are you going to the coffee meetup tomorrow?',
-      'timestamp': DateTime.now().subtract(const Duration(hours: 2)),
-      'isRead': false,
-    },
+    {'id': 'dm1', 'senderId': 'demo-user-2', 'message': 'Hey there! Are you going to the coffee meetup tomorrow?', 'timestamp': DateTime.now().subtract(const Duration(hours: 3)), 'isRead': true},
+    {'id': 'dm2', 'senderId': 'demo-user-1', 'message': 'Hi! Yes, I\'m planning to go. Are you?', 'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 55)), 'isRead': true},
+    {'id': 'dm3', 'senderId': 'demo-user-2', 'message': 'Definitely! I\'ve heard great things about it.', 'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 50)), 'isRead': true},
+    {'id': 'dm4', 'senderId': 'demo-user-1', 'message': 'Me too. It\'ll be nice to meet some people on campus.', 'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 45)), 'isRead': true},
+    {'id': 'dm5', 'senderId': 'demo-user-2', 'message': 'Absolutely! Do you know who else is coming?', 'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 40)), 'isRead': true},
+    {'id': 'dm6', 'senderId': 'demo-user-1', 'message': 'I think there are a few students from the CS department. Should be about 6-8 people total.', 'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 30)), 'isRead': true},
+    {'id': 'dm7', 'senderId': 'demo-user-2', 'message': 'Perfect size for a good conversation! Looking forward to it.', 'timestamp': DateTime.now().subtract(const Duration(hours: 2, minutes: 25)), 'isRead': true},
+    {'id': 'dm8', 'senderId': 'demo-user-2', 'message': 'Are you going to the coffee meetup tomorrow?', 'timestamp': DateTime.now().subtract(const Duration(hours: 2)), 'isRead': false},
   ];
   
   @override

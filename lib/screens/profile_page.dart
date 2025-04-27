@@ -71,54 +71,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       _bioController.text = _mockUserData['bio'];
     }
     
-    // Demo mode indicator widget
-    final Widget demoModeIndicator = configProvider.isDemo
-      ? Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.amber.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.amber, width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.info_outline, size: 16, color: Colors.amber),
-              const SizedBox(width: 4),
-              const Text(
-                'DEMO',
-                style: TextStyle(
-                  color: Colors.amber,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(width: 2),
-              InkWell(
-                onTap: () {
-                  configProvider.toggleAppMode();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Switched to ${configProvider.isDemo ? 'demo' : 'production'} mode',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                      backgroundColor: Colors.blueGrey,
-                    ),
-                  );
-                },
-                child: const Icon(Icons.swap_horiz, size: 16, color: Colors.amber),
-              ),
-            ],
-          ),
-        )
-      : const SizedBox.shrink();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
         actions: [
-          demoModeIndicator,
           IconButton(
             icon: Icon(_isEditing ? Icons.check : Icons.edit),
             onPressed: () {

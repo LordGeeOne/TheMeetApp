@@ -9,6 +9,7 @@ import 'package:the_meet_app/screens/home_screen.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/models/meet.dart';
+import 'package:the_meet_app/widgets/main_navigation_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -61,7 +62,7 @@ class MyApp extends StatelessWidget {
             initialRoute: authProvider.isAuthenticated ? '/home' : '/login',
             routes: {
               '/login': (context) => const LoginScreen(),
-              '/home': (context) => const HomeScreen(),
+              '/home': (context) => const MainNavigationBar(),
               '/map': (context) {
                 final args = ModalRoute.of(context)!.settings.arguments;
                 if (args is Meet) {

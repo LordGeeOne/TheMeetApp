@@ -19,22 +19,23 @@ class DatabaseService {
     required Map<String, dynamic> requirements,
     Map<String, dynamic>? additionalDetails,
   }) async {
+    // Use dummy values for latitude, longitude, and imageUrl if not provided
+    final double latitude = location['latitude'] ?? 0.0;
+    final double longitude = location['longitude'] ?? 0.0;
+    final String imageUrl = additionalDetails?['imageUrl'] ?? '';
     final meet = Meet(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       type: type,
       title: title,
       description: description,
-      createdBy: 'local_user',
-      createdAt: DateTime.now(),
-      meetTime: meetTime,
-      location: location,
+      location: location['address'] ?? '',
+      latitude: latitude,
+      longitude: longitude,
+      time: meetTime,
       maxParticipants: maxParticipants,
-      currentParticipants: 1,
-      participants: ['local_user'],
-      requirements: requirements,
-      status: 'open',
-      additionalDetails: additionalDetails ?? {},
-      lastUpdated: DateTime.now(),
+      creatorId: 'local_user',
+      participantIds: ['local_user'],
+      imageUrl: imageUrl,
     );
     _meets.add(meet);
     return meet.id;
@@ -42,21 +43,19 @@ class DatabaseService {
 
   Future<void> joinMeet(String meetId) async {
     final meet = _meets.firstWhere((m) => m.id == meetId);
-    if (!meet.participants.contains('local_user')) {
-      meet.participants.add('local_user');
-      meet.currentParticipants++;
+    if (!meet.participantIds.contains('local_user')) {
+      meet.participantIds.add('local_user');
     }
   }
 
   Future<void> leaveMeet(String meetId) async {
     final meet = _meets.firstWhere((m) => m.id == meetId);
-    meet.participants.remove('local_user');
-    meet.currentParticipants--;
+    meet.participantIds.remove('local_user');
   }
 
   Future<Map<String, List<Meet>>> getUserMeetsObjects() async {
-    final created = _meets.where((m) => m.createdBy == 'local_user').toList();
-    final participating = _meets.where((m) => m.participants.contains('local_user')).toList();
+    final created = _meets.where((m) => m.creatorId == 'local_user').toList();
+    final participating = _meets.where((m) => m.participantIds.contains('local_user')).toList();
     return {'created': created, 'participating': participating};
   }
 }
