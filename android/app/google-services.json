@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "593247906957",
+    "project_id": "themeetapp-el",
+    "storage_bucket": "themeetapp-el.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:593247906957:android:f92bec2ffd14d74fcd86c4",
+        "android_client_info": {
+          "package_name": "com.echoless.the_meet_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "593247906957-73r157jbvce3r8e133ibdb0p984il008.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.echoless.the_meet_app",
+            "certificate_hash": "650031ad037a04998af01795df47a638cbef02c9"
+          }
+        },
+        {
+          "client_id": "593247906957-tr1qlfdq5j939gd6m2rvkmn0caet5ini.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNniUsvcE5ik9ps7ZnznoHgWfkg7TwmAo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "593247906957-tr1qlfdq5j939gd6m2rvkmn0caet5ini.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "593247906957-c2atjf3a6dnbdpr6psallp0asbl3vgo0.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.echoless.theMeetApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
