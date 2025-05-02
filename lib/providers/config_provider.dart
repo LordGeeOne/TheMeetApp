@@ -3,28 +3,35 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ConfigProvider with ChangeNotifier {
   bool _isLoading = false;
-  late SharedPreferences _prefs;
+  SharedPreferences? _prefs;
+  bool _isInitialized = false;
+  final bool _isDemo = false;  // Set to false to use real Firebase
   
   bool get isLoading => _isLoading;
-  bool get isDemo => false; // Always return false to keep app in production mode
+  bool get isDemo => _isDemo;
   
   ConfigProvider() {
-    _initSettings();
+    // Don't call any async operations directly in the constructor
   }
   
-  Future<void> _initSettings() async {
+  Future<void> initialize() async {
+    if (_isInitialized) return;
+    
     _isLoading = true;
     notifyListeners();
     
     try {
       _prefs = await SharedPreferences.getInstance();
-      // Always set to production mode
-      await _prefs.setString('app_mode', 'production');
+      
+      // Always use production mode (no demo mode)
+      await _prefs?.setBool('demo_mode', false);
+      
+      _isInitialized = true;
     } catch (e) {
       print('Error initializing settings: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
-    
-    _isLoading = false;
-    notifyListeners();
   }
 }

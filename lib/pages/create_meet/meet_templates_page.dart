@@ -6,14 +6,18 @@ class MeetTemplatesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Get the bottom padding to account for navigation bars
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create a Meet'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
+      body: SafeArea(
+        bottom: true,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 16.0 + bottomPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -26,71 +30,81 @@ class MeetTemplatesPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Select a template to get started quickly, or create a custom meet.',
+                'Select a template as a starting point, then customize it to your needs.',
                 style: TextStyle(
                   color: Colors.grey,
                 ),
               ),
               const SizedBox(height: 24),
               
-              // SPU Safe Walk template
+              // SafeWalk template (previously Safety Meet)
               _buildTemplateCard(
                 context,
-                title: 'SPU Safe Walk',
-                description: 'Request a safety escort for walking to your destination',
+                title: 'SafeWalk',
+                description: 'SPU Students Only: Campus security escorted walks with emergency features',
                 icon: Icons.security,
                 color: Colors.red,
                 onTap: () => _navigateToCreateMeet(context, 'SafeWalk'),
                 isPriority: true,
               ),
               
-              // Study meet template
+              // Academic Meet template
               _buildTemplateCard(
                 context,
-                title: 'Study Group',
-                description: 'Meet others to study together, share knowledge, or work on projects',
+                title: 'Academic Meet',
+                description: 'For study groups, research discussions, tutoring sessions, or academic networking',
                 icon: Icons.school,
                 color: Colors.blue,
-                onTap: () => _navigateToCreateMeet(context, 'Study'),
+                onTap: () => _navigateToCreateMeet(context, 'Academic'),
               ),
               
-              // Coffee meet template
+              // Social Meet template
               _buildTemplateCard(
                 context,
-                title: 'Coffee Chat',
-                description: 'Casual meetup for coffee, conversation, or networking',
-                icon: Icons.coffee,
-                color: Colors.brown,
-                onTap: () => _navigateToCreateMeet(context, 'Coffee'),
+                title: 'Social Meet',
+                description: 'For coffee chats, casual hangouts, networking, or making new friends',
+                icon: Icons.people,
+                color: Colors.purple,
+                onTap: () => _navigateToCreateMeet(context, 'Social'),
               ),
               
-              // Meal meet template
+              // Food & Drinks template
               _buildTemplateCard(
                 context,
-                title: 'Meal Meetup',
-                description: 'Get together for breakfast, lunch, or dinner',
+                title: 'Food & Drinks',
+                description: 'For dining out, potlucks, exploring restaurants, or any food-centered gathering',
                 icon: Icons.restaurant,
                 color: Colors.orange,
-                onTap: () => _navigateToCreateMeet(context, 'Meal'),
+                onTap: () => _navigateToCreateMeet(context, 'Food'),
               ),
               
-              // Activity meet template
+              // Wellness & Activity template
               _buildTemplateCard(
                 context,
-                title: 'Activity/Sports',
-                description: 'Join or organize sports games, hikes, or other activities',
-                icon: Icons.sports_basketball,
+                title: 'Wellness & Activity',
+                description: 'For sports, hiking, fitness, meditation, or any physical or wellness activity',
+                icon: Icons.fitness_center,
                 color: Colors.green,
-                onTap: () => _navigateToCreateMeet(context, 'Activity'),
+                onTap: () => _navigateToCreateMeet(context, 'Wellness'),
+              ),
+              
+              // Event template
+              _buildTemplateCard(
+                context,
+                title: 'Event',
+                description: 'For concerts, games, performances, parties, or any special occasion',
+                icon: Icons.event,
+                color: Colors.amber,
+                onTap: () => _navigateToCreateMeet(context, 'Event'),
               ),
               
               // Custom meet template
               _buildTemplateCard(
                 context,
                 title: 'Custom Meet',
-                description: 'Create a completely custom meet for any purpose',
+                description: 'Start from scratch and create a completely custom meet for any purpose',
                 icon: Icons.add_circle_outline,
-                color: Colors.purple,
+                color: Colors.teal,
                 onTap: () => _navigateToCreateMeet(context, 'Custom'),
               ),
               
@@ -121,7 +135,7 @@ class MeetTemplatesPage extends StatelessWidget {
               ),
               _buildTipItem(
                 icon: Icons.security,
-                text: 'For safety concerns, consider using the SPU Safe Walk option',
+                text: 'For campus safety, use the SafeWalk option (SPU Students only)',
               ),
               
               const SizedBox(height: 30),
@@ -251,24 +265,46 @@ class MeetTemplatesPage extends StatelessWidget {
   }
 
   void _navigateToCreateMeet(BuildContext context, String meetType) {
-    // Special case for SPU Safe Walk
+    // Special case for SafeWalk
     if (meetType == 'SafeWalk') {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('SPU Safe Walk Request'),
-          content: const Column(
+          title: const Text('SPU SafeWalk Service'),
+          content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('In the real app, this would connect you to:'),
-              SizedBox(height: 8),
-              Text('• Campus Safety Officers for escort'),
-              Text('• Real-time tracking during your walk'),
-              Text('• Emergency contact notifications'),
-              SizedBox(height: 16),
-              Text('SPU Safe Walk is available 24/7 on campus', 
-                style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text(
+                'SPU STUDENTS ONLY',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text('SafeWalk service includes:'),
+              const SizedBox(height: 8),
+              const Text('• Campus security notification of your route'),
+              const Text('• Emergency alert by pressing power button 5 times'),
+              const Text('• Real-time location monitoring by security'),
+              const Text('• Priority response to any incidents'),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Icon(Icons.info_outline, size: 16, color: Colors.amber),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Student ID verification required',
+                      style: TextStyle(
+                        fontStyle: FontStyle.italic,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           actions: [
@@ -279,20 +315,19 @@ class MeetTemplatesPage extends StatelessWidget {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Safe Walk request would be submitted in the real app'),
-                    duration: Duration(seconds: 3),
-                    backgroundColor: Colors.red,
+                // Navigate to create form for further customization
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => CreateMeetPage(meetType: meetType),
                   ),
                 );
-                Navigator.pop(context); // Go back to home after "creating" in demo mode
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Request Safe Walk'),
+              child: const Text('Continue to SafeWalk'),
             ),
           ],
         ),

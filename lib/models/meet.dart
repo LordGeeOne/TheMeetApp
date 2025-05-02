@@ -13,7 +13,6 @@ class Meet {
   final String creatorId;
   final List<String> participantIds;
   final String imageUrl;
-  double? distance; // in miles, optional
 
   Meet({
     required this.id,
@@ -28,16 +27,14 @@ class Meet {
     required this.creatorId,
     required this.participantIds,
     required this.imageUrl,
-    this.distance,
   });
 
-  // Factory method to create Meet from Firestore DocumentSnapshot
-  factory Meet.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    final timestamp = data['time'] as Timestamp;
+  // Factory method to create Meet from Map (for Firestore data)
+  factory Meet.fromMap(Map<String, dynamic> data, String id) {
+    final Timestamp timestamp = data['time'] as Timestamp;
     
     return Meet(
-      id: doc.id,
+      id: id,
       title: data['title'] ?? '',
       description: data['description'] ?? '',
       location: data['location'] ?? '',
@@ -49,7 +46,43 @@ class Meet {
       creatorId: data['creatorId'] ?? '',
       participantIds: List<String>.from(data['participantIds'] ?? []),
       imageUrl: data['imageUrl'] ?? '',
-      distance: data['distance']?.toDouble(),
+    );
+  }
+  
+  // Factory method to create Meet from DocumentSnapshot
+  factory Meet.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Meet.fromMap(data, doc.id);
+  }
+
+  // Create a copy of this Meet with some fields replaced
+  Meet copyWith({
+    String? id,
+    String? title,
+    String? description,
+    String? location,
+    double? latitude,
+    double? longitude,
+    DateTime? time,
+    String? type,
+    int? maxParticipants,
+    String? creatorId,
+    List<String>? participantIds,
+    String? imageUrl,
+  }) {
+    return Meet(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      location: location ?? this.location,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      time: time ?? this.time,
+      type: type ?? this.type,
+      maxParticipants: maxParticipants ?? this.maxParticipants,
+      creatorId: creatorId ?? this.creatorId,
+      participantIds: participantIds ?? this.participantIds,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
 
@@ -89,12 +122,6 @@ class Meet {
     }
   }
   
-  // Get formatted distance (e.g., "0.3 miles away")
-  String getFormattedDistance() {
-    if (distance == null) return '';
-    return '$distance miles away';
-  }
-  
   // Get number of participants
   int get participantCount => participantIds.length;
   
@@ -104,10 +131,25 @@ class Meet {
   // Check if a user is the creator
   bool isCreator(String userId) => creatorId == userId;
 
-  // Add currentParticipants getter for compatibility
-  int get currentParticipants => participantIds.length;
-
-  // Add status getter (example: open/closed based on participant count)
+  // Add status getter (open/closed based on participant count)
   String get status =>
       participantIds.length >= maxParticipants ? 'Closed' : 'Open';
+
+  // Helper getter to handle default cover
+  String get displayImageUrl {
+    // If imageUrl is empty or refers to a default cover, return the local asset path
+    if (imageUrl == 'default_cover' || imageUrl.isEmpty || imageUrl.contains('default2.jpg')) {
+      // Using a local asset instead of a remote URL
+      return 'assets/images/meet_images/default.jpg';
+    }
+    return imageUrl;
+  }
+  
+  // Helper to determine if this is an asset path or network image
+  bool get isDefaultImage {
+    return imageUrl == 'default_cover' || imageUrl.isEmpty || imageUrl.contains('default2.jpg') || imageUrl.startsWith('assets/');
+  }
+  
+  // Getter for creator name (temporary until we have proper user data)
+  String get creatorName => 'User $creatorId';
 }

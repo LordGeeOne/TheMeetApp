@@ -51,7 +51,7 @@ class MapScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Participants: ${meet.currentParticipants}',
+                        'Participants: ${meet.participantIds.length}',
                         style: const TextStyle(fontSize: 16),
                       ),
                       const SizedBox(height: 8),

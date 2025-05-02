@@ -4,7 +4,13 @@ import 'package:intl/intl.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/pages/create_meet/meet_templates_page.dart';
+import 'package:the_meet_app/screens/meet_detail_screen.dart';
+import 'package:the_meet_app/screens/all_upcoming_meets_screen.dart';
+import 'package:the_meet_app/screens/explore_screen.dart';
+import 'package:the_meet_app/screens/search_screen.dart';
+import 'package:the_meet_app/screens/notifications_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,201 +20,276 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Refresh meet data when the screen loads
+    Future.microtask(() {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      meetProvider.refreshMeets();
+      userProvider.loadUserMeets();
+    });
+  }
   
   @override
   Widget build(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context);
+    final userProvider = Provider.of<UserProvider>(context);
     final authProvider = Provider.of<AuthProvider>(context);
     final userId = authProvider.user?.uid ?? '';
     
     // Getting upcoming and nearby meets using available properties
-    final upcomingMeets = meetProvider.upcomingMeets
-        .where((meet) => meet.isParticipant(userId))
-        .toList();
+    final upcomingMeets = userProvider.participatingMeets.isNotEmpty 
+      ? userProvider.participatingMeets 
+      : meetProvider.upcomingMeets.where((meet) => meet.isParticipant(userId)).toList();
+    
     final nearbyMeets = meetProvider.nearbyMeets;
     
     final primaryColor = Theme.of(context).colorScheme.primary;
     final accentColor = Theme.of(context).colorScheme.secondary;
     
+    // Show loading indicator if data is still loading
+    if (meetProvider.isLoading && userProvider.isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    
     // Main body content
-    final bodyContent = SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Welcome header with user greeting
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hello, ${authProvider.user?.displayName?.split(' ')[0] ?? 'there'}!',
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+    final bodyContent = RefreshIndicator(
+      onRefresh: () async {
+        // Fix for the Future.wait error - call methods sequentially
+        await meetProvider.refreshMeets();
+        await userProvider.loadUserMeets();
+        return;
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Welcome header with user greeting
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hello, ${userProvider.currentUser?.displayName.split(' ')[0] ?? 'there'}!',
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                Text(
-                  'Find meaningful connections today',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey[400],
+                  Text(
+                    'Find meaningful connections today',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey[400],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          
-          const SizedBox(height: 24),
-          
-          // Quick actions
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildQuickActionButton(
-                  context,
-                  Icons.add_location_alt_rounded,
-                  'Create',
-                  Colors.orangeAccent,
-                  _navigateToCreateMeet,
-                ),
-                _buildQuickActionButton(
-                  context,
-                  Icons.explore,
-                  'Discover',
-                  Colors.blueAccent,
-                  () {},
-                ),
-                _buildQuickActionButton(
-                  context,
-                  Icons.security,
-                  'SafeWalk',
-                  Colors.redAccent,
-                  () {},
-                ),
-                _buildQuickActionButton(
-                  context,
-                  Icons.favorite,
-                  'Saved',
-                  Colors.pinkAccent,
-                  () {},
-                ),
-              ],
+            
+            const SizedBox(height: 24),
+            
+            // Quick actions
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildQuickActionButton(
+                    context,
+                    Icons.add_location_alt_rounded,
+                    'Create',
+                    Colors.orangeAccent,
+                    _navigateToCreateMeet,
+                  ),
+                  _buildQuickActionButton(
+                    context,
+                    Icons.explore,
+                    'Discover',
+                    Colors.blueAccent,
+                    () {
+                      // Navigate to Explore screen
+                      setState(() {
+                        // Navigate to the Explore tab (index 1)
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const ExploreScreen()),
+                        );
+                      });
+                    },
+                  ),
+                  _buildQuickActionButton(
+                    context,
+                    Icons.security,
+                    'SafeWalk',
+                    Colors.redAccent,
+                    () {
+                      // Show SafeWalk feature dialog
+                      _showSafeWalkDialog();
+                    },
+                  ),
+                  _buildQuickActionButton(
+                    context,
+                    Icons.favorite,
+                    'Saved',
+                    Colors.pinkAccent,
+                    () {
+                      // Show saved meets
+                      _showSavedMeetsDialog();
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
 
-          const SizedBox(height: 24),
-          
-          // Upcoming meets section
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Your Upcoming Meets',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+            const SizedBox(height: 24),
+            
+            // Upcoming meets section
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Your Upcoming Meets',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    // View all upcoming meets
-                  },
-                  child: Text(
-                    'View All',
-                    style: TextStyle(color: accentColor),
+                  TextButton(
+                    onPressed: () {
+                      // Show all upcoming meets in a fullscreen view
+                      _navigateToAllUpcomingMeets(upcomingMeets);
+                    },
+                    child: Text(
+                      'View All',
+                      style: TextStyle(color: accentColor),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          SizedBox(
-            height: 200,
-            child: upcomingMeets.isEmpty
-                ? Center(
+            SizedBox(
+              height: 200,
+              child: upcomingMeets.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 48,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No upcoming meets',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[400],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ElevatedButton.icon(
+                            onPressed: _navigateToCreateMeet,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Create Meet'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryColor,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: upcomingMeets.length,
+                      itemBuilder: (context, index) {
+                        final meet = upcomingMeets[index];
+                        return GestureDetector(
+                          onTap: () => _navigateToMeetDetails(meet),
+                          child: _buildUpcomingMeetCard(context, meet),
+                        );
+                      },
+                    ),
+            ),
+            
+            const SizedBox(height: 24),
+            
+            // Nearby meets section
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Happening Near You',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      meetProvider.refreshMeets();
+                    },
+                    child: Text(
+                      'Refresh',
+                      style: TextStyle(color: accentColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            nearbyMeets.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 30.0),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.calendar_today_outlined,
+                          Icons.location_off,
                           size: 48,
                           color: Colors.grey[400],
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'No upcoming meets',
+                          'No meets found nearby',
                           style: TextStyle(
                             fontSize: 16,
                             color: Colors.grey[400],
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        ElevatedButton.icon(
-                          onPressed: _navigateToCreateMeet,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Create Meet'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            foregroundColor: Colors.white,
-                          ),
-                        ),
                       ],
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: upcomingMeets.length,
-                    itemBuilder: (context, index) {
-                      final meet = upcomingMeets[index];
-                      return _buildUpcomingMeetCard(context, meet);
-                    },
                   ),
-          ),
-          
-          const SizedBox(height: 24),
-          
-          // Nearby meets section
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Happening Near You',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    meetProvider.refreshMeets();
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: nearbyMeets.length,
+                  itemBuilder: (context, index) {
+                    final meet = nearbyMeets[index];
+                    return GestureDetector(
+                      onTap: () => _navigateToMeetDetails(meet),
+                      child: _buildNearbyMeetItemFromModel(context, meet),
+                    );
                   },
-                  child: Text(
-                    'Refresh',
-                    style: TextStyle(color: accentColor),
-                  ),
                 ),
-              ],
-            ),
-          ),
-          ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: nearbyMeets.length,
-            itemBuilder: (context, index) {
-              final meet = nearbyMeets[index];
-              return _buildNearbyMeetItemFromModel(context, meet);
-            },
-          ),
-          const SizedBox(height: 16),
-        ],
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
     
@@ -219,11 +300,21 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SearchScreen()),
+              );
+            },
           ),
           IconButton(
             icon: const Icon(Icons.notifications_none_rounded),
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+              );
+            },
           ),
         ],
       ),
@@ -241,6 +332,22 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const MeetTemplatesPage()),
+    );
+  }
+  
+  void _navigateToMeetDetails(Meet meet) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => MeetDetailScreen(meetId: meet.id)),
+    );
+  }
+
+  void _navigateToAllUpcomingMeets(List<Meet> upcomingMeets) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AllUpcomingMeetsScreen(upcomingMeets: upcomingMeets),
+      ),
     );
   }
   
@@ -287,26 +394,29 @@ class _HomeScreenState extends State<HomeScreen> {
       elevation: 2,
       child: SizedBox(
         width: 180,
+        // Removed height constraint to allow the card to size based on content
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
+            // Image section
             Stack(
               children: [
                 SizedBox(
-                  height: 100,
+                  height: 90, // Slightly reduced height to give more space to content
                   width: double.infinity,
-                  child: meet.imageUrl != null && meet.imageUrl.isNotEmpty
-                      ? Image.network(
-                          meet.imageUrl,
+                  child: meet.isDefaultImage
+                      ? Image.asset(
+                          meet.displayImageUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (ctx, error, _) => Container(
-                            color: Colors.grey[300],
-                            child: const Icon(Icons.image_not_supported, size: 40),
-                          ),
                         )
-                      : Container(
-                          color: Colors.grey[300],
-                          child: const Icon(Icons.image, size: 40),
+                      : Image.network(
+                          meet.displayImageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stack) => Container(
+                            color: Colors.grey[300],
+                            child: const Icon(Icons.error, size: 24),
+                          ),
                         ),
                 ),
                 Positioned(
@@ -340,8 +450,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            // Content section - more compact padding
             Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -355,6 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
+                  // Location row
                   Row(
                     children: [
                       const Icon(Icons.location_on, size: 14, color: Colors.grey),
@@ -369,24 +481,28 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  // Time row
                   Row(
                     children: [
                       const Icon(Icons.access_time, size: 14, color: Colors.grey),
                       const SizedBox(width: 4),
-                      Text(
-                        meet.time != null ? meet.time.toString() : '',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      Expanded(
+                        child: Text(
+                          DateFormat('E, h:mm a').format(meet.time),
+                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  // Participants row
                   Row(
                     children: [
                       const Icon(Icons.person, size: 14, color: Colors.grey),
                       const SizedBox(width: 4),
                       Text(
-                        '${meet.participantIds.length}/${meet.maxParticipants} participants',
+                        '${meet.participantIds.length}/${meet.maxParticipants}',
                         style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                       ),
                     ],
@@ -409,24 +525,24 @@ class _HomeScreenState extends State<HomeScreen> {
       clipBehavior: Clip.antiAlias,
       elevation: 1,
       child: InkWell(
-        onTap: () {},
+        onTap: () => _navigateToMeetDetails(meet),
         child: Row(
           children: [
             SizedBox(
               width: 100,
               height: 100,
-              child: meet.imageUrl != null && meet.imageUrl.isNotEmpty
-                  ? Image.network(
-                      meet.imageUrl,
+              child: meet.isDefaultImage
+                  ? Image.asset(
+                      meet.displayImageUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (ctx, error, _) => Container(
-                        color: Colors.grey[300],
-                        child: const Icon(Icons.image_not_supported, size: 40),
-                      ),
                     )
-                  : Container(
-                      color: Colors.grey[300],
-                      child: const Icon(Icons.image, size: 40),
+                  : Image.network(
+                      meet.displayImageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stack) => Container(
+                        color: Colors.grey[300],
+                        child: const Icon(Icons.error, size: 24),
+                      ),
                     ),
             ),
             Expanded(
@@ -496,17 +612,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         const Icon(Icons.access_time, size: 14, color: Colors.grey),
                         const SizedBox(width: 4),
-                        Text(
-                          meet.time != null ? meet.time.toString() : '',
-                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                        ),
-                        const Spacer(),
-                        Text(
-                          meet.distance != null ? '${meet.distance!.toStringAsFixed(1)} mi' : '',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w500,
+                        Expanded(
+                          child: Text(
+                            DateFormat('E, MMM d • h:mm a').format(meet.time),
+                            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -564,5 +675,85 @@ class _HomeScreenState extends State<HomeScreen> {
       default:
         return Colors.blueGrey;
     }
+  }
+
+  // Function to show SafeWalk feature dialog
+  void _showSafeWalkDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('SafeWalk Feature'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.security,
+              size: 64,
+              color: Colors.redAccent,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'SafeWalk helps you get home safely by connecting you with other students walking in the same direction.',
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'This feature will be available in the next update.',
+              style: TextStyle(
+                fontStyle: FontStyle.italic,
+                color: Colors.grey,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Function to show saved meets dialog
+  void _showSavedMeetsDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Saved Meets'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.favorite,
+              size: 64,
+              color: Colors.pinkAccent,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'Save meets you\'re interested in for easier access later.',
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'This feature will be available in the next update.',
+              style: TextStyle(
+                fontStyle: FontStyle.italic,
+                color: Colors.grey,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 }

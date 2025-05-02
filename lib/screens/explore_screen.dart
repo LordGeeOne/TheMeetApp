@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:intl/intl.dart';
-import '../pages/create_meet/meet_templates_page.dart';
 import '../screens/map_screen.dart';
+import '../screens/meet_detail_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -21,7 +22,6 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
   
   // Filter options
   String _selectedType = 'All';
-  double _maxDistance = 5.0; // in miles
   DateTime? _selectedDate;
   
   // List of meet types
@@ -34,6 +34,12 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    
+    // Refresh meet data when the screen loads
+    Future.microtask(() {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      meetProvider.refreshMeets();
+    });
   }
   
   @override
@@ -46,8 +52,19 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context);
+    final userProvider = Provider.of<UserProvider>(context);
     final authProvider = Provider.of<AuthProvider>(context);
-    final userId = authProvider.user?.uid ?? 'demo-user-1';
+    final userId = authProvider.user?.uid ?? '';
+    
+    // Show loading indicator if data is still loading
+    if (meetProvider.isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    
     // Combine upcoming and nearby meets, remove duplicates, and filter
     final allMeets = [
       ...meetProvider.upcomingMeets,
@@ -59,7 +76,6 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     // Filter meets based on search query and filters
     final List<Meet> filteredMeets = uniqueMeets
         .where((meet) {
-          if (meet.creatorId == userId) return false;
           if (_searchQuery.isNotEmpty) {
             return meet.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                 meet.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -78,12 +94,6 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
             return meet.time.year == _selectedDate!.year &&
                 meet.time.month == _selectedDate!.month &&
                 meet.time.day == _selectedDate!.day;
-          }
-          return true;
-        })
-        .where((meet) {
-          if (meet.distance != null) {
-            return meet.distance! <= _maxDistance;
           }
           return true;
         })
@@ -224,50 +234,9 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                         
                         const SizedBox(height: 16),
                         
-                        // Distance and date filters
+                        // Date filter
                         Row(
                           children: [
-                            // Distance filter
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'Distance',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        '${_maxDistance.toStringAsFixed(1)} miles',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey[400],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Slider(
-                                    value: _maxDistance,
-                                    min: 1,
-                                    max: 20,
-                                    divisions: 19,
-                                    label: '${_maxDistance.toStringAsFixed(1)} miles',
-                                    onChanged: (value) {
-                                      setState(() {
-                                        _maxDistance = value;
-                                      });
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                            
-                            const SizedBox(width: 16),
-                            
                             // Date filter
                             Expanded(
                               child: Column(
@@ -343,17 +312,22 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
           
           // Results
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                // List view
-                _buildListView(filteredMeets, userId),
-                
-                // Map view
-                filteredMeets.isNotEmpty
-                  ? MapScreen(meet: filteredMeets.first)
-                  : const Center(child: Text('No meets to show on map')),
-              ],
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await meetProvider.refreshMeets();
+              },
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  // List view
+                  _buildListView(filteredMeets, userId),
+                  
+                  // Map view
+                  filteredMeets.isNotEmpty
+                    ? MapScreen(meet: filteredMeets.first)
+                    : const Center(child: Text('No meets to show on map')),
+                ],
+              ),
             ),
           ),
         ],
@@ -425,6 +399,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     final bool isParticipant = meet.isParticipant(userId);
     
     return Card(
+      elevation: 4,
       margin: const EdgeInsets.only(bottom: 16),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -432,152 +407,227 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
       ),
       child: InkWell(
         onTap: () {
-          // Show meet details in a dialog or page (no MeetDetailScreen)
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text(meet.title),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Type: ${meet.type}'),
-                  Text('Location: ${meet.location}'),
-                  Text('Time: ${meet.getFormattedDate()}'),
-                  Text('Participants: ${meet.participantCount}/${meet.maxParticipants}'),
-                  Text('Description: ${meet.description}'),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Close'),
-                ),
-              ],
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => MeetDetailScreen(meetId: meet.id),
             ),
           );
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header with type icon
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: typeColor.withOpacity(0.2),
-              ),
-              child: Row(
-                children: [
-                  Icon(typeIcon, color: typeColor),
-                  const SizedBox(width: 8),
-                  Text(
-                    meet.type,
-                    style: TextStyle(
-                      color: typeColor,
-                      fontWeight: FontWeight.bold,
+            // Cover Image with Gradient Overlay and Type Badge
+            Stack(
+              children: [
+                // Cover Image
+                SizedBox(
+                  height: 160,
+                  width: double.infinity,
+                  child: meet.isDefaultImage
+                    ? Image.asset(
+                        meet.displayImageUrl,
+                        fit: BoxFit.cover,
+                      )
+                    : Image.network(
+                        meet.displayImageUrl,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            color: typeColor.withOpacity(0.2),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                value: loadingProgress.expectedTotalBytes != null
+                                    ? loadingProgress.cumulativeBytesLoaded / 
+                                      loadingProgress.expectedTotalBytes!
+                                    : null,
+                                color: typeColor,
+                              ),
+                            ),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: typeColor.withOpacity(0.2),
+                            child: Center(
+                              child: Icon(
+                                Icons.broken_image,
+                                size: 48,
+                                color: typeColor,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                ),
+                
+                // Gradient overlay for better text readability
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.7),
+                        ],
+                        stops: const [0.6, 1.0],
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  // Date label (replace meet.date)
-                  Text(
-                    meet.time.isBefore(DateTime.now().add(const Duration(days: 1)))
-                        ? 'Today'
-                        : DateFormat('MMM d').format(meet.time),
-                    style: TextStyle(
-                      color: Colors.grey[400],
+                ),
+                
+                // Type badge
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: typeColor.withOpacity(0.9),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          typeIcon,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          meet.type,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                
+                // Title and host info on the image
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          meet.title,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Hosted by ${meet.creatorName}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.white.withOpacity(0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Capacity indicator
+                Positioned(
+                  top: 16,
+                  left: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.6),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.people,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${meet.participantIds.length}/${meet.maxParticipants}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: meet.participantIds.length >= meet.maxParticipants
+                                ? Colors.red
+                                : Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
             
-            // Meet info
+            // Content area
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title and participant count
+                  // Location and time info
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(
-                          meet.title,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          children: [
+                            Icon(Icons.location_on, size: 16, color: Colors.grey[400]),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                meet.location,
+                                style: TextStyle(color: Colors.grey[400], fontSize: 14),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[800],
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${meet.participantCount}/${meet.maxParticipants}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: meet.participantCount >= meet.maxParticipants
-                                ? Colors.red
-                                : Colors.green,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 8),
-                  
-                  // Location
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 16, color: Colors.grey),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          meet.location,
-                          style: TextStyle(
-                            color: Colors.grey[400],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 4),
-                  
-                  // Time (replace getFormattedTime)
-                  Row(
-                    children: [
-                      const Icon(Icons.access_time, size: 16, color: Colors.grey),
+                      Icon(Icons.access_time, size: 16, color: Colors.grey[400]),
                       const SizedBox(width: 4),
                       Text(
-                        meet.getFormattedDate(),
-                        style: TextStyle(
-                          color: Colors.grey[400],
-                        ),
+                        DateFormat('E, MMM d · h:mm a').format(meet.time),
+                        style: TextStyle(color: Colors.grey[400], fontSize: 14),
                       ),
                     ],
                   ),
                   
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   
                   // Description
                   Text(
                     meet.description,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
+                      height: 1.3,
+                      color: Colors.grey[300],
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -585,82 +635,77 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                   
                   const SizedBox(height: 16),
                   
-                  // Join button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: isParticipant || meet.participantCount >= meet.maxParticipants
-                          ? null
-                          : () {
-                              _joinMeet(meet, userId);
-                            },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        backgroundColor: typeColor,
-                        disabledBackgroundColor: Colors.grey[800],
-                      ),
-                      child: Text(
-                        isParticipant
-                            ? 'Already Joined'
-                            : meet.participantCount >= meet.maxParticipants
-                                ? 'Full'
-                                : 'Join Meet',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
+                  // Action buttons
+                  Row(
+                    children: [
+                      // View Details button
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => MeetDetailScreen(meetId: meet.id),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor: Colors.grey[800],
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: const Text(
+                            'View Details',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      // Join button
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: isParticipant || meet.participantIds.length >= meet.maxParticipants
+                              ? null // Disable if user is already a participant or meet is full
+                              : () {
+                                  // Here you would implement the join functionality
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => MeetDetailScreen(meetId: meet.id),
+                                    ),
+                                  );
+                                },
+                          style: ElevatedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor: typeColor,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            disabledForegroundColor: Colors.white.withOpacity(0.6),
+                            disabledBackgroundColor: Colors.grey.withOpacity(0.3),
+                          ),
+                          child: Text(
+                            isParticipant
+                                ? 'Joined'
+                                : meet.participantIds.length >= meet.maxParticipants
+                                    ? 'Full'
+                                    : 'Join',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-  
-  void _joinMeet(Meet meet, String userId) {
-    // In a real app, this would be an API call
-    // For demo purposes, we'll update it locally
-    setState(() {
-      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
-      meetProvider.joinMeet(meet.id, userId);
-    });
-    
-    // Show confirmation
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('You joined "${meet.title}"'),
-        backgroundColor: Colors.green,
-        action: SnackBarAction(
-          label: 'VIEW',
-          onPressed: () {
-            showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text(meet.title),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Type: ${meet.type}'),
-                    Text('Location: ${meet.location}'),
-                    Text('Time: ${meet.getFormattedDate()}'),
-                    Text('Participants: ${meet.participantCount}/${meet.maxParticipants}'),
-                    Text('Description: ${meet.description}'),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            );
-          },
-          textColor: Colors.white,
         ),
       ),
     );

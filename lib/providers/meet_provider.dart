@@ -1,245 +1,254 @@
 import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
-import 'package:the_meet_app/services/meet_service.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:the_meet_app/services/service_locator.dart';
 
 class MeetProvider with ChangeNotifier {
-  final MeetService _meetService;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final ConfigProvider _configProvider;
+  
+  MeetProvider({required ConfigProvider configProvider}) : _configProvider = configProvider;
+  
   List<Meet> _upcomingMeets = [];
   List<Meet> _nearbyMeets = [];
-  List<Meet> _meetsByType = [];
-  Meet? _selectedMeet;
+  List<Meet> _allMeets = [];
   bool _isLoading = false;
-  String _currentMeetType = '';
-  
-  // User location for nearby calculations
-  double _userLatitude = 37.7749;  // Default to San Francisco
-  double _userLongitude = -122.4194;
-  
-  MeetProvider({required ConfigProvider configProvider})
-      : _meetService = MeetService(configProvider) {
-    _getUserLocation();
-    refreshMeets();
-  }
   
   // Getters
   List<Meet> get upcomingMeets => _upcomingMeets;
   List<Meet> get nearbyMeets => _nearbyMeets;
-  List<Meet> get meetsByType => _meetsByType;
-  Meet? get selectedMeet => _selectedMeet;
+  List<Meet> get allMeets => _allMeets;
   bool get isLoading => _isLoading;
-  String get currentMeetType => _currentMeetType;
   
-  // Refresh all meet data
+  // Get all meets, both upcoming and past
   Future<void> refreshMeets() async {
     _isLoading = true;
     notifyListeners();
     
-    await Future.wait([
-      _loadUpcomingMeets(),
-      _loadNearbyMeets(),
-    ]);
-    
-    _isLoading = false;
-    notifyListeners();
-  }
-  
-  // Load upcoming meets
-  Future<void> _loadUpcomingMeets() async {
     try {
-      _upcomingMeets = await _meetService.getUpcomingMeets();
-      notifyListeners();
-    } catch (e) {
-      print('Error loading upcoming meets: $e');
-    }
-  }
-  
-  // Load nearby meets based on user location
-  Future<void> _loadNearbyMeets() async {
-    try {
-      _nearbyMeets = await _meetService.getNearbyMeets(_userLatitude, _userLongitude);
-      notifyListeners();
-    } catch (e) {
-      print('Error loading nearby meets: $e');
-    }
-  }
-  
-  // Load meets by type
-  Future<void> loadMeetsByType(String type) async {
-    _isLoading = true;
-    _currentMeetType = type;
-    notifyListeners();
-    
-    try {
-      _meetsByType = await _meetService.getMeetsByType(type);
-    } catch (e) {
-      print('Error loading meets by type: $e');
-      _meetsByType = [];
-    }
-    
-    _isLoading = false;
-    notifyListeners();
-  }
-  
-  // Get meet details
-  Future<void> getMeetDetails(String meetId) async {
-    _isLoading = true;
-    notifyListeners();
-    
-    try {
-      _selectedMeet = await _meetService.getMeetById(meetId);
-    } catch (e) {
-      print('Error getting meet details: $e');
-    }
-    
-    _isLoading = false;
-    notifyListeners();
-  }
-  
-  // Create a new meet
-  Future<String?> createMeet(Meet meet) async {
-    _isLoading = true;
-    notifyListeners();
-    
-    try {
-      final meetId = await _meetService.createMeet(meet);
+      final userId = authService.currentUser?.uid;
       
-      if (meetId != null) {
-        // Add this meet to our list if successful
-        await refreshMeets();
+      if (userId == null) {
+        throw Exception('User not authenticated');
       }
       
+      // Get all meets from the database
+      final List<Meet> fetchedMeets = await meetService.getMeets();
+      
+      if (fetchedMeets.isEmpty) {
+        _allMeets = [];
+        _upcomingMeets = [];
+        _nearbyMeets = [];
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+      
+      // Process all meets
+      _allMeets = fetchedMeets;
+      
+      // Filter upcoming meets (today and future)
+      final now = DateTime.now();
+      _upcomingMeets = _allMeets
+          .where((meet) => meet.time.isAfter(now))
+          .toList();
+      
+      // Sort upcoming meets by date (soonest first)
+      _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
+      
+      // Get nearby meets (within 10 miles)
+      _nearbyMeets = _upcomingMeets.toList();
+      
       _isLoading = false;
       notifyListeners();
-      return meetId;
     } catch (e) {
-      print('Error creating meet: $e');
       _isLoading = false;
       notifyListeners();
+      rethrow;
+    }
+  }
+  
+  // Fetch a single meet by ID
+  Future<Meet?> fetchMeetById(String meetId) async {
+    try {
+      final doc = await _firestore.collection('meets').doc(meetId).get();
+      
+      if (doc.exists) {
+        return Meet.fromMap(doc.data()!, doc.id);
+      }
+      return null;
+    } catch (e) {
+      print('Error fetching meet by ID: $e');
       return null;
     }
   }
   
-  // Join a meet
-  Future<bool> joinMeet(String meetId, String userId) async {
-    _isLoading = true;
-    notifyListeners();
-    
+  // Create a new meet
+  Future<String?> createMeet(Meet meet) async {
     try {
-      final success = await _meetService.joinMeet(meetId, userId);
+      final docRef = await _firestore.collection('meets').add(meet.toMap());
       
-      if (success) {
-        // Refresh data if successful
-        await refreshMeets();
-        
-        // Update selected meet if we're viewing it
-        if (_selectedMeet?.id == meetId) {
-          await getMeetDetails(meetId);
-        }
+      // Create chat collection for this meet
+      await _firestore.collection('meetChats').doc(docRef.id).set({
+        'createdAt': FieldValue.serverTimestamp(),
+        'meetId': docRef.id,
+      });
+      
+      // Add the new meet to local lists
+      final newMeet = meet.copyWith(id: docRef.id);
+      
+      if (meet.time.isAfter(DateTime.now())) {
+        _upcomingMeets.add(newMeet);
+        _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
       }
       
-      _isLoading = false;
       notifyListeners();
-      return success;
+      return docRef.id;
     } catch (e) {
-      print('Error joining meet: $e');
-      _isLoading = false;
-      notifyListeners();
-      return false;
+      print('Error creating meet: $e');
+      return null;
     }
   }
   
-  // Leave a meet
-  Future<bool> leaveMeet(String meetId, String userId) async {
-    _isLoading = true;
-    notifyListeners();
-    
+  // Update an existing meet
+  Future<bool> updateMeet(Meet meet) async {
     try {
-      final success = await _meetService.leaveMeet(meetId, userId);
+      await _firestore.collection('meets').doc(meet.id).update(meet.toMap());
       
-      if (success) {
-        // Refresh data if successful
-        await refreshMeets();
-        
-        // Update selected meet if we're viewing it
-        if (_selectedMeet?.id == meetId) {
-          await getMeetDetails(meetId);
-        }
+      // Update local lists
+      final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meet.id);
+      if (upcomingIndex >= 0) {
+        _upcomingMeets[upcomingIndex] = meet;
+        _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
       }
       
-      _isLoading = false;
+      final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meet.id);
+      if (nearbyIndex >= 0) {
+        _nearbyMeets[nearbyIndex] = meet;
+      }
+      
       notifyListeners();
-      return success;
+      return true;
     } catch (e) {
-      print('Error leaving meet: $e');
-      _isLoading = false;
-      notifyListeners();
+      print('Error updating meet: $e');
       return false;
     }
   }
   
   // Delete a meet
   Future<bool> deleteMeet(String meetId) async {
-    _isLoading = true;
-    notifyListeners();
-    
     try {
-      final success = await _meetService.deleteMeet(meetId);
+      // Delete meet document
+      await _firestore.collection('meets').doc(meetId).delete();
       
-      if (success) {
-        // Clear selected meet if it was deleted
-        if (_selectedMeet?.id == meetId) {
-          _selectedMeet = null;
-        }
-        
-        // Refresh data if successful
-        await refreshMeets();
+      // Delete meet chat collection
+      await _firestore.collection('meetChats').doc(meetId).delete();
+      
+      // Delete meet chat messages
+      final chatMessages = await _firestore
+          .collection('meetChats')
+          .doc(meetId)
+          .collection('messages')
+          .get();
+      
+      final batch = _firestore.batch();
+      for (final doc in chatMessages.docs) {
+        batch.delete(doc.reference);
       }
+      await batch.commit();
       
-      _isLoading = false;
+      // Update local lists
+      _upcomingMeets.removeWhere((meet) => meet.id == meetId);
+      _nearbyMeets.removeWhere((meet) => meet.id == meetId);
       notifyListeners();
-      return success;
+      
+      return true;
     } catch (e) {
       print('Error deleting meet: $e');
-      _isLoading = false;
-      notifyListeners();
       return false;
     }
   }
   
-  // Get user location for nearby meets
-  Future<void> _getUserLocation() async {
+  // Join a meet
+  Future<bool> joinMeet(String meetId, String userId) async {
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        // Location services are disabled, use default location
-        return;
+      // Update the meet document
+      await _firestore.collection('meets').doc(meetId).update({
+        'participantIds': FieldValue.arrayUnion([userId]),
+      });
+      
+      // Update local lists
+      final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meetId);
+      if (upcomingIndex >= 0) {
+        final updatedMeet = _upcomingMeets[upcomingIndex].copyWith(
+          participantIds: [..._upcomingMeets[upcomingIndex].participantIds, userId],
+        );
+        _upcomingMeets[upcomingIndex] = updatedMeet;
       }
       
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          // Permissions are denied, use default location
-          return;
-        }
+      final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meetId);
+      if (nearbyIndex >= 0) {
+        final updatedMeet = _nearbyMeets[nearbyIndex].copyWith(
+          participantIds: [..._nearbyMeets[nearbyIndex].participantIds, userId],
+        );
+        _nearbyMeets[nearbyIndex] = updatedMeet;
       }
       
-      if (permission == LocationPermission.deniedForever) {
-        // Permissions are permanently denied, use default location
-        return;
-      }
-      
-      // Get the current position
-      Position position = await Geolocator.getCurrentPosition();
-      _userLatitude = position.latitude;
-      _userLongitude = position.longitude;
-      
-      // Refresh nearby meets with new location
-      _loadNearbyMeets();
+      notifyListeners();
+      return true;
     } catch (e) {
-      print('Error getting user location: $e');
+      print('Error joining meet: $e');
+      return false;
+    }
+  }
+  
+  // Leave a meet
+  Future<bool> leaveMeet(String meetId, String userId) async {
+    try {
+      // Get the current meet to check if the user is the creator
+      final meetDoc = await _firestore.collection('meets').doc(meetId).get();
+      if (!meetDoc.exists) return false;
+      
+      final meetData = meetDoc.data()!;
+      if (meetData['creatorId'] == userId) {
+        // If the user is the creator, delete the meet
+        return await deleteMeet(meetId);
+      } else {
+        // If not the creator, just remove from participants
+        await _firestore.collection('meets').doc(meetId).update({
+          'participantIds': FieldValue.arrayRemove([userId]),
+        });
+        
+        // Update local lists
+        final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meetId);
+        if (upcomingIndex >= 0) {
+          final updatedParticipants = _upcomingMeets[upcomingIndex].participantIds
+              .where((id) => id != userId)
+              .toList();
+          final updatedMeet = _upcomingMeets[upcomingIndex].copyWith(
+            participantIds: updatedParticipants,
+          );
+          _upcomingMeets[upcomingIndex] = updatedMeet;
+        }
+        
+        final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meetId);
+        if (nearbyIndex >= 0) {
+          final updatedParticipants = _nearbyMeets[nearbyIndex].participantIds
+              .where((id) => id != userId)
+              .toList();
+          final updatedMeet = _nearbyMeets[nearbyIndex].copyWith(
+            participantIds: updatedParticipants,
+          );
+          _nearbyMeets[nearbyIndex] = updatedMeet;
+        }
+        
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      print('Error leaving meet: $e');
+      return false;
     }
   }
 }

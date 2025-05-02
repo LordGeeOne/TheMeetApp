@@ -36,7 +36,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: '593247906957',
     projectId: 'themeetapp-el',
     storageBucket: 'themeetapp-el.appspot.com',
-    androidPackageName: 'com.echoless.the_meet_app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

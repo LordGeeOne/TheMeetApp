@@ -2,11 +2,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:the_meet_app/models/user_model.dart';
+import 'package:the_meet_app/providers/config_provider.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final ConfigProvider _configProvider;
+  
+  AuthService(this._configProvider);
 
   // Get current user
   User? get currentUser => _auth.currentUser;
@@ -24,6 +28,26 @@ class AuthService {
       displayName: user.displayName ?? '',
       photoURL: user.photoURL ?? '',
     );
+  }
+
+  // Get current user as UserModel - needed for the messages screen
+  Future<UserModel?> getCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    
+    try {
+      // Try to get additional user data from Firestore
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        final userData = doc.data() as Map<String, dynamic>;
+        return UserModel.fromMap(userData, user.uid);
+      }
+    } catch (e) {
+      print('Error fetching user data from Firestore: $e');
+    }
+    
+    // Fall back to basic user data if Firestore fetch fails
+    return _userFromFirebaseUser(user);
   }
 
   // Sign in with Google
@@ -93,6 +117,50 @@ class AuthService {
       await _auth.signOut();
     } catch (e) {
       print('Error signing out: $e');
+    }
+  }
+
+  // Get user by ID
+  Future<UserModel?> getUserById(String userId) async {
+    try {
+      // First, check if the userId matches the current authenticated user
+      final currentAuthUser = _auth.currentUser;
+      if (currentAuthUser != null && currentAuthUser.uid == userId) {
+        return await getCurrentUser(); // Use getCurrentUser to get full profile data
+      }
+      
+      // If not current user, fetch from Firestore
+      final doc = await _firestore.collection('users').doc(userId).get();
+      
+      if (doc.exists) {
+        final userData = doc.data() as Map<String, dynamic>;
+        return UserModel.fromMap(userData, userId);
+      }
+      
+      return null;
+    } catch (e) {
+      print('Error fetching user by ID: $e');
+      return null;
+    }
+  }
+
+  // Update user profile
+  Future<bool> updateUserProfile(UserModel updatedUser) async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null || currentUser.uid != updatedUser.uid) {
+        return false; // Can't update if not authenticated or not the same user
+      }
+
+      await _firestore.collection('users').doc(updatedUser.uid).set(
+        updatedUser.toMap(), 
+        SetOptions(merge: true)
+      );
+      
+      return true;
+    } catch (e) {
+      print('Error updating user profile: $e');
+      return false;
     }
   }
 }

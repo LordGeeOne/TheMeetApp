@@ -7,7 +7,6 @@ import 'package:the_meet_app/screens/home_screen.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
 import 'package:the_meet_app/screens/explore_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
-import 'package:the_meet_app/screens/map_screen.dart';
 
 class MainNavigationBar extends StatefulWidget {
   const MainNavigationBar({super.key});

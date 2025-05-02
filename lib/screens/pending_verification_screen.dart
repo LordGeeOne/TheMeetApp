@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../main.dart';
 import 'auth_screen.dart';
 
 class PendingVerificationScreen extends StatefulWidget {
