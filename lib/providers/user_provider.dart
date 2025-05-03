@@ -1,204 +1,135 @@
 import 'package:flutter/foundation.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/models/meet.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:async';
 
 class UserProvider with ChangeNotifier {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  
   UserModel? _currentUser;
-  List<Meet> _createdMeets = [];
-  List<Meet> _joinedMeets = [];
   bool _isLoading = false;
-  
-  // Getters
+  bool _isLoaded = false;
+  List<Meet> _createdMeets = [];
+  List<Meet> _participatingMeets = [];
+  bool _isInitializing = false;
+
   UserModel? get currentUser => _currentUser;
-  List<Meet> get createdMeets => _createdMeets;
-  List<Meet> get joinedMeets => _joinedMeets;
-  List<Meet> get participatingMeets => [..._createdMeets, ..._joinedMeets];
   bool get isLoading => _isLoading;
-  String? get userId => _auth.currentUser?.uid;
-  
-  // Initialize user data
+  bool get isLoaded => _isLoaded;
+  List<Meet> get createdMeets => _createdMeets;
+  List<Meet> get participatingMeets => _participatingMeets;
+
+  // Initialize the provider when explicitly called, not automatically
   Future<void> initialize() async {
-    if (_auth.currentUser != null) {
-      await refreshUserData();
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null) {
+      await loadUserData(currentUser.uid);
     }
-    
-    // Listen for auth state changes
-    _auth.authStateChanges().listen((User? user) async {
-      if (user != null && (user.uid != _currentUser?.uid)) {
-        await refreshUserData();
-      } else if (user == null) {
-        _currentUser = null;
-        _createdMeets = [];
-        _joinedMeets = [];
-        notifyListeners();
-      }
-    });
   }
-  
-  // Refresh all user data
-  Future<void> refreshUserData() async {
-    if (_auth.currentUser == null) return;
+
+  // Load user data from Firestore
+  Future<void> loadUserData(String userId) async {
+    // Guard against concurrent loading operations
+    if (_isLoading || _isInitializing) return;
+    
+    _isInitializing = true;
+    _isLoading = true;
+    // Notify on next frame to avoid blocking UI
+    Future.microtask(() => notifyListeners());
+    
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .get();
+      
+      if (doc.exists) {
+        final userData = doc.data() as Map<String, dynamic>;
+        _currentUser = UserModel.fromMap(userData, userId);
+        _isLoaded = true;
+      } else {
+        print('No user found with ID: $userId');
+      }
+    } catch (e) {
+      print('Error loading user data: $e');
+    } finally {
+      _isLoading = false;
+      _isInitializing = false;
+      notifyListeners();
+      
+      // Preload user meets in the background after user data is loaded
+      // This avoids blocking the UI thread
+      if (_currentUser != null) {
+        Future.microtask(() => loadUserMeets());
+      }
+    }
+  }
+
+  // Load user's created and participating meets
+  Future<void> loadUserMeets() async {
+    if (_currentUser == null || _isLoading) return;
     
     _isLoading = true;
     notifyListeners();
     
     try {
-      await Future.wait([
-        _fetchUserDetails(),
-        _fetchUserMeets(),
-      ]);
+      // Load created meets
+      final createdMeetsQuery = await FirebaseFirestore.instance
+          .collection('meets')
+          .where('creatorId', isEqualTo: _currentUser!.uid)
+          .get();
+      
+      _createdMeets = createdMeetsQuery.docs
+          .map((doc) => Meet.fromFirestore(doc))
+          .toList();
+      
+      // Load participating meets
+      final participatingMeetsQuery = await FirebaseFirestore.instance
+          .collection('meets')
+          .where('participantIds', arrayContains: _currentUser!.uid)
+          .get();
+      
+      _participatingMeets = participatingMeetsQuery.docs
+          .where((doc) => doc['creatorId'] != _currentUser!.uid) // Exclude created meets
+          .map((doc) => Meet.fromFirestore(doc))
+          .toList();
     } catch (e) {
-      print('Error refreshing user data: $e');
+      print('Error loading user meets: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
   
-  // Fetch user details from Firestore
-  Future<void> _fetchUserDetails() async {
+  // Update user data in memory and Firestore
+  Future<bool> updateUserData(UserModel updatedUser) async {
+    _isLoading = true;
+    notifyListeners();
+    
     try {
-      final user = _auth.currentUser;
-      if (user == null) return;
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(updatedUser.uid)
+          .set(updatedUser.toMap(), SetOptions(merge: true));
       
-      final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      
-      if (userDoc.exists) {
-        _currentUser = UserModel.fromMap(userDoc.data()!, user.uid);
-      } else {
-        // Create user in Firestore if doesn't exist yet
-        final newUser = UserModel(
-          uid: user.uid,
-          email: user.email ?? '',
-          displayName: user.displayName ?? '',
-          photoURL: user.photoURL ?? '',
-        );
-        
-        await _firestore.collection('users').doc(user.uid).set(newUser.toMap());
-        _currentUser = newUser;
-      }
-    } catch (e) {
-      print('Error fetching user details: $e');
-    }
-  }
-  
-  // Fetch meets created by and joined by the user
-  Future<void> _fetchUserMeets() async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return;
-      
-      // Get current timestamp and past timestamp
-      final now = DateTime.now();
-      
-      // Fetch meets created by the user
-      final createdMeetsQuery = await _firestore
-          .collection('meets')
-          .where('creatorId', isEqualTo: user.uid)
-          .where('time', isGreaterThanOrEqualTo: now)
-          .orderBy('time', descending: false)
-          .get();
-      
-      _createdMeets = createdMeetsQuery.docs
-          .map((doc) => Meet.fromMap(doc.data(), doc.id))
-          .toList();
-      
-      // Fetch meets where user is a participant
-      final joinedMeetsQuery = await _firestore
-          .collection('meets')
-          .where('participantIds', arrayContains: user.uid)
-          .where('time', isGreaterThanOrEqualTo: now)
-          .orderBy('time', descending: false)
-          .get();
-      
-      _joinedMeets = joinedMeetsQuery.docs
-          .map((doc) => Meet.fromMap(doc.data(), doc.id))
-          .where((meet) => meet.creatorId != user.uid) // Exclude meets created by user
-          .toList();
-    } catch (e) {
-      print('Error fetching user meets: $e');
-      _createdMeets = [];
-      _joinedMeets = [];
-    }
-  }
-  
-  // Get past meets (both created and joined)
-  Future<List<Meet>> getPastMeets() async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return [];
-      
-      final now = DateTime.now();
-      final thirtyDaysAgo = now.subtract(const Duration(days: 30));
-      
-      // Get meets where time is in the past
-      final pastMeetsQuery = await _firestore
-          .collection('meets')
-          .where('time', isLessThan: now)
-          .where('time', isGreaterThanOrEqualTo: thirtyDaysAgo)
-          .orderBy('time', descending: true)
-          .get();
-      
-      final allPastMeets = pastMeetsQuery.docs
-          .map((doc) => Meet.fromMap(doc.data(), doc.id))
-          .toList();
-      
-      // Filter to get only meets created by user or where user is a participant
-      return allPastMeets.where((meet) {
-        return meet.creatorId == user.uid || meet.participantIds.contains(user.uid);
-      }).toList();
-    } catch (e) {
-      print('Error fetching past meets: $e');
-      return [];
-    }
-  }
-  
-  // Update user profile
-  Future<bool> updateUserProfile({
-    String? displayName,
-    String? photoURL,
-  }) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return false;
-      
-      final updates = <String, dynamic>{};
-      
-      if (displayName != null) {
-        updates['displayName'] = displayName;
-      }
-      
-      if (photoURL != null) {
-        updates['photoURL'] = photoURL;
-      }
-      
-      if (updates.isNotEmpty) {
-        await _firestore.collection('users').doc(user.uid).update(updates);
-        
-        // Update local user model
-        _currentUser = _currentUser?.copyWith(
-          displayName: displayName ?? _currentUser?.displayName,
-          photoURL: photoURL ?? _currentUser?.photoURL,
-        );
-        
-        notifyListeners();
-      }
-      
+      _currentUser = updatedUser;
+      _isLoading = false;
+      notifyListeners();
       return true;
     } catch (e) {
-      print('Error updating user profile: $e');
+      print('Error updating user data: $e');
+      _isLoading = false;
+      notifyListeners();
       return false;
     }
   }
   
-  // Public method to load user meets - used in home_screen.dart
-  Future<void> loadUserMeets() async {
-    await _fetchUserMeets();
+  // Clear user data on logout
+  void clearUserData() {
+    _currentUser = null;
+    _createdMeets = [];
+    _participatingMeets = [];
+    _isLoaded = false;
     notifyListeners();
   }
 }

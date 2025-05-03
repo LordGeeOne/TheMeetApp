@@ -20,6 +20,39 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   
+  // Helper function for time remaining calculation
+  String _getTimeRemaining(DateTime meetTime) {
+    final now = DateTime.now();
+    final difference = meetTime.difference(now);
+    
+    // If the meet has already started
+    if (difference.isNegative) {
+      return 'Started';
+    }
+    
+    // If more than a day remains
+    if (difference.inDays > 0) {
+      return '${difference.inDays}d';
+    }
+    
+    // If more than an hour remains
+    if (difference.inHours > 0) {
+      if (difference.inHours == 1) {
+        // About an hour remaining
+        return 'about 1h';
+      }
+      return '${difference.inHours}h';
+    }
+    
+    // If more than a minute remains
+    if (difference.inMinutes > 0) {
+      return '${difference.inMinutes}m';
+    }
+    
+    // Less than a minute remains
+    return 'Now';
+  }
+  
   // Filter options
   String _selectedType = 'All';
   DateTime? _selectedDate;
@@ -101,7 +134,30 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Explore'),
+        title: Text(
+          'The MeetApp',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
+        centerTitle: false,
+        toolbarHeight: 48, // Smaller height for the header
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surface.withOpacity(0.85),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+        ),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Theme.of(context).colorScheme.secondary,
@@ -503,6 +559,38 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                         const SizedBox(width: 4),
                         Text(
                           meet.type,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                
+                // Time remaining badge
+                Positioned(
+                  bottom: 48,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.7),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.access_time,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _getTimeRemaining(meet.time),
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,

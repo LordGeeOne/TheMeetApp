@@ -31,9 +31,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   // Form controllers for editing profile
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _bioController = TextEditingController();
-  final TextEditingController _schoolController = TextEditingController();
-  final TextEditingController _majorController = TextEditingController();
-  final TextEditingController _gradYearController = TextEditingController();
   
   // Interests list that will be populated from the database
   List<String> _interests = [];
@@ -55,9 +52,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     _tabController.dispose();
     _nameController.dispose();
     _bioController.dispose();
-    _schoolController.dispose();
-    _majorController.dispose();
-    _gradYearController.dispose();
     super.dispose();
   }
 
@@ -65,9 +59,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   void _initializeControllers(UserModel user) {
     _nameController.text = user.displayName;
     _bioController.text = user.bio;
-    _schoolController.text = user.school;
-    _majorController.text = user.major;
-    _gradYearController.text = user.graduationYear;
     _interests = List.from(user.interests);
   }
 
@@ -95,22 +86,45 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(
+          'The MeetApp',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
+        centerTitle: false,
+        toolbarHeight: 48, // Smaller height for the header
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surface.withOpacity(0.85),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+        ),
         actions: [
           IconButton(
             icon: Icon(_isEditing ? Icons.check : Icons.edit),
             onPressed: () {
+              if (_isEditing) {
+                // Save changes
+                _saveProfileChanges(authProvider);
+              }
               setState(() {
-                if (_isEditing) {
-                  // Save changes
-                  _saveProfileChanges(authProvider);
-                }
                 _isEditing = !_isEditing;
               });
             },
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.settings_outlined, size: 22),
             onPressed: () {
               _showSettingsDialog(context, authProvider);
             },
@@ -268,37 +282,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       runSpacing: 8,
                       children: _interests
                           .map<Widget>((interest) => Chip(
-                                label: Text(interest),
-                                backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                labelStyle: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
+                              label: Text(interest),
+                              backgroundColor: Colors.grey[800],
+                              labelStyle: const TextStyle(color: Colors.white),
                               ))
                           .toList(),
-                    ),
-                  ],
-                ),
-              ),
-              
-              // Education section
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Education',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      leading: const Icon(Icons.school),
-                      title: Text(user.school),
-                      subtitle: Text('${user.major} • Class of ${user.graduationYear}'),
-                      contentPadding: EdgeInsets.zero,
                     ),
                   ],
                 ),
@@ -323,92 +311,21 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       runSpacing: 8,
                       children: _interests
                           .map<Widget>((interest) => InputChip(
-                                label: Text(interest),
-                                backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                labelStyle: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                onDeleted: () {
-                                  // Handle interest deletion
-                                  setState(() {
-                                    _interests.remove(interest);
-                                  });
-                                },
+                              label: Text(interest),
+                              onDeleted: () {
+                                setState(() {
+                                  _interests.remove(interest);
+                                });
+                              },
                               ))
                           .toList()
                           + [
-                              InputChip(
+                              ActionChip(
+                                avatar: const Icon(Icons.add, size: 16),
                                 label: const Text('Add Interest'),
-                                avatar: const Icon(Icons.add),
-                                onPressed: () {
-                                  // Show dialog to add interest
-                                  _showAddInterestDialog(context);
-                                },
+                                onPressed: () => _showAddInterestDialog(context),
                               ),
                             ],
-                    ),
-                  ],
-                ),
-              ),
-              
-              // Edit education section
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Education',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      decoration: const InputDecoration(
-                        labelText: 'School/University',
-                        border: OutlineInputBorder(),
-                      ),
-                      controller: _schoolController,
-                      onChanged: (value) {
-                        // Store in controller instead of model directly
-                        _schoolController.text = value;
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: TextField(
-                            decoration: const InputDecoration(
-                              labelText: 'Major',
-                              border: OutlineInputBorder(),
-                            ),
-                            controller: _majorController,
-                            onChanged: (value) {
-                              // Store in controller instead of model directly
-                              _majorController.text = value;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            decoration: const InputDecoration(
-                              labelText: 'Graduation Year',
-                              border: OutlineInputBorder(),
-                            ),
-                            controller: _gradYearController,
-                            keyboardType: TextInputType.number,
-                            onChanged: (value) {
-                              // Store in controller instead of model directly
-                              _gradYearController.text = value;
-                            },
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
@@ -760,9 +677,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       displayName: _nameController.text.trim(),
       bio: _bioController.text.trim(),
       interests: _interests,
-      school: _schoolController.text.trim(),
-      major: _majorController.text.trim(),
-      graduationYear: _gradYearController.text.trim(),
     ).then((success) {
       setState(() {
         _isLoading = false;

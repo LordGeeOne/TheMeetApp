@@ -5,20 +5,24 @@ import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:intl/intl.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/models/chat.dart';
+import 'package:the_meet_app/models/meet.dart';  // Add import for Meet class
+import 'package:the_meet_app/screens/meet_detail_screen.dart';  // Add import for MeetDetailScreen
 
 class MessagesScreen extends StatefulWidget {
   final String? initialMeetId;
+  final String? initialChatId;
 
   const MessagesScreen({
     super.key,
     this.initialMeetId,
+    this.initialChatId,
   });
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
 }
 
-class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStateMixin {
+class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   bool _isLoading = true;
   List<Chat> _meetChats = [];
@@ -28,52 +32,125 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addObserver(this);
     _loadMessages();
 
     // If an initialMeetId is provided, find and open that chat after loading
     _checkForInitialMeetChat();
+    
+    // Listen for tab changes to reload data if needed
+    _tabController.addListener(_handleTabChange);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh data when screen becomes visible
+    _loadMessages();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Reload data when app comes to foreground
+      _loadMessages();
+    }
+  }
+  
+  void _handleTabChange() {
+    if (_tabController.indexIsChanging) {
+      // Refresh data when tab changes
+      _loadMessages();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_handleTabChange);
+    _tabController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _checkForInitialMeetChat() async {
-    if (widget.initialMeetId != null) {
+    if (widget.initialMeetId != null || widget.initialChatId != null) {
       // Wait for messages to load
       await _loadMessages();
-
-      // Find chat by meet ID
-      final meetChat = _meetChats.firstWhere(
-        (chat) => chat.meetId == widget.initialMeetId,
-        orElse: () => Chat(
-          id: '',
-          meetId: widget.initialMeetId!,
-          meetTitle: 'Meet Chat',
-          meetType: '',
-          lastMessage: '',
-          lastMessageTime: DateTime.now(),
-          unreadCount: 0,
-          participantIds: [],
-        ),
-      );
-
-      if (mounted) {
-        // If chat exists, open it
-        if (meetChat.id.isNotEmpty) {
+      
+      // If we have an initial chat ID, use it directly
+      if (widget.initialChatId != null && widget.initialChatId!.isNotEmpty) {
+        final meetChat = _meetChats.firstWhere(
+          (chat) => chat.id == widget.initialChatId,
+          orElse: () => Chat(
+            id: widget.initialChatId!,
+            meetId: widget.initialMeetId ?? '',
+            meetTitle: 'Meet Chat',
+            meetType: '',
+            lastMessage: '',
+            lastMessageTime: DateTime.now(),
+            unreadCount: 0,
+            participantIds: [],
+          ),
+        );
+        
+        if (mounted) {
           _navigateToChatDetail(context, meetChat);
-        } else {
-          // If chat doesn't exist yet, it will be created when the user sends a message
-          // We navigate to a new chat detail screen with the meet ID
-          final meet = await meetService.getMeetById(widget.initialMeetId!);
-          if (meet != null && mounted) {
-            final newChat = Chat(
-              id: '', // Will be created by the service
-              meetId: meet.id,
-              meetTitle: meet.title,
-              meetType: meet.type,
-              lastMessage: '',
-              lastMessageTime: DateTime.now(),
-              unreadCount: 0,
-              participantIds: [],
+        }
+        return;
+      }
+      
+      // If we only have a meet ID, find or create a chat for it
+      if (widget.initialMeetId != null) {
+        // Try to find existing chat in loaded chats
+        Chat? meetChat;
+        try {
+          meetChat = _meetChats.firstWhere(
+            (chat) => chat.meetId == widget.initialMeetId,
+          );
+          
+          // Found existing chat, navigate to it
+          if (mounted && meetChat != null) {
+            _navigateToChatDetail(context, meetChat);
+            return;
+          }
+        } catch (e) {
+          // Chat not found in loaded chats, will create a new one
+          print('Chat for meet ${widget.initialMeetId} not found, creating new one');
+        }
+        
+        // Get the meet details
+        final meet = await meetService.getMeetById(widget.initialMeetId!);
+        if (meet != null && mounted) {
+          // Ensure chat exists for this meet - this is the critical part that was missing
+          final chatId = await chatService.createMeetChat(meet);
+          
+          if (chatId != null && chatId.isNotEmpty) {
+            // Update the meet with the chat ID in Firestore
+            final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+            await meetProvider.updateMeetChatId(meet.id, chatId);
+            
+            // Reload messages to include the new chat
+            await _loadMessages();
+            
+            // Find the newly created chat
+            final createdChat = _meetChats.firstWhere(
+              (chat) => chat.id == chatId,
+              orElse: () => Chat(
+                id: chatId,
+                meetId: meet.id,
+                meetTitle: meet.title,
+                meetType: meet.type,
+                lastMessage: 'Chat created',
+                lastMessageTime: DateTime.now(),
+                unreadCount: 0,
+                participantIds: meet.participantIds,
+              ),
             );
-            _navigateToChatDetail(context, newChat);
+            
+            // Navigate to the chat
+            if (mounted) {
+              _navigateToChatDetail(context, createdChat);
+            }
           }
         }
       }
@@ -106,12 +183,6 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
     }
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
   void _navigateToChatDetail(BuildContext context, Chat chat) {
     Navigator.push(
       context,
@@ -132,7 +203,30 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Messages'),
+        title: Text(
+          'The MeetApp',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
+        centerTitle: false,
+        toolbarHeight: 48, // Smaller height for the header
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surface.withOpacity(0.85),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+        ),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Theme.of(context).colorScheme.secondary,
@@ -143,13 +237,13 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.search, size: 22),
             onPressed: () {
               // Implement search
             },
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, size: 22),
             onPressed: _loadMessages,
           ),
         ],
@@ -585,6 +679,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _markChatAsRead() async {
     try {
+      // Only attempt to mark as read if the chat ID is not empty
+      if (widget.chatId.isEmpty) {
+        print('Chat ID is empty, cannot mark as read');
+        return;
+      }
+      
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final userId = authProvider.user?.uid ?? 'demo-user-1';
       await chatService.markChatAsRead(widget.chatId, userId);
@@ -630,13 +730,53 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.chat.meetTitle),
-            Text(
-              "${widget.chat.participantIds.length} participants",
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[400],
-              ),
+            FutureBuilder(
+              future: meetService.getMeetById(widget.chat.meetId),
+              builder: (context, AsyncSnapshot<Meet?> snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Text(widget.chat.meetTitle);
+                }
+                
+                final meet = snapshot.data;
+                if (meet != null) {
+                  return Text(meet.title);
+                } else {
+                  return Text(widget.chat.meetTitle);
+                }
+              }
+            ),
+            FutureBuilder(
+              future: meetService.getMeetById(widget.chat.meetId),
+              builder: (context, AsyncSnapshot<Meet?> snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Text(
+                    "${widget.chat.participantIds.length} participants",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey[400],
+                    ),
+                  );
+                }
+                
+                final meet = snapshot.data;
+                if (meet != null) {
+                  return Text(
+                    "${meet.participantIds.length} participants",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey[400],
+                    ),
+                  );
+                } else {
+                  return Text(
+                    "${widget.chat.participantIds.length} participants",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey[400],
+                    ),
+                  );
+                }
+              }
             ),
           ],
         ),
@@ -647,10 +787,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               // Show meet details
               final meet = await meetService.getMeetById(widget.chat.meetId);
               if (meet != null && mounted) {
-                // Navigate to meet details
-                // This would depend on your app's navigation structure
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Viewing meet: ${meet.title}')),
+                Navigator.push(
+                  context, 
+                  MaterialPageRoute(
+                    builder: (context) => MeetDetailScreen(meetId: meet.id),
+                  ),
                 );
               }
             },
@@ -660,10 +801,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Container(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 // Single background image for all chats - fitted instead of repeated
                 image: DecorationImage(
-                  image: const AssetImage('assets/images/chat_bg.png'),
+                  image: AssetImage('assets/images/chat_bg.png'),
                   fit: BoxFit.cover,
                   opacity: 0.15,
                 ),
@@ -1042,10 +1183,10 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Container(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 // Single background image for all chats - fitted instead of repeated
                 image: DecorationImage(
-                  image: const AssetImage('assets/images/chat_bg.png'),
+                  image: AssetImage('assets/images/chat_bg.png'),
                   fit: BoxFit.cover,
                   opacity: 0.15,
                 ),

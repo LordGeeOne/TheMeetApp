@@ -15,6 +15,9 @@ class MeetProvider with ChangeNotifier {
   List<Meet> _allMeets = [];
   bool _isLoading = false;
   
+  // Map to track meet availability notifications
+  final Map<String, List<String>> _notificationRequests = {};
+  
   // Getters
   List<Meet> get upcomingMeets => _upcomingMeets;
   List<Meet> get nearbyMeets => _nearbyMeets;
@@ -60,12 +63,120 @@ class MeetProvider with ChangeNotifier {
       // Get nearby meets (within 10 miles)
       _nearbyMeets = _upcomingMeets.toList();
       
+      // Check if any meets that were previously full now have space
+      _checkForAvailableSpots();
+      
       _isLoading = false;
       notifyListeners();
     } catch (e) {
       _isLoading = false;
       notifyListeners();
       rethrow;
+    }
+  }
+  
+  // Check if any meets that users were waiting for now have available spots
+  void _checkForAvailableSpots() {
+    for (final meetId in _notificationRequests.keys) {
+      final meet = _upcomingMeets.firstWhere(
+        (m) => m.id == meetId,
+        orElse: () => _nearbyMeets.firstWhere(
+          (m) => m.id == meetId,
+          orElse: () => Meet(
+            id: '',
+            title: '',
+            description: '',
+            location: '',
+            latitude: 0,
+            longitude: 0,
+            time: DateTime.now(),
+            type: '',
+            maxParticipants: 0,
+            creatorId: '',
+            participantIds: [],
+            imageUrl: '',
+          ),
+        ),
+      );
+      
+      // If the meet exists and is no longer full
+      if (meet.id.isNotEmpty && meet.participantIds.length < meet.maxParticipants) {
+        // This meet now has space
+        final usersToNotify = _notificationRequests[meetId]!;
+        
+        // Send notifications to users
+        _sendNotificationsForAvailableMeet(meet, usersToNotify);
+        
+        // Remove this meet from notification requests
+        _notificationRequests.remove(meetId);
+      }
+    }
+  }
+  
+  // Send notifications to users when a meet has available spots
+  Future<void> _sendNotificationsForAvailableMeet(Meet meet, List<String> userIds) async {
+    // In a real app, this would send actual notifications using Firebase Cloud Messaging
+    // For now, we'll just print to the console and store in Firestore
+    print('Sending notifications to ${userIds.length} users about available spots in meet: ${meet.title}');
+    
+    try {
+      // Add notification to each user's notifications collection
+      for (final userId in userIds) {
+        await _firestore.collection('users').doc(userId).collection('notifications').add({
+          'type': 'meet_available',
+          'meetId': meet.id,
+          'meetTitle': meet.title,
+          'timestamp': FieldValue.serverTimestamp(),
+          'read': false,
+          'message': 'A spot has opened up in ${meet.title}!',
+        });
+      }
+    } catch (e) {
+      print('Error sending notifications: $e');
+    }
+  }
+  
+  // Register a user for notifications when a meet has available spots
+  Future<bool> registerForAvailabilityNotification(String meetId, String userId) async {
+    try {
+      // Add to local tracking
+      if (!_notificationRequests.containsKey(meetId)) {
+        _notificationRequests[meetId] = [];
+      }
+      _notificationRequests[meetId]!.add(userId);
+      
+      // Add to Firestore for persistence
+      await _firestore.collection('meets').doc(meetId).update({
+        'notificationRequests': FieldValue.arrayUnion([userId]),
+      });
+      
+      return true;
+    } catch (e) {
+      print('Error registering for notification: $e');
+      return false;
+    }
+  }
+  
+  // Unregister a user from notifications
+  Future<bool> unregisterFromAvailabilityNotification(String meetId, String userId) async {
+    try {
+      // Remove from local tracking
+      if (_notificationRequests.containsKey(meetId)) {
+        _notificationRequests[meetId]!.remove(userId);
+        if (_notificationRequests[meetId]!.isEmpty) {
+          _notificationRequests.remove(meetId);
+        }
+      }
+      
+      // Remove from Firestore
+      await _firestore.collection('meets').doc(meetId).update({
+        'notificationRequests': FieldValue.arrayRemove([userId]),
+      });
+      
+      return true;
+    } catch (e) {
+      print('Error unregistering from notification: $e');
+      return false;
     }
   }
   
@@ -87,7 +198,12 @@ class MeetProvider with ChangeNotifier {
   // Create a new meet
   Future<String?> createMeet(Meet meet) async {
     try {
-      final docRef = await _firestore.collection('meets').add(meet.toMap());
+      // Initialize with empty arrays for left users and notification requests
+      final meetMap = meet.toMap();
+      meetMap['leftUsers'] = [];
+      meetMap['notificationRequests'] = [];
+      
+      final docRef = await _firestore.collection('meets').add(meetMap);
       
       // Create chat collection for this meet
       await _firestore.collection('meetChats').doc(docRef.id).set({
@@ -136,6 +252,44 @@ class MeetProvider with ChangeNotifier {
     }
   }
   
+  // Update the chatId for a meet
+  Future<bool> updateMeetChatId(String meetId, String chatId) async {
+    try {
+      // Update the meet document in Firestore with the chat ID
+      await _firestore.collection('meets').doc(meetId).update({
+        'chatId': chatId,
+      });
+      
+      // Update local lists
+      final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meetId);
+      if (upcomingIndex >= 0) {
+        _upcomingMeets[upcomingIndex] = _upcomingMeets[upcomingIndex].copyWith(
+          chatId: chatId,
+        );
+      }
+      
+      final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meetId);
+      if (nearbyIndex >= 0) {
+        _nearbyMeets[nearbyIndex] = _nearbyMeets[nearbyIndex].copyWith(
+          chatId: chatId,
+        );
+      }
+      
+      final allIndex = _allMeets.indexWhere((m) => m.id == meetId);
+      if (allIndex >= 0) {
+        _allMeets[allIndex] = _allMeets[allIndex].copyWith(
+          chatId: chatId,
+        );
+      }
+      
+      notifyListeners();
+      return true;
+    } catch (e) {
+      print('Error updating meet chatId: $e');
+      return false;
+    }
+  }
+  
   // Delete a meet
   Future<bool> deleteMeet(String meetId) async {
     try {
@@ -173,8 +327,9 @@ class MeetProvider with ChangeNotifier {
   // Join a meet
   Future<bool> joinMeet(String meetId, String userId) async {
     try {
-      // Update the meet document
+      // First check if user was in the leftUsers array and remove them
       await _firestore.collection('meets').doc(meetId).update({
+        'leftUsers': FieldValue.arrayRemove([userId]),
         'participantIds': FieldValue.arrayUnion([userId]),
       });
       
@@ -199,6 +354,21 @@ class MeetProvider with ChangeNotifier {
       return true;
     } catch (e) {
       print('Error joining meet: $e');
+      return false;
+    }
+  }
+  
+  // Add user to left field
+  Future<bool> addUserToLeftField(String meetId, String userId) async {
+    try {
+      // Add user to leftUsers array
+      await _firestore.collection('meets').doc(meetId).update({
+        'leftUsers': FieldValue.arrayUnion([userId]),
+      });
+      
+      return true;
+    } catch (e) {
+      print('Error adding user to leftUsers: $e');
       return false;
     }
   }
@@ -230,6 +400,11 @@ class MeetProvider with ChangeNotifier {
             participantIds: updatedParticipants,
           );
           _upcomingMeets[upcomingIndex] = updatedMeet;
+          
+          // Check if this meet was previously full and now has space
+          if (updatedMeet.participantIds.length == updatedMeet.maxParticipants - 1) {
+            _checkForAvailableSpots();
+          }
         }
         
         final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meetId);

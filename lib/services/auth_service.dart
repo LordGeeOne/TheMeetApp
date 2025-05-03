@@ -30,6 +30,108 @@ class AuthService {
     );
   }
 
+  // Sign in with email and password
+  Future<UserModel?> signInWithEmail(String email, String password) async {
+    try {
+      final UserCredential userCredential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      
+      final User? user = userCredential.user;
+      
+      if (user != null) {
+        // Get complete user data from Firestore
+        final userData = await getCurrentUser();
+        
+        // Check if the user is verified if they're not an SPU user
+        if (userData != null) {
+          final userType = userData.userType;
+          final isVerified = userData.isVerified;
+          
+          if (!isVerified && userType != 'spu') {
+            throw Exception('Account not verified. Please complete verification process.');
+          }
+        }
+        
+        return userData;
+      }
+      
+      return null;
+    } on FirebaseAuthException catch (e) {
+      print('Email sign-in failed: ${e.code} - ${e.message}');
+      throw Exception(_getReadableAuthError(e.code));
+    } catch (e) {
+      print('Unexpected error during email sign-in: $e');
+      throw Exception('An unexpected error occurred. Please try again.');
+    }
+  }
+
+  // Sign up with email and password
+  Future<UserModel?> signUpWithEmail(String email, String password, String name) async {
+    try {
+      final UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      
+      final User? user = userCredential.user;
+      
+      if (user != null) {
+        // Update the user's display name
+        await user.updateDisplayName(name);
+        
+        // Create basic user model with the display name
+        final userModel = UserModel(
+          uid: user.uid,
+          email: user.email ?? '',
+          displayName: name,
+          photoURL: user.photoURL ?? '',
+          // We'll update the rest in the ProfileSetupScreen
+        );
+        
+        // Store basic user data in Firestore
+        await _saveUserToFirestore(user, customDisplayName: name);
+        
+        return userModel;
+      }
+      
+      return null;
+    } on FirebaseAuthException catch (e) {
+      print('Email sign-up failed: ${e.code} - ${e.message}');
+      throw Exception(_getReadableAuthError(e.code));
+    } catch (e) {
+      print('Unexpected error during email sign-up: $e');
+      throw Exception('An unexpected error occurred. Please try again.');
+    }
+  }
+
+  // Get more user-friendly error messages
+  String _getReadableAuthError(String code) {
+    switch (code) {
+      case 'user-not-found':
+        return 'No account found with this email address.';
+      case 'wrong-password':
+        return 'Invalid password. Please try again.';
+      case 'invalid-email':
+        return 'The email address is not valid.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'email-already-in-use':
+        return 'An account already exists with this email address.';
+      case 'operation-not-allowed':
+        return 'Email/password accounts are not enabled.';
+      case 'weak-password':
+        return 'Password is too weak. Please use a stronger password.';
+      case 'network-request-failed':
+        return 'Network error. Please check your connection.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later.';
+      default:
+        return 'Authentication failed. Please try again.';
+    }
+  }
+
   // Get current user as UserModel - needed for the messages screen
   Future<UserModel?> getCurrentUser() async {
     final user = _auth.currentUser;
@@ -75,38 +177,91 @@ class AuthService {
       final User? user = userCredential.user;
 
       if (user != null) {
-        // Try to save user data to Firestore, but continue even if it fails
+        // Determine if this is a new user by checking if they exist in Firestore
+        bool isNewUser = false;
+        
+        try {
+          final doc = await _firestore.collection('users').doc(user.uid).get();
+          isNewUser = !doc.exists;
+        } catch (e) {
+          print('Error checking if user exists: $e');
+          isNewUser = true; // Assume new user if there's an error checking
+        }
+        
+        // For all users, save basic info to Firestore
         try {
           await _saveUserToFirestore(user);
         } catch (e) {
           print('Warning: Could not save user data to Firestore: $e');
           // Continue anyway since we have authenticated successfully
         }
-        return _userFromFirebaseUser(user);
+        
+        // Get complete user data
+        final userData = await getCurrentUser();
+        
+        // If not a new user, check verification status for non-SPU users
+        if (!isNewUser && userData != null) {
+          final userType = userData.userType;
+          final isVerified = userData.isVerified;
+          
+          if (!isVerified && userType != 'spu') {
+            throw Exception('Account not verified. Please complete verification process.');
+          }
+        }
+        
+        return userData;
       }
       
       return null;
     } catch (e) {
       print('Error signing in with Google: $e');
-      return null;
+      rethrow; // Allow the caller to handle the error
     }
   }
 
-  // Save user data to Firestore
-  Future<void> _saveUserToFirestore(User user) async {
+  // Save user data to Firestore with optional custom display name
+  Future<void> _saveUserToFirestore(User user, {String? customDisplayName}) async {
     try {
-      final userData = UserModel(
-        uid: user.uid,
-        email: user.email ?? '',
-        displayName: user.displayName ?? '',
-        photoURL: user.photoURL ?? '',
-      ).toMap();
+      // Check if the user already exists in Firestore
+      final docRef = _firestore.collection('users').doc(user.uid);
+      final docSnapshot = await docRef.get();
+      
+      if (docSnapshot.exists) {
+        // User already exists, just update login time if needed
+        await docRef.update({
+          'lastLogin': FieldValue.serverTimestamp(),
+        });
+      } else {
+        // New user - determine user type based on email domain
+        String userType = 'other';
+        bool isVerified = false;
+        
+        final email = user.email?.toLowerCase() ?? '';
+        if (email.endsWith('@spu.ac.za')) {
+          userType = 'spu';
+          isVerified = true; // Auto-verify SPU users
+        } else if (email.endsWith('@gmail.com')) {
+          userType = 'gmail';
+          isVerified = false; // Gmail users need verification
+        }
+        
+        // Create basic user data
+        final userData = UserModel(
+          uid: user.uid,
+          email: user.email ?? '',
+          displayName: customDisplayName ?? user.displayName ?? '',
+          photoURL: user.photoURL ?? '',
+          userType: userType,
+          isVerified: isVerified,
+          joinDate: DateTime.now(),
+        ).toMap();
 
-      // Using set with merge to avoid overwriting existing data
-      await _firestore.collection('users').doc(user.uid).set(userData, SetOptions(merge: true));
+        // Store in Firestore
+        await docRef.set(userData);
+      }
     } catch (e) {
       print('Firestore write error: $e');
-      rethrow; // Rethrow to be caught by caller
+      rethrow;
     }
   }
 
@@ -160,6 +315,19 @@ class AuthService {
       return true;
     } catch (e) {
       print('Error updating user profile: $e');
+      return false;
+    }
+  }
+  
+  // Update user verification status
+  Future<bool> updateUserVerificationStatus(String userId, bool isVerified) async {
+    try {
+      await _firestore.collection('users').doc(userId).update({
+        'isVerified': isVerified,
+      });
+      return true;
+    } catch (e) {
+      print('Error updating verification status: $e');
       return false;
     }
   }

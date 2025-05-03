@@ -13,6 +13,7 @@ class Meet {
   final String creatorId;
   final List<String> participantIds;
   final String imageUrl;
+  final String chatId; // Added chatId field
 
   Meet({
     required this.id,
@@ -27,6 +28,7 @@ class Meet {
     required this.creatorId,
     required this.participantIds,
     required this.imageUrl,
+    this.chatId = '', // Default to empty string
   });
 
   // Factory method to create Meet from Map (for Firestore data)
@@ -46,6 +48,7 @@ class Meet {
       creatorId: data['creatorId'] ?? '',
       participantIds: List<String>.from(data['participantIds'] ?? []),
       imageUrl: data['imageUrl'] ?? '',
+      chatId: data['chatId'] ?? '', // Added chatId retrieval
     );
   }
   
@@ -69,6 +72,7 @@ class Meet {
     String? creatorId,
     List<String>? participantIds,
     String? imageUrl,
+    String? chatId, // Added chatId parameter
   }) {
     return Meet(
       id: id ?? this.id,
@@ -83,6 +87,7 @@ class Meet {
       creatorId: creatorId ?? this.creatorId,
       participantIds: participantIds ?? this.participantIds,
       imageUrl: imageUrl ?? this.imageUrl,
+      chatId: chatId ?? this.chatId, // Added chatId
     );
   }
 
@@ -100,6 +105,7 @@ class Meet {
       'creatorId': creatorId,
       'participantIds': participantIds,
       'imageUrl': imageUrl,
+      'chatId': chatId, // Added chatId to the map
     };
   }
 
@@ -152,4 +158,7 @@ class Meet {
   
   // Getter for creator name (temporary until we have proper user data)
   String get creatorName => 'User $creatorId';
+
+  // Check if meet has a chat
+  bool get hasChat => chatId.isNotEmpty;
 }

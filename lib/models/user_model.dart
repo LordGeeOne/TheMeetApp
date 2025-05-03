@@ -13,6 +13,8 @@ class UserModel {
   final DateTime joinDate;
   final int meetsCreated;
   final int meetsJoined;
+  final bool isVerified; // Whether the user has been verified
+  final String userType; // 'spu', 'gmail', or 'other'
 
   UserModel({
     required this.uid,
@@ -27,6 +29,8 @@ class UserModel {
     DateTime? joinDate,
     this.meetsCreated = 0,
     this.meetsJoined = 0,
+    this.isVerified = false,
+    this.userType = 'other',
   }) : joinDate = joinDate ?? DateTime.now();
 
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
@@ -47,6 +51,8 @@ class UserModel {
           : DateTime.now(),
       meetsCreated: map['meetsCreated'] ?? 0,
       meetsJoined: map['meetsJoined'] ?? 0,
+      isVerified: map['isVerified'] ?? false,
+      userType: map['userType'] ?? 'other',
     );
   }
 
@@ -64,6 +70,8 @@ class UserModel {
       'joinDate': joinDate,
       'meetsCreated': meetsCreated,
       'meetsJoined': meetsJoined,
+      'isVerified': isVerified,
+      'userType': userType,
     };
   }
   
@@ -80,6 +88,8 @@ class UserModel {
     DateTime? joinDate,
     int? meetsCreated,
     int? meetsJoined,
+    bool? isVerified,
+    String? userType,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -94,6 +104,8 @@ class UserModel {
       joinDate: joinDate ?? this.joinDate,
       meetsCreated: meetsCreated ?? this.meetsCreated,
       meetsJoined: meetsJoined ?? this.meetsJoined,
+      isVerified: isVerified ?? this.isVerified,
+      userType: userType ?? this.userType,
     );
   }
 }

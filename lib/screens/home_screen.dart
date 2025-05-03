@@ -20,13 +20,54 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Helper function for time remaining calculation
+  String _getTimeRemaining(DateTime meetTime) {
+    final now = DateTime.now();
+    final difference = meetTime.difference(now);
+    
+    // If the meet has already started
+    if (difference.isNegative) {
+      return 'Started';
+    }
+    
+    // If more than a day remains
+    if (difference.inDays > 0) {
+      return '${difference.inDays}d';
+    }
+    
+    // If more than an hour remains
+    if (difference.inHours > 0) {
+      if (difference.inHours == 1) {
+        // About an hour remaining
+        return 'about 1h';
+      }
+      return '${difference.inHours}h';
+    }
+    
+    // If more than a minute remains
+    if (difference.inMinutes > 0) {
+      return '${difference.inMinutes}m';
+    }
+    
+    // Less than a minute remains
+    return 'Now';
+  }
+
   @override
   void initState() {
     super.initState();
-    // Refresh meet data when the screen loads
+    // Refresh meet data and user data when the screen loads
     Future.microtask(() {
       final meetProvider = Provider.of<MeetProvider>(context, listen: false);
       final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      
+      // First ensure we have the user's data
+      if (authProvider.user != null && !userProvider.isLoaded) {
+        userProvider.loadUserData(authProvider.user!.uid);
+      }
+      
+      // Then load the meets data
       meetProvider.refreshMeets();
       userProvider.loadUserMeets();
     });
@@ -295,11 +336,33 @@ class _HomeScreenState extends State<HomeScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('The Meet App'),
+        title: Text(
+          'The MeetApp',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
         centerTitle: false,
+        toolbarHeight: 48, // Smaller height for the header
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surface.withOpacity(0.85),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.search, size: 22),
             onPressed: () {
               Navigator.push(
                 context,
@@ -308,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.notifications_none_rounded),
+            icon: const Icon(Icons.notifications_none_rounded, size: 22),
             onPressed: () {
               Navigator.push(
                 context,
@@ -456,14 +519,46 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    meet.title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          meet.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.access_time,
+                              color: Colors.white,
+                              size: 10,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              _getTimeRemaining(meet.time),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   // Location row
@@ -519,6 +614,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildNearbyMeetItemFromModel(BuildContext context, Meet meet) {
     final IconData typeIcon = _getIconForMeetType(meet.type);
     final Color typeColor = _getColorForMeetType(meet.type);
+    final double imageSize = 120.0;
+    
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -527,23 +624,71 @@ class _HomeScreenState extends State<HomeScreen> {
       child: InkWell(
         onTap: () => _navigateToMeetDetails(meet),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 100,
-              height: 100,
-              child: meet.isDefaultImage
-                  ? Image.asset(
-                      meet.displayImageUrl,
-                      fit: BoxFit.cover,
-                    )
-                  : Image.network(
-                      meet.displayImageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stack) => Container(
-                        color: Colors.grey[300],
-                        child: const Icon(Icons.error, size: 24),
+            // Image with time remaining overlay - making sure no space at bottom
+            ClipRRect(
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(12),
+                bottomLeft: Radius.circular(12),
+              ),
+              child: SizedBox(
+                width: imageSize,
+                height: imageSize,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    meet.isDefaultImage
+                      ? Image.asset(
+                          meet.displayImageUrl,
+                          fit: BoxFit.cover,
+                          width: imageSize,
+                          height: imageSize,
+                        )
+                      : Image.network(
+                          meet.displayImageUrl,
+                          fit: BoxFit.cover,
+                          width: imageSize,
+                          height: imageSize,
+                          errorBuilder: (context, error, stack) => Container(
+                            color: Colors.grey[300],
+                            child: const Icon(Icons.error, size: 32),
+                          ),
+                        ),
+                    // Time remaining badge
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.access_time,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _getTimeRemaining(meet.time),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
             ),
             Expanded(
               child: Padding(

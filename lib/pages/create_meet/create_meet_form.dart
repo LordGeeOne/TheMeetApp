@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/services/service_locator.dart';
+import 'package:the_meet_app/services/database_service.dart';
+import 'package:the_meet_app/services/meet_service.dart';
+import 'package:the_meet_app/services/chat_service.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Added Firestore import
 
 class CreateMeetForm extends StatefulWidget {
   final String meetType;
@@ -25,6 +29,12 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
   int _maxParticipants = 5;
   final bool _isChatEnabled = true;
 
+  // Service instances - using late because they'll be initialized in initState
+  late DatabaseService _databaseService;
+  late MeetService _meetService;
+  late ChatService _chatService;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
   File? _coverImageFile;
   String? _coverImageUrl;
   final ImagePicker _picker = ImagePicker();
@@ -42,6 +52,11 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
       hour: (now.hour + ((now.minute + 30) ~/ 60)) % 24,
       minute: (now.minute + 30) % 60
     );
+
+    // Initialize services from the service locator globals
+    _databaseService = databaseService;
+    _meetService = meetService;
+    _chatService = chatService;
   }
 
   // Get the color based on meet type
@@ -765,7 +780,7 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
       final additionalDetails = <String, dynamic>{
         'imageUrl': _coverImageFile == null ? 'default_cover' : '',
       };
-      final meetId = await databaseService.createMeet(
+      final meetId = await _databaseService.createMeet(
         type: widget.meetType,
         title: _title,
         description: _description,
@@ -780,15 +795,24 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
       if (meetId != null && _coverImageFile != null) {
         imageUrl = await _uploadCoverImage(meetId);
         if (imageUrl != null) {
-          await databaseService.updateMeetImage(meetId, imageUrl);
+          await _databaseService.updateMeetImage(meetId, imageUrl);
         }
       }
       // We don't need the else clause anymore as we set 'default_cover' in additionalDetails
       
       if (meetId != null && _isChatEnabled) {
-        await meetService.getMeetById(meetId).then((meet) {
+        await _meetService.getMeetById(meetId).then((meet) async {
           if (meet != null) {
-            chatService.createMeetChat(meet);
+            // Create a chat for this meet and get the chat ID
+            final chatId = await _chatService.createMeetChat(meet);
+            
+            // Update the meet with the chat ID
+            if (chatId != null && chatId.isNotEmpty) {
+              await _firestore.collection('meets').doc(meetId).update({
+                'chatId': chatId
+              });
+              print('Chat created and linked to meet: $chatId');
+            }
           }
         });
       }

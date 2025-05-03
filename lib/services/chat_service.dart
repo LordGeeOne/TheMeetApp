@@ -166,6 +166,28 @@ class ChatService {
       return 'chat-demo-${DateTime.now().millisecondsSinceEpoch}';
     } else {
       try {
+        // First check if a chat already exists for this meet
+        final querySnapshot = await _firestore
+            .collection('chats')
+            .where('meetId', isEqualTo: meet.id)
+            .limit(1)
+            .get();
+        
+        // If a chat exists, return its ID
+        if (querySnapshot.docs.isNotEmpty) {
+          final existingChatId = querySnapshot.docs.first.id;
+          
+          // Update the existing chat with latest meet data
+          await _firestore.collection('chats').doc(existingChatId).update({
+            'meetTitle': meet.title,
+            'meetType': meet.type,
+            'participantIds': meet.participantIds,
+          });
+          
+          return existingChatId;
+        }
+        
+        // If no chat exists, create a new one
         final chatData = {
           'meetId': meet.id,
           'meetTitle': meet.title,
@@ -178,6 +200,17 @@ class ChatService {
         };
         
         final docRef = await _firestore.collection('chats').add(chatData);
+        
+        // Send a welcome message
+        await _firestore.collection('chats').doc(docRef.id).collection('messages').add({
+          'senderId': 'system',
+          'senderName': 'System',
+          'senderPhoto': '',
+          'text': 'Welcome to the meet chat! You can use this space to communicate with all participants.',
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': false,
+        });
+        
         return docRef.id;
       } catch (e) {
         print('Error creating meet chat: $e');

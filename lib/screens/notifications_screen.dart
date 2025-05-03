@@ -65,16 +65,37 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          TextButton.icon(
-            onPressed: _markAllAsRead,
-            icon: const Icon(Icons.done_all, size: 16),
-            label: const Text('Mark All Read'),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
+        title: Text(
+          'The MeetApp',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
+        centerTitle: false,
+        toolbarHeight: 48, // Smaller height for the header
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surface.withOpacity(0.85),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
             ),
           ),
+        ),
+        actions: [
+          if (unreadCount > 0)
+            TextButton.icon(
+              icon: Icon(Icons.done_all, size: 18),
+              label: Text('Mark all as read'),
+              onPressed: _markAllAsRead,
+            ),
         ],
       ),
       body: _notifications.isEmpty

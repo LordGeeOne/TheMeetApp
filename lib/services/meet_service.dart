@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:the_meet_app/services/firebase_permission_helper.dart';
+import 'package:the_meet_app/services/chat_service.dart';
+import 'package:the_meet_app/services/service_locator.dart';
 
 class MeetService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -120,12 +122,44 @@ class MeetService {
         'requirements': requirements,
         'additionalDetails': additionalDetails,
         'createdAt': Timestamp.now(),
+        'chatId': '', // Initialize with empty chatId, will be updated after creation
+        'leftUsers': [], // Add leftUsers array to track users who left
+        'notificationRequests': [], // Add notificationRequests array for availability notifications
       };
 
       // First attempt to create meet
       try {
+        // Create the meet first
         final docRef = await _firestore.collection('meets').add(meetData);
         print('Meet created successfully with ID: ${docRef.id}');
+        
+        // Now create a chat for this meet
+        final meetInstance = Meet(
+          id: docRef.id,
+          title: title,
+          description: description,
+          location: location['address'] ?? '',
+          latitude: location['latitude'] ?? 0.0,
+          longitude: location['longitude'] ?? 0.0,
+          time: meetTime,
+          type: type,
+          maxParticipants: maxParticipants,
+          creatorId: creatorId,
+          participantIds: [creatorId],
+          imageUrl: '',
+        );
+        
+        // Create a chat for the meet
+        final chatId = await chatService.createMeetChat(meetInstance);
+        
+        if (chatId != null && chatId.isNotEmpty) {
+          // Update the meet with the chatId
+          await _firestore.collection('meets').doc(docRef.id).update({
+            'chatId': chatId
+          });
+          print('Chat created and linked to meet: $chatId');
+        }
+        
         return docRef.id;
       } catch (e) {
         print('Initial attempt to create meet failed: $e');
@@ -179,9 +213,76 @@ class MeetService {
   // Join a meet (add user to participants)
   Future<bool> joinMeet(String meetId, String userId) async {
     try {
+      // Add user to meet participants
       await _firestore.collection('meets').doc(meetId).update({
         'participantIds': FieldValue.arrayUnion([userId])
       });
+      
+      // Get meet details to update chat participants
+      final meetDoc = await _firestore.collection('meets').doc(meetId).get();
+      if (meetDoc.exists) {
+        final meet = Meet.fromFirestore(meetDoc);
+        
+        // If the meet has a chat, add the user to chat participants
+        if (meet.chatId.isNotEmpty) {
+          // Add user to chat participants
+          await _firestore.collection('chats').doc(meet.chatId).update({
+            'participantIds': FieldValue.arrayUnion([userId])
+          });
+          
+          // Get user details to create a personalized welcome message
+          final userDoc = await _firestore.collection('users').doc(userId).get();
+          if (userDoc.exists) {
+            final userData = userDoc.data() as Map<String, dynamic>;
+            final userName = userData['displayName'] ?? 'New participant';
+            
+            // Add a system message about the new participant
+            await _firestore.collection('chats').doc(meet.chatId).collection('messages').add({
+              'senderId': 'system',
+              'senderName': 'System',
+              'senderPhoto': '',
+              'text': '$userName has joined the meet. Say hello!',
+              'timestamp': FieldValue.serverTimestamp(),
+              'isRead': false,
+            });
+            
+            // Update the last message for the chat
+            await _firestore.collection('chats').doc(meet.chatId).update({
+              'lastMessage': '$userName has joined the meet',
+              'lastMessageTime': FieldValue.serverTimestamp(),
+              'messageCount': FieldValue.increment(1),
+            });
+          }
+        } else {
+          // If no chat exists, create one
+          final chatService = ChatService(_configProvider);
+          final chatId = await chatService.createMeetChat(meet);
+          
+          // Update the meet with the new chatId
+          if (chatId != null && chatId.isNotEmpty) {
+            await _firestore.collection('meets').doc(meetId).update({
+              'chatId': chatId
+            });
+            
+            // Add a welcome message to the new chat
+            final userDoc = await _firestore.collection('users').doc(userId).get();
+            if (userDoc.exists) {
+              final userData = userDoc.data() as Map<String, dynamic>;
+              final userName = userData['displayName'] ?? 'New participant';
+              
+              await _firestore.collection('chats').doc(chatId).collection('messages').add({
+                'senderId': 'system',
+                'senderName': 'System',
+                'senderPhoto': '',
+                'text': 'Welcome to the meet chat! $userName has joined the conversation.',
+                'timestamp': FieldValue.serverTimestamp(),
+                'isRead': false,
+              });
+            }
+          }
+        }
+      }
+      
       return true;
     } catch (e) {
       print('Error joining meet: $e');
@@ -213,6 +314,16 @@ class MeetService {
       await _firestore.collection('meets').doc(meetId).update({
         'participantIds': FieldValue.arrayRemove([userId])
       });
+      
+      // Get meet details to update chat participants (don't remove from chat)
+      final meetDoc = await _firestore.collection('meets').doc(meetId).get();
+      if (meetDoc.exists) {
+        final meet = Meet.fromFirestore(meetDoc);
+        
+        // For chat, we don't remove the user so they can still access chat history
+        // This is intentional - they've left the meet but can still see past messages
+      }
+      
       return true;
     } catch (e) {
       print('Error leaving meet: $e');
@@ -241,6 +352,34 @@ class MeetService {
   // Delete a meet
   Future<bool> deleteMeet(String meetId) async {
     try {
+      // Get the meet to find the associated chat
+      final meetDoc = await _firestore.collection('meets').doc(meetId).get();
+      if (meetDoc.exists) {
+        final meet = Meet.fromFirestore(meetDoc);
+        
+        // If the meet has a chat, delete it
+        if (meet.hasChat) {
+          try {
+            await _firestore.collection('chats').doc(meet.chatId).delete();
+            
+            // Also delete messages subcollection
+            final chatMessages = await _firestore
+                .collection('chats')
+                .doc(meet.chatId)
+                .collection('messages')
+                .get();
+                
+            for (final doc in chatMessages.docs) {
+              await doc.reference.delete();
+            }
+          } catch (e) {
+            print('Error deleting meet chat: $e');
+            // Continue anyway to delete the meet
+          }
+        }
+      }
+      
+      // Delete the meet document
       await _firestore.collection('meets').doc(meetId).delete();
       return true;
     } catch (e) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
+import 'package:the_meet_app/models/chat.dart'; // Added this import for Chat class
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
@@ -25,6 +26,9 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
   Meet? _meet;
   bool _isLoading = true;
   String? _errorMessage;
+  bool _notifyWhenAvailable = false;
+  bool _isJoining = false;
+  bool _isLeaving = false;
 
   @override
   void initState() {
@@ -60,6 +64,38 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  String _getTimeRemaining(DateTime meetTime) {
+    final now = DateTime.now();
+    final difference = meetTime.difference(now);
+    
+    // If the meet has already started
+    if (difference.isNegative) {
+      return 'Started';
+    }
+    
+    // If more than a day remains
+    if (difference.inDays > 0) {
+      return '${difference.inDays}d';
+    }
+    
+    // If more than an hour remains
+    if (difference.inHours > 0) {
+      if (difference.inHours == 1) {
+        // About an hour remaining
+        return 'about 1h';
+      }
+      return '${difference.inHours}h';
+    }
+    
+    // If more than a minute remains
+    if (difference.inMinutes > 0) {
+      return '${difference.inMinutes}m';
+    }
+    
+    // Less than a minute remains
+    return 'Now';
   }
 
   @override
@@ -106,6 +142,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     final isParticipant = meet.isParticipant(userId);
     final isCreator = meet.isCreator(userId);
     final isFull = meet.participantIds.length >= meet.maxParticipants;
+    final timeRemaining = _getTimeRemaining(meet.time);
 
     // Determine icon and color based on meet type
     IconData typeIcon = Icons.group;
@@ -226,6 +263,36 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                       ),
                     ),
                   ),
+                  // Time remaining badge
+                  Positioned(
+                    top: 16,
+                    right: 16,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.access_time,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            timeRemaining,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -284,46 +351,61 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
                       const Spacer(),
 
-                      // Chat button
+                      // Chat button - now responsive to join status
                       Container(
                         margin: const EdgeInsets.only(right: 8),
                         child: IconButton(
-                          onPressed: () {
-                            // Navigate to chat screen for this meet
-                            _navigateToMeetChat(context, meet);
-                          },
+                          onPressed: (isCreator || isParticipant) 
+                            ? () => _navigateToMeetChat(context, meet)
+                            : null, // Disabled if not joined
                           icon: const Icon(Icons.chat),
                           tooltip: 'Meet Chat',
                           style: IconButton.styleFrom(
-                            backgroundColor: Colors.grey.withOpacity(0.2),
-                            foregroundColor: Colors.blueGrey,
+                            backgroundColor: (isCreator || isParticipant) 
+                                ? typeColor.withOpacity(0.2)
+                                : Colors.grey.withOpacity(0.2),
+                            foregroundColor: (isCreator || isParticipant) 
+                                ? typeColor
+                                : Colors.grey,
                           ),
                         ),
                       ),
 
-                      // Join button (moved from bottom)
+                      // Join/Leave button
                       ElevatedButton(
-                        onPressed: isCreator || isParticipant || isFull
+                        onPressed: isCreator || _isJoining || _isLeaving
                             ? null
-                            : () => _joinMeet(context, meet, userId),
+                            : (isParticipant ? () => _leaveMeet(context, meet, userId) : 
+                               isFull ? null : () => _joinMeet(context, meet, userId)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: typeColor,
+                          backgroundColor: isParticipant ? Colors.red : typeColor,
                           disabledBackgroundColor: Colors.grey[700],
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          minimumSize: const Size(80, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          minimumSize: const Size(100, 40),
+                          elevation: 4, // Adding more elevation for better prominence
                         ),
-                        child: Text(
-                          isCreator
-                              ? 'Host'
-                              : isParticipant
-                                  ? 'Joined'
-                                  : isFull
-                                      ? 'Full'
-                                      : 'Join',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        child: _isJoining || _isLeaving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                ),
+                              )
+                            : Text(
+                                isCreator
+                                    ? 'Host'
+                                    : isParticipant
+                                        ? 'Leave'
+                                        : isFull
+                                            ? 'Full'
+                                            : 'Join',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
                       ),
                     ],
                   ),
@@ -401,6 +483,80 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                     '${meet.participantIds.length}/${meet.maxParticipants} participants',
                   ),
 
+                  // Notify when available toggle (only show if meet is full and user isn't participating)
+                  if (isFull && !isParticipant && !isCreator)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.withOpacity(0.2)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.notifications_outlined, size: 20),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                'Notify me when a spot opens up',
+                                style: TextStyle(fontSize: 14),
+                              ),
+                            ),
+                            Switch(
+                              value: _notifyWhenAvailable,
+                              onChanged: (value) {
+                                final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+                                
+                                if (value) {
+                                  // Register for notifications
+                                  meetProvider.registerForAvailabilityNotification(meet.id, userId)
+                                    .then((success) {
+                                      if (success) {
+                                        setState(() {
+                                          _notifyWhenAvailable = true;
+                                        });
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('You\'ll be notified when a spot opens up'),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      } else {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Failed to register for notifications'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
+                                    });
+                                } else {
+                                  // Unregister from notifications
+                                  meetProvider.unregisterFromAvailabilityNotification(meet.id, userId)
+                                    .then((success) {
+                                      if (success) {
+                                        setState(() {
+                                          _notifyWhenAvailable = false;
+                                        });
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Notification canceled'),
+                                            backgroundColor: Colors.grey,
+                                          ),
+                                        );
+                                      }
+                                    });
+                                }
+                              },
+                              activeColor: typeColor,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
                   const SizedBox(height: 16),
                   const Divider(),
                   const SizedBox(height: 16),
@@ -472,6 +628,10 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
   }
 
   void _joinMeet(BuildContext context, Meet meet, String userId) {
+    setState(() {
+      _isJoining = true;
+    });
+
     final meetProvider = Provider.of<MeetProvider>(context, listen: false);
     final userProvider = Provider.of<UserProvider>(context, listen: false);
 
@@ -482,13 +642,25 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
       // Update user's participating meets
       userProvider.loadUserMeets();
 
-      // Show success message
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('You have joined this meet!'),
-          backgroundColor: Colors.green,
-        ),
-      );
+      // Get the updated meet with the user included in participants
+      meetProvider.fetchMeetById(meet.id).then((updatedMeet) {
+        if (updatedMeet != null) {
+          // Create/update chat for the meet and ensure this user is included
+          _createMeetChat(updatedMeet);
+
+          // Show success message
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('You have joined this meet!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      });
+
+      setState(() {
+        _isJoining = false;
+      });
     }).catchError((error) {
       // Show error message
       ScaffoldMessenger.of(context).showSnackBar(
@@ -497,7 +669,92 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
           backgroundColor: Colors.red,
         ),
       );
+      
+      setState(() {
+        _isJoining = false;
+      });
     });
+  }
+
+  void _leaveMeet(BuildContext context, Meet meet, String userId) {
+    setState(() {
+      _isLeaving = true;
+    });
+
+    final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+
+    // Add user to the "left" field before removing them from participants
+    meetProvider.addUserToLeftField(meet.id, userId).then((_) {
+      // Continue to remove from participants
+      meetProvider.leaveMeet(meet.id, userId).then((_) {
+        // Refresh the meet details
+        _loadMeetDetails();
+
+        // Update user's participating meets
+        userProvider.loadUserMeets();
+
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You have left this meet'),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        setState(() {
+          _isLeaving = false;
+        });
+      }).catchError((error) {
+        // Show error message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error leaving meet: $error'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        
+        setState(() {
+          _isLeaving = false;
+        });
+      });
+    }).catchError((error) {
+      // Show error message for adding to left field
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error leaving meet: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      
+      setState(() {
+        _isLeaving = false;
+      });
+    });
+  }
+
+  Future<void> _createMeetChat(Meet meet) async {
+    try {
+      // Get the current user's ID
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userId = authProvider.user?.uid ?? '';
+      
+      // Create chat for the meet using the chat service
+      final chatId = await chatService.createMeetChat(meet);
+      
+      if (chatId != null && chatId.isNotEmpty) {
+        // Update the meet with the chat ID in Firestore
+        final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+        await meetProvider.updateMeetChatId(meet.id, chatId);
+        
+        print('Chat created and linked to meet successfully: $chatId');
+      } else {
+        print('Failed to create chat - chatId is null or empty');
+      }
+    } catch (e) {
+      print('Error creating chat for meet: $e');
+      // We don't show UI error here since it's not critical for the user
+    }
   }
 
   void _navigateToMeetChat(BuildContext context, Meet meet) {
@@ -508,15 +765,44 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     
     // Only allow access to the chat if the user has joined the meet or is the creator
     if (isParticipant || isCreator) {
-      // Navigate to the messages screen with this meet's chat
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => MessagesScreen(
-            initialMeetId: meet.id,
+      try {
+        // Create or get the chat for this meet
+        chatService.createMeetChat(meet).then((chatId) {
+          if (chatId != null && chatId.isNotEmpty) {
+            // Update the meet with the chat ID in Firestore
+            final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+            meetProvider.updateMeetChatId(meet.id, chatId).then((_) {
+              
+              if (mounted) {
+                // Navigate to the chat using the chat ID
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => MessagesScreen(
+                      initialChatId: chatId,
+                      initialMeetId: meet.id,
+                    ),
+                  ),
+                );
+              }
+            });
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Failed to load chat. Please try again.'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        });
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
           ),
-        ),
-      );
+        );
+      }
     } else {
       // Show a toast message if the user hasn't joined
       ScaffoldMessenger.of(context).showSnackBar(
