@@ -6,6 +6,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart'; // Added theme provider import
 import 'package:the_meet_app/screens/login_screen.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/onboarding_screen.dart';
@@ -49,6 +50,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),
         ChangeNotifierProvider(create: (_) => ChatProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()), // Added theme provider
       ],
       child: const MyApp(),
     ),
@@ -120,20 +122,13 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Get the theme from the ThemeProvider
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    
     return MaterialApp(
       title: 'The Meet App',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFFF8C00),
-          secondary: Color(0xFF6C63FF),
-          surface: Color(0xFF1E1E1E),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF1E1E1E),
-          foregroundColor: Colors.white,
-        ),
-      ),
+      theme: themeProvider.theme, // Use the theme from ThemeProvider
       home: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           // Show a loading indicator if auth is still initializing

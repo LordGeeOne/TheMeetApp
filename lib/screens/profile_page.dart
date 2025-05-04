@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
@@ -67,6 +68,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     final authProvider = Provider.of<AuthProvider>(context);
     final configProvider = Provider.of<ConfigProvider>(context);
     final meetProvider = Provider.of<MeetProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
     
     final user = authProvider.user;
     
@@ -138,10 +140,17 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: themeProvider.cardBackgroundColor,
                 borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(16),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 5,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
@@ -153,7 +162,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         backgroundImage: user.photoURL.isNotEmpty
                             ? NetworkImage(user.photoURL)
                             : null,
-                        backgroundColor: Colors.grey[800],
+                        backgroundColor: themeProvider.secondaryBackgroundColor,
                         child: user.photoURL.isEmpty
                             ? Text(
                                 user.displayName.isNotEmpty
@@ -195,9 +204,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   _isEditing
                       ? TextField(
                           controller: _nameController,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Name',
                             border: OutlineInputBorder(),
+                            fillColor: themeProvider.searchBarColor,
+                            filled: true,
                           ),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
@@ -220,7 +231,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     user.email,
                     style: TextStyle(
                       fontSize: 16,
-                      color: Colors.grey[400],
+                      color: themeProvider.secondaryTextColor,
                     ),
                   ),
                   
@@ -230,10 +241,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   _isEditing
                       ? TextField(
                           controller: _bioController,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Bio',
                             border: OutlineInputBorder(),
                             alignLabelWithHint: true,
+                            fillColor: themeProvider.searchBarColor,
+                            filled: true,
                           ),
                           maxLines: 3,
                           textAlign: TextAlign.center,
@@ -243,7 +256,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.grey[300],
+                            color: themeProvider.secondaryTextColor,
                           ),
                         ),
                   
@@ -253,9 +266,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildStatColumn('Created', user.meetsCreated.toString()),
-                      _buildStatColumn('Joined', user.meetsJoined.toString()),
-                      _buildStatColumn('Member since', _formatDate(user.joinDate)),
+                      _buildStatColumn('Created', user.meetsCreated.toString(), themeProvider),
+                      _buildStatColumn('Joined', user.meetsJoined.toString(), themeProvider),
+                      _buildStatColumn('Member since', _formatDate(user.joinDate), themeProvider),
                     ],
                   ),
                 ],
@@ -283,8 +296,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       children: _interests
                           .map<Widget>((interest) => Chip(
                               label: Text(interest),
-                              backgroundColor: Colors.grey[800],
-                              labelStyle: const TextStyle(color: Colors.white),
+                              backgroundColor: themeProvider.filterChipBackgroundColor,
+                              labelStyle: TextStyle(
+                                color: Theme.of(context).brightness == Brightness.dark 
+                                    ? Colors.white 
+                                    : Colors.black87
+                              ),
                               ))
                           .toList(),
                     ),
@@ -312,6 +329,15 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       children: _interests
                           .map<Widget>((interest) => InputChip(
                               label: Text(interest),
+                              backgroundColor: themeProvider.filterChipBackgroundColor,
+                              labelStyle: TextStyle(
+                                color: Theme.of(context).brightness == Brightness.dark 
+                                    ? Colors.white 
+                                    : Colors.black87
+                              ),
+                              deleteIconColor: Theme.of(context).brightness == Brightness.dark 
+                                  ? Colors.white70 
+                                  : Colors.black54,
                               onDeleted: () {
                                 setState(() {
                                   _interests.remove(interest);
@@ -321,8 +347,18 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           .toList()
                           + [
                               ActionChip(
-                                avatar: const Icon(Icons.add, size: 16),
-                                label: const Text('Add Interest'),
+                                avatar: Icon(Icons.add, 
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                label: Text('Add Interest',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                ),
+                                backgroundColor: Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.grey[800]
+                                    : Colors.grey[200],
                                 onPressed: () => _showAddInterestDialog(context),
                               ),
                             ],
@@ -351,10 +387,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       controller: _tabController,
                       children: [
                         // Your Meets tab
-                        _buildYourMeetsTab(meetProvider, user.uid),
+                        _buildYourMeetsTab(meetProvider, user.uid, themeProvider),
                         
                         // Joined Meets tab
-                        _buildJoinedMeetsTab(meetProvider, user.uid),
+                        _buildJoinedMeetsTab(meetProvider, user.uid, themeProvider),
                       ],
                     ),
                   ),
@@ -367,7 +403,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     );
   }
   
-  Widget _buildStatColumn(String label, String value) {
+  Widget _buildStatColumn(String label, String value, ThemeProvider themeProvider) {
     return Column(
       children: [
         Text(
@@ -382,14 +418,14 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           label,
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey[500],
+            color: themeProvider.secondaryTextColor,
           ),
         ),
       ],
     );
   }
   
-  Widget _buildYourMeetsTab(MeetProvider meetProvider, String userId) {
+  Widget _buildYourMeetsTab(MeetProvider meetProvider, String userId, ThemeProvider themeProvider) {
     final createdMeets = meetProvider.upcomingMeets
         .where((meet) => meet.creatorId == userId)
         .toList();
@@ -399,7 +435,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.add_circle_outline, size: 64, color: Colors.grey[600]),
+            Icon(Icons.add_circle_outline, size: 64, color: themeProvider.secondaryTextColor),
             const SizedBox(height: 16),
             const Text(
               'No meets created yet',
@@ -411,7 +447,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             const SizedBox(height: 8),
             Text(
               'Create a meet to see it here',
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(color: themeProvider.secondaryTextColor),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
@@ -437,12 +473,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       itemCount: createdMeets.length,
       itemBuilder: (context, index) {
         final meet = createdMeets[index];
-        return _buildMeetListItem(meet, true);
+        return _buildMeetListItem(meet, true, themeProvider);
       },
     );
   }
   
-  Widget _buildJoinedMeetsTab(MeetProvider meetProvider, String userId) {
+  Widget _buildJoinedMeetsTab(MeetProvider meetProvider, String userId, ThemeProvider themeProvider) {
     final joinedMeets = meetProvider.upcomingMeets
         .where((meet) => meet.isParticipant(userId) && meet.creatorId != userId)
         .toList();
@@ -452,7 +488,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.search, size: 64, color: Colors.grey[600]),
+            Icon(Icons.search, size: 64, color: themeProvider.secondaryTextColor),
             const SizedBox(height: 16),
             const Text(
               'No meets joined yet',
@@ -464,7 +500,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             const SizedBox(height: 8),
             Text(
               'Join a meet to see it here',
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(color: themeProvider.secondaryTextColor),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
@@ -491,12 +527,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       itemCount: joinedMeets.length,
       itemBuilder: (context, index) {
         final meet = joinedMeets[index];
-        return _buildMeetListItem(meet, false);
+        return _buildMeetListItem(meet, false, themeProvider);
       },
     );
   }
   
-  Widget _buildMeetListItem(Meet meet, bool isCreator) {
+  Widget _buildMeetListItem(Meet meet, bool isCreator, ThemeProvider themeProvider) {
     // Determine icon and color based on meet type
     IconData typeIcon = Icons.group;
     Color typeColor = Colors.blueGrey;
@@ -524,6 +560,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       margin: const EdgeInsets.symmetric(vertical: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: themeProvider.cardBorderColor,
+          width: 0.5,
+        ),
       ),
       child: InkWell(
         onTap: () {
@@ -598,7 +638,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       meet.location,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[400],
+                        color: themeProvider.secondaryTextColor,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -608,7 +648,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       meet.getFormattedDate(),
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[400],
+                        color: themeProvider.secondaryTextColor,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -619,7 +659,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           '${meet.participantCount}/${meet.maxParticipants} participants',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey[400],
+                            color: themeProvider.secondaryTextColor,
                           ),
                         ),
                         Container(
@@ -701,13 +741,24 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   }
   
   void _showSettingsDialog(BuildContext context, AuthProvider authProvider) {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Settings'),
+        backgroundColor: themeProvider.cardBackgroundColor,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(Icons.color_lens_outlined),
+              title: const Text('Theme'),
+              onTap: () {
+                Navigator.pop(context);
+                _showThemeSelectionDialog(context);
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.notifications_outlined),
               title: const Text('Notifications'),
@@ -752,10 +803,144 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
+            child: Text('Close', 
+              style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  void _showThemeSelectionDialog(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Select Theme'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              // Dark Themes Section
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
+                child: Text(
+                  'Dark Themes',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              _buildThemeListTile(context, ThemeType.dark, themeProvider),
+              _buildThemeListTile(context, ThemeType.blackAmoled, themeProvider),
+              _buildThemeListTile(context, ThemeType.blueDark, themeProvider),
+              
+              const Divider(height: 32),
+              
+              // Light Themes Section
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
+                child: Text(
+                  'Light Themes',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              _buildThemeListTile(context, ThemeType.light, themeProvider),
+              _buildThemeListTile(context, ThemeType.bluishLight, themeProvider),
+              _buildThemeListTile(context, ThemeType.greenLight, themeProvider),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
             child: const Text('Close'),
           ),
         ],
       ),
+    );
+  }
+  
+  Widget _buildThemeListTile(BuildContext context, ThemeType themeType, ThemeProvider themeProvider) {
+    final isSelected = themeProvider.currentTheme == themeType;
+    
+    Color primaryColor;
+    Color backgroundColor;
+    
+    switch (themeType) {
+      case ThemeType.dark:
+        primaryColor = const Color(0xFFFF8C00);
+        backgroundColor = const Color(0xFF121212);
+        break;
+      case ThemeType.light:
+        primaryColor = const Color(0xFFFF8C00);
+        backgroundColor = Colors.white;
+        break;
+      case ThemeType.blackAmoled:
+        primaryColor = const Color(0xFFFF8C00);
+        backgroundColor = Colors.black;
+        break;
+      case ThemeType.blueDark:
+        primaryColor = const Color(0xFF4D8AF0);
+        backgroundColor = const Color(0xFF121726);
+        break;
+      case ThemeType.bluishLight:
+        primaryColor = const Color(0xFF2196F3);
+        backgroundColor = const Color(0xFFEDF4FB);
+        break;
+      case ThemeType.greenLight:
+        primaryColor = const Color(0xFF4CAF50);
+        backgroundColor = const Color(0xFFF1F8E9);
+        break;
+    }
+    
+    return ListTile(
+      title: Text(themeProvider.getThemeName(themeType)),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: Colors.grey.withOpacity(0.5),
+            width: 1,
+          ),
+        ),
+        child: Center(
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: primaryColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      ),
+      trailing: isSelected
+          ? const Icon(Icons.check_circle, color: Colors.green)
+          : null,
+      onTap: () async {
+        await themeProvider.setTheme(themeType);
+        Navigator.pop(context);
+        
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Theme changed to ${themeProvider.getThemeName(themeType)}'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      },
     );
   }
   
@@ -788,13 +973,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   }
   
   void _showAddInterestDialog(BuildContext context) {
-    // Create controller in a separate scope to avoid memory leaks
     final TextEditingController interestController = TextEditingController();
     
-    // Using a barrierDismissible: false for better control
     showDialog(
       context: context,
-      barrierDismissible: false,  // Prevent dismissing by tapping outside
+      barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (stateContext, setState) {
@@ -807,10 +990,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   hintText: 'e.g., Cooking, Gaming, Traveling...',
                 ),
                 autofocus: true,
-                // Handle submission with the dialogContext
                 onSubmitted: (value) {
                   if (value.trim().isNotEmpty) {
-                    // Use original context's setState to update parent widget
                     this.setState(() {
                       _interests.add(value.trim());
                     });
@@ -827,7 +1008,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   onPressed: () {
                     final interest = interestController.text.trim();
                     if (interest.isNotEmpty) {
-                      // Use original context's setState to update parent widget
                       this.setState(() {
                         _interests.add(interest);
                       });
@@ -842,7 +1022,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         );
       },
     ).then((_) {
-      // Ensure controller disposal happens after dialog is completely gone
       WidgetsBinding.instance.addPostFrameCallback((_) {
         interestController.dispose();
       });
@@ -898,7 +1077,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   }
 
   void _showNotificationSettingsDialog() {
-    // Mock notification settings
     bool pushEnabled = true;
     bool emailEnabled = true;
     bool meetRemindersEnabled = true;
@@ -962,7 +1140,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             ),
             TextButton(
               onPressed: () {
-                // In a real app, this would save the notification settings
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -980,7 +1157,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   }
 
   void _showPrivacySecurityDialog() {
-    // Mock privacy settings
     bool locationEnabled = true;
     bool profileVisible = true;
     bool allowMeetInvites = true;
@@ -1050,7 +1226,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             ),
             TextButton(
               onPressed: () {
-                // In a real app, this would save the privacy settings
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -1068,7 +1243,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   }
 
   void _showChangePasswordDialog() {
-    // Create controllers that will be disposed when the dialog is closed
     final TextEditingController currentPasswordController = TextEditingController();
     final TextEditingController newPasswordController = TextEditingController();
     final TextEditingController confirmPasswordController = TextEditingController();
@@ -1115,7 +1289,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           ),
           TextButton(
             onPressed: () {
-              // In a real app, validate and change password
               if (newPasswordController.text != confirmPasswordController.text) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -1139,7 +1312,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         ],
       ),
     ).then((_) {
-      // Properly dispose controllers after dialog is completely closed
       currentPasswordController.dispose();
       newPasswordController.dispose();
       confirmPasswordController.dispose();
@@ -1179,7 +1351,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             onPressed: () {
-              // In a real app, this would delete the account
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -1187,7 +1358,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   backgroundColor: Colors.red,
                 ),
               );
-              // Navigate to login screen after account deletion
               Future.delayed(const Duration(seconds: 2), () {
                 Navigator.pushReplacementNamed(context, '/login');
               });
@@ -1212,7 +1382,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               title: const Text('About The Meet App'),
               onTap: () {
                 Navigator.pop(context);
-                // Show app info
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('The Meet App v1.0.0 © 2025')),
                 );
@@ -1223,7 +1392,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               title: const Text('FAQ'),
               onTap: () {
                 Navigator.pop(context);
-                // Show FAQs (would be implemented in a real app)
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('FAQs would be shown here')),
                 );
@@ -1234,7 +1402,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               title: const Text('Contact Support'),
               onTap: () {
                 Navigator.pop(context);
-                // Show support contact form
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Support contact form would appear here')),
                 );
@@ -1245,7 +1412,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               title: const Text('Report a Problem'),
               onTap: () {
                 Navigator.pop(context);
-                // Show bug report form
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Bug report form would appear here')),
                 );
@@ -1263,7 +1429,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     );
   }
 
-  // Method to pick an image from gallery
   Future<void> _pickImageFromGallery() async {
     final pickedFile = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -1275,7 +1440,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     }
   }
   
-  // Method to take a photo with camera
   Future<void> _takePhoto() async {
     final pickedFile = await _picker.pickImage(
       source: ImageSource.camera,
@@ -1287,7 +1451,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     }
   }
   
-  // Process (compress) and upload profile image
   Future<void> _processAndUploadImage(File imageFile) async {
     setState(() {
       _isUploadingImage = true;
@@ -1295,7 +1458,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     });
     
     try {
-      // Use same compression approach as in create_meet_form.dart
       final compressedBytes = await FlutterImageCompress.compressWithFile(
         imageFile.path,
         minWidth: 500,
@@ -1309,7 +1471,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       int quality = 80;
       List<int>? result = compressedBytes;
       
-      // Further compress if still too large (>100kb)
       while ((result != null && result.length > 100 * 1024) && quality > 10) {
         quality -= 10;
         result = await FlutterImageCompress.compressWithFile(
@@ -1329,7 +1490,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         compressedFile = tempFile;
       }
       
-      // Upload to Firebase Storage - using the same folder pattern as create_meet_form.dart
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final user = authProvider.user;
       
@@ -1337,23 +1497,19 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         throw Exception('User not found');
       }
       
-      // Use the same folder structure as in create_meet_form.dart where uploads work
       final String userId = user.uid;
       final storageRef = FirebaseStorage.instance.ref().child('user_images/$userId.jpg');
       
-      // Add metadata like in create_meet_form.dart
       final metadata = SettableMetadata(
         contentType: 'image/jpeg',
         customMetadata: {'userId': userId},
       );
       
-      // Upload with metadata
       final uploadTask = storageRef.putFile(
         compressedFile ?? imageFile,
         metadata,
       );
       
-      // Monitor upload progress
       uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
         final progress = snapshot.bytesTransferred / snapshot.totalBytes;
         print('Profile image upload progress: ${(progress * 100).toStringAsFixed(2)}%');
@@ -1364,10 +1520,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       final snapshot = await uploadTask.whenComplete(() {});
       final downloadUrl = await snapshot.ref.getDownloadURL();
       
-      // Update user profile with new image URL
       await authProvider.updateProfile(photoURL: downloadUrl);
       
-      // Show success message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1379,7 +1533,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     } catch (e) {
       print('Error updating profile picture: $e');
       
-      // Show error message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1389,7 +1542,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         );
       }
     } finally {
-      // Reset loading state
       if (mounted) {
         setState(() {
           _isUploadingImage = false;
@@ -1398,7 +1550,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     }
   }
   
-  // Remove profile picture
   Future<void> _removeProfilePicture() async {
     setState(() {
       _isUploadingImage = true;
@@ -1407,10 +1558,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       
-      // Update user profile with empty photo URL
       await authProvider.updateProfile(photoURL: '');
       
-      // Show success message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1420,7 +1569,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         );
       }
     } catch (e) {
-      // Show error message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1430,7 +1578,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         );
       }
     } finally {
-      // Reset loading state
       if (mounted) {
         setState(() {
           _isUploadingImage = false;

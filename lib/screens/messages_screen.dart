@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart'; // Add import for ThemeProvider
 import 'package:intl/intl.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/models/chat.dart';
-import 'package:the_meet_app/models/meet.dart';  // Add import for Meet class
-import 'package:the_meet_app/screens/meet_detail_screen.dart';  // Add import for MeetDetailScreen
+import 'package:the_meet_app/models/meet.dart';
+import 'package:the_meet_app/screens/meet_detail_screen.dart';
 
 class MessagesScreen extends StatefulWidget {
   final String? initialMeetId;
@@ -702,6 +703,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context); // Get the theme provider
+    
     // Determine color based on chat type for better theming
     IconData typeIcon = Icons.group;
     Color typeColor = Colors.blueGrey;
@@ -753,7 +756,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     "${widget.chat.participantIds.length} participants",
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[400],
+                      color: themeProvider.secondaryTextColor, // Use theme-specific color
                     ),
                   );
                 }
@@ -764,7 +767,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     "${meet.participantIds.length} participants",
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[400],
+                      color: themeProvider.secondaryTextColor, // Use theme-specific color
                     ),
                   );
                 } else {
@@ -772,7 +775,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     "${widget.chat.participantIds.length} participants",
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[400],
+                      color: themeProvider.secondaryTextColor, // Use theme-specific color
                     ),
                   );
                 }
@@ -801,21 +804,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 // Single background image for all chats - fitted instead of repeated
-                image: DecorationImage(
+                image: const DecorationImage(
                   image: AssetImage('assets/images/chat_bg.png'),
                   fit: BoxFit.cover,
                   opacity: 0.15,
                 ),
-                // Gradient background as fallback and for additional styling
+                // Gradient background based on theme
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black,
-                    Colors.black87,
-                  ],
+                  colors: Theme.of(context).brightness == Brightness.dark
+                    ? [
+                        Colors.black,
+                        Colors.black87,
+                      ]
+                    : [
+                        Colors.white,
+                        Colors.white.withOpacity(0.9),
+                      ],
                 ),
               ),
               child: Column(
@@ -836,7 +844,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                 Text(
                                   'No messages yet. Start the conversation!',
                                   style: TextStyle(
-                                    color: Colors.grey[600],
+                                    color: themeProvider.secondaryTextColor, // Use theme-specific color
                                     fontSize: 16,
                                   ),
                                 ),
@@ -855,7 +863,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                               final userId = authProvider.user?.uid ?? 'demo-user-1';
                               final isMe = message.senderId == userId;
 
-                              return _buildMessageBubble(message, isMe);
+                              return _buildMessageBubble(message, isMe, themeProvider); // Pass themeProvider
                             },
                           ),
                   ),
@@ -864,7 +872,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
+                      color: themeProvider.cardBackgroundColor, // Use theme-specific color
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.1),
@@ -876,7 +884,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.add_circle_outline),
+                          icon: Icon(Icons.add_circle_outline, color: themeProvider.iconColor), // Use theme-specific color
                           onPressed: () {
                             // Show attachment options
                           },
@@ -886,12 +894,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                             controller: _messageController,
                             decoration: InputDecoration(
                               hintText: 'Type a message...',
+                              hintStyle: TextStyle(color: themeProvider.secondaryTextColor), // Use theme-specific color
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
                                 borderSide: BorderSide.none,
                               ),
                               filled: true,
-                              fillColor: Colors.grey[800],
+                              fillColor: themeProvider.searchBarColor, // Use theme-specific color
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 8,
@@ -899,6 +908,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                             ),
                             minLines: 1,
                             maxLines: 5,
+                            style: TextStyle(color: Theme.of(context).brightness == Brightness.dark 
+                                ? Colors.white 
+                                : Colors.black87), // Adjust text color based on theme
                           ),
                         ),
                         IconButton(
@@ -917,7 +929,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     );
   }
 
-  Widget _buildMessageBubble(Message message, bool isMe) {
+  Widget _buildMessageBubble(Message message, bool isMe, ThemeProvider themeProvider) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -930,7 +942,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               backgroundImage: message.senderPhoto.isNotEmpty
                   ? NetworkImage(message.senderPhoto)
                   : null,
-              backgroundColor: Colors.grey[800],
+              backgroundColor: themeProvider.secondaryBackgroundColor, // Use theme-specific color
               child: message.senderPhoto.isEmpty
                   ? Text(message.senderName[0].toUpperCase())
                   : null,
@@ -949,7 +961,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       message.senderName,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[400],
+                        color: themeProvider.secondaryTextColor, // Use theme-specific color
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -960,8 +972,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   decoration: BoxDecoration(
                     color: isMe
                         ? Theme.of(context).colorScheme.primary
-                        : Colors.grey[800],
+                        : themeProvider.filterChipBackgroundColor, // Use theme-specific color
                     borderRadius: BorderRadius.circular(16),
+                    border: !isMe && Theme.of(context).brightness == Brightness.light
+                        ? Border.all(color: themeProvider.borderColor, width: 0.5)
+                        : null,
                     // Add subtle shadow to message bubbles
                     boxShadow: [
                       BoxShadow(
@@ -974,7 +989,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   child: Text(
                     message.text,
                     style: TextStyle(
-                      color: isMe ? Colors.white : null,
+                      color: isMe 
+                          ? Colors.white 
+                          : Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Colors.black87, // Adjust text color based on theme
                     ),
                   ),
                 ),
@@ -985,7 +1004,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     _formatMessageTime(message.timestamp),
                     style: TextStyle(
                       fontSize: 10,
-                      color: Colors.grey[500],
+                      color: themeProvider.secondaryTextColor, // Use theme-specific color
                     ),
                   ),
                 ),
@@ -1100,6 +1119,8 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -1107,7 +1128,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
             CircleAvatar(
               radius: 16,
               backgroundImage: NetworkImage(widget.directMessage.userPhoto),
-              backgroundColor: Colors.grey[800],
+              backgroundColor: themeProvider.secondaryBackgroundColor,
             ),
             const SizedBox(width: 8),
             Column(
@@ -1118,7 +1139,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                   widget.directMessage.online ? 'Online' : 'Offline',
                   style: TextStyle(
                     fontSize: 12,
-                    color: widget.directMessage.online ? Colors.green[400] : Colors.grey[400],
+                    color: widget.directMessage.online ? Colors.green[400] : themeProvider.secondaryTextColor,
                   ),
                 ),
               ],
@@ -1183,21 +1204,26 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 // Single background image for all chats - fitted instead of repeated
-                image: DecorationImage(
+                image: const DecorationImage(
                   image: AssetImage('assets/images/chat_bg.png'),
                   fit: BoxFit.cover,
                   opacity: 0.15,
                 ),
-                // Gradient background as fallback and for additional styling
+                // Gradient background based on theme
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black,
-                    Colors.black87,
-                  ],
+                  colors: Theme.of(context).brightness == Brightness.dark
+                    ? [
+                        Colors.black,
+                        Colors.black87,
+                      ]
+                    : [
+                        Colors.white,
+                        Colors.white.withOpacity(0.9),
+                      ],
                 ),
               ),
               child: Column(
@@ -1212,13 +1238,13 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                                 Icon(
                                   Icons.chat_bubble_outline,
                                   size: 64,
-                                  color: Colors.grey[600],
+                                  color: themeProvider.secondaryTextColor,
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
                                   'No messages yet. Start the conversation!',
                                   style: TextStyle(
-                                    color: Colors.grey[600],
+                                    color: themeProvider.secondaryTextColor,
                                     fontSize: 16,
                                   ),
                                 ),
@@ -1237,7 +1263,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                               final userId = authProvider.user?.uid ?? 'demo-user-1';
                               final isMe = message.senderId == userId;
 
-                              return _buildMessageBubble(message, isMe);
+                              return _buildMessageBubble(message, isMe, themeProvider);
                             },
                           ),
                   ),
@@ -1246,7 +1272,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
+                      color: themeProvider.cardBackgroundColor,
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.1),
@@ -1258,7 +1284,10 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.add_circle_outline),
+                          icon: Icon(
+                            Icons.add_circle_outline,
+                            color: themeProvider.iconColor,
+                          ),
                           onPressed: () {
                             // Show attachment options
                           },
@@ -1268,12 +1297,13 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                             controller: _messageController,
                             decoration: InputDecoration(
                               hintText: 'Type a message...',
+                              hintStyle: TextStyle(color: themeProvider.secondaryTextColor),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
                                 borderSide: BorderSide.none,
                               ),
                               filled: true,
-                              fillColor: Colors.grey[800],
+                              fillColor: themeProvider.searchBarColor,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 8,
@@ -1281,11 +1311,16 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                             ),
                             minLines: 1,
                             maxLines: 5,
+                            style: TextStyle(
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black87,
+                            ),
                           ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.send),
-                          color: widget.directMessage.online ? Colors.green : Theme.of(context).colorScheme.secondary,
+                          color: widget.directMessage.online ? Colors.green : Theme.of(context).colorScheme.primary,
                           onPressed: () {
                             _sendMessage();
                           },
@@ -1299,7 +1334,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
     );
   }
 
-  Widget _buildMessageBubble(Message message, bool isMe) {
+  Widget _buildMessageBubble(Message message, bool isMe, ThemeProvider themeProvider) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -1312,7 +1347,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
               backgroundImage: widget.directMessage.userPhoto.isNotEmpty
                   ? NetworkImage(widget.directMessage.userPhoto)
                   : null,
-              backgroundColor: Colors.grey[800],
+              backgroundColor: themeProvider.secondaryBackgroundColor,
             ),
             const SizedBox(width: 8),
           ],
@@ -1326,9 +1361,11 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                   decoration: BoxDecoration(
                     color: isMe
                         ? Theme.of(context).colorScheme.primary
-                        : Colors.grey[800],
+                        : themeProvider.filterChipBackgroundColor,
                     borderRadius: BorderRadius.circular(16),
-                    // Add subtle shadow to message bubbles
+                    border: !isMe && Theme.of(context).brightness == Brightness.light
+                        ? Border.all(color: themeProvider.borderColor, width: 0.5)
+                        : null,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withOpacity(0.1),
@@ -1343,7 +1380,11 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                       Text(
                         message.text,
                         style: TextStyle(
-                          color: isMe ? Colors.white : null,
+                          color: isMe
+                              ? Colors.white
+                              : Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black87,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1354,7 +1395,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
                             _formatMessageTime(message.timestamp),
                             style: TextStyle(
                               fontSize: 10,
-                              color: isMe ? Colors.white70 : Colors.grey[500],
+                              color: isMe ? Colors.white70 : themeProvider.secondaryTextColor,
                             ),
                           ),
                           if (isMe) ...[

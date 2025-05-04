@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 
 class MeetCard extends StatelessWidget {
   final Meet meet;
@@ -14,6 +16,8 @@ class MeetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    
     // Determine icon and color based on meet type
     IconData typeIcon = Icons.group;
     Color typeColor = Colors.blueGrey;
@@ -42,6 +46,10 @@ class MeetCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: themeProvider.cardBorderColor,
+          width: 0.5,
+        ),
       ),
       child: InkWell(
         onTap: onTap,
@@ -69,7 +77,7 @@ class MeetCard extends StatelessWidget {
                     DateFormat('h:mm a').format(meet.time),
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[600],
+                      color: themeProvider.secondaryTextColor,
                     ),
                   ),
                 ],
@@ -97,12 +105,12 @@ class MeetCard extends StatelessWidget {
                   // Location
                   Row(
                     children: [
-                      const Icon(Icons.location_on, size: 14, color: Colors.grey),
+                      Icon(Icons.location_on, size: 14, color: themeProvider.iconColor),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           meet.location,
-                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                          style: TextStyle(fontSize: 12, color: themeProvider.secondaryTextColor),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -114,7 +122,7 @@ class MeetCard extends StatelessWidget {
                   // Participants
                   Row(
                     children: [
-                      const Icon(Icons.people, size: 14, color: Colors.grey),
+                      Icon(Icons.people, size: 14, color: themeProvider.iconColor),
                       const SizedBox(width: 4),
                       Text(
                         '${meet.participantIds.length}/${meet.maxParticipants}',
@@ -122,7 +130,7 @@ class MeetCard extends StatelessWidget {
                           fontSize: 12, 
                           color: meet.participantIds.length >= meet.maxParticipants
                               ? Colors.red
-                              : Colors.grey[600],
+                              : themeProvider.secondaryTextColor,
                         ),
                       ),
                     ],
@@ -132,13 +140,13 @@ class MeetCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.access_time, size: 14, color: Colors.grey),
+                          Icon(Icons.access_time, size: 14, color: themeProvider.iconColor),
                           const SizedBox(width: 4),
                           Text(
                             DateFormat('h:mm a').format(meet.time),
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[500],
+                              color: themeProvider.secondaryTextColor,
                             ),
                           ),
                         ],

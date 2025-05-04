@@ -4,6 +4,7 @@ import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart'; // Add theme provider import
 import 'package:intl/intl.dart';
 import '../screens/map_screen.dart';
 import '../screens/meet_detail_screen.dart';
@@ -87,6 +88,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     final meetProvider = Provider.of<MeetProvider>(context);
     final userProvider = Provider.of<UserProvider>(context);
     final authProvider = Provider.of<AuthProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context); // Add theme provider
     final userId = authProvider.user?.uid ?? '';
     
     // Show loading indicator if data is still loading
@@ -217,7 +219,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                       vertical: 14,
                     ),
                     filled: true,
-                    fillColor: Colors.grey[800],
+                    fillColor: themeProvider.searchBarColor, // Use theme-specific color
                   ),
                   onChanged: (value) {
                     setState(() {
@@ -270,7 +272,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                                       _selectedType = selected ? type : 'All';
                                     });
                                   },
-                                  backgroundColor: Colors.grey[800],
+                                  backgroundColor: themeProvider.filterChipBackgroundColor, // Use theme-specific color
                                   checkmarkColor: isSelected
                                       ? (type == 'All' ? Colors.blue : typeColor)
                                       : null,
@@ -280,7 +282,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                                   labelStyle: TextStyle(
                                     color: isSelected
                                         ? (type == 'All' ? Colors.blue : typeColor)
-                                        : Colors.white,
+                                        : Theme.of(context).brightness == Brightness.light ? Colors.black87 : Colors.white, // Adjust text color based on theme brightness
                                   ),
                                 ),
                               );
@@ -325,7 +327,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                                         vertical: 12,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.grey[800],
+                                        color: themeProvider.filterChipBackgroundColor, // Use theme-specific color
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Row(
