@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:async'; // Add for delayed content display
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
@@ -8,15 +9,17 @@ import 'package:the_meet_app/providers/theme_provider.dart'; // Add theme provid
 import 'package:intl/intl.dart';
 import '../screens/map_screen.dart';
 import '../screens/meet_detail_screen.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
 
   @override
-  State<ExploreScreen> createState() => _ExploreScreenState();
+  State<ExploreScreen> createState() => ExploreScreenState();
 }
 
-class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderStateMixin {
+// Changed to public (removed underscore) so MainNavigationBar can access it via GlobalKey
+class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -63,7 +66,17 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
   
   // Whether to show filter panel
   bool _showFilterPanel = false;
+
+  // Add pagination variables
+  final int _itemsPerPage = 10;
+  int _currentPage = 0;
+  bool _isLoadingMore = false;
+  bool _hasMoreItems = true;
+  List<Meet> _displayedMeets = [];
   
+  // Add shimmer loading state
+  bool _showShimmerLoading = true;
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +87,13 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
       final meetProvider = Provider.of<MeetProvider>(context, listen: false);
       meetProvider.refreshMeets();
     });
+
+    // Delay shimmer loading for 0.5 seconds (reduced from 1 second)
+    Future.delayed(const Duration(milliseconds: 200), () {
+      setState(() {
+        _showShimmerLoading = false;
+      });
+    });
   }
   
   @override
@@ -83,22 +103,54 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     super.dispose();
   }
 
+  void _loadMoreMeets(List<Meet> filteredMeets) {
+    if (_isLoadingMore || !_hasMoreItems) return;
+    
+    setState(() {
+      _isLoadingMore = true;
+    });
+    
+    final start = _currentPage * _itemsPerPage;
+    final end = start + _itemsPerPage;
+    
+    if (start >= filteredMeets.length) {
+      setState(() {
+        _hasMoreItems = false;
+        _isLoadingMore = false;
+      });
+      return;
+    }
+    
+    setState(() {
+      _displayedMeets.addAll(
+        filteredMeets.sublist(start, end > filteredMeets.length ? filteredMeets.length : end)
+      );
+      _currentPage++;
+      _isLoadingMore = false;
+      
+      // Check if all items are loaded
+      if (_displayedMeets.length >= filteredMeets.length) {
+        _hasMoreItems = false;
+      }
+    });
+  }
+
+  void _resetPagination() {
+    setState(() {
+      _currentPage = 0;
+      _hasMoreItems = true;
+      _isLoadingMore = false;
+      _displayedMeets = [];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context);
     final userProvider = Provider.of<UserProvider>(context);
     final authProvider = Provider.of<AuthProvider>(context);
-    final themeProvider = Provider.of<ThemeProvider>(context); // Add theme provider
+    final themeProvider = Provider.of<ThemeProvider>(context);
     final userId = authProvider.user?.uid ?? '';
-    
-    // Show loading indicator if data is still loading
-    if (meetProvider.isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
     
     // Combine upcoming and nearby meets, remove duplicates, and filter
     final allMeets = [
@@ -108,6 +160,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
     final uniqueMeets = {
       for (var m in allMeets) m.id: m
     }.values.toList();
+    
     // Filter meets based on search query and filters
     final List<Meet> filteredMeets = uniqueMeets
         .where((meet) {
@@ -133,259 +186,423 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
           return true;
         })
         .toList();
+
+    // Only reset pagination when filters change, not on every build
+    if (_displayedMeets.isEmpty && !_isLoadingMore) {
+      _loadMoreMeets(filteredMeets);
+    }
     
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'The MeetApp',
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        centerTitle: false,
-        toolbarHeight: 48, // Smaller height for the header
-        elevation: 0,
-        flexibleSpace: Container(
+    // Create the body content
+    final bodyContent = Column(
+      children: [
+        // Add TabBar directly without being in AppBar
+        Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Theme.of(context).colorScheme.surface,
-                Theme.of(context).colorScheme.surface.withOpacity(0.85),
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
+            color: Theme.of(context).colorScheme.surface,
+          ),
+          child: TabBar(
+            controller: _tabController,
+            indicatorColor: Theme.of(context).colorScheme.secondary,
+            tabs: const [
+              Tab(text: 'List View'),
+              Tab(text: 'Map View'),
+            ],
           ),
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Theme.of(context).colorScheme.secondary,
-          tabs: const [
-            Tab(text: 'List View'),
-            Tab(text: 'Map View'),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          // Search and filter bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              children: [
-                // Search bar
-                TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search for meets...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_searchQuery.isNotEmpty)
-                          IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              setState(() {
-                                _searchController.clear();
-                                _searchQuery = '';
-                              });
-                            },
-                          ),
+        // Search and filter bar
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              // Search bar
+              TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search for meets...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_searchQuery.isNotEmpty)
                         IconButton(
-                          icon: Icon(
-                            Icons.filter_list,
-                            color: _showFilterPanel
-                                ? Theme.of(context).colorScheme.primary
-                                : null,
-                          ),
+                          icon: const Icon(Icons.clear),
                           onPressed: () {
                             setState(() {
-                              _showFilterPanel = !_showFilterPanel;
+                              _searchController.clear();
+                              _searchQuery = '';
                             });
                           },
                         ),
-                      ],
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    filled: true,
-                    fillColor: themeProvider.searchBarColor, // Use theme-specific color
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      _searchQuery = value;
-                    });
-                  },
-                ),
-                
-                // Filter options
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  height: _showFilterPanel ? 140 : 0,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 16),
-                        
-                        // Types filter
-                        const Text(
-                          'Meet Type',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.filter_list,
+                          color: _showFilterPanel
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 40,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _meetTypes.length,
-                            itemBuilder: (context, index) {
-                              final type = _meetTypes[index];
-                              final isSelected = type == _selectedType;
-                              
-                              // Color based on type
-                              Color typeColor = Colors.blueGrey;
-                              if (type == 'Coffee') typeColor = Colors.brown;
-                              if (type == 'Study') typeColor = Colors.indigo;
-                              if (type == 'Meal') typeColor = Colors.orange;
-                              if (type == 'Activity') typeColor = Colors.green;
-                              
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: FilterChip(
-                                  label: Text(type),
-                                  selected: isSelected,
-                                  onSelected: (selected) {
-                                    setState(() {
-                                      _selectedType = selected ? type : 'All';
-                                    });
-                                  },
-                                  backgroundColor: themeProvider.filterChipBackgroundColor, // Use theme-specific color
-                                  checkmarkColor: isSelected
+                        onPressed: () {
+                          setState(() {
+                            _showFilterPanel = !_showFilterPanel;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  filled: true,
+                  fillColor: themeProvider.searchBarColor, // Use theme-specific color
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value;
+                    _resetPagination();
+                    _loadMoreMeets(filteredMeets);
+                  });
+                },
+              ),
+                
+              // Filter options
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: _showFilterPanel ? 140 : 0,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      
+                      // Types filter
+                      const Text(
+                        'Meet Type',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 40,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _meetTypes.length,
+                          itemBuilder: (context, index) {
+                            final type = _meetTypes[index];
+                            final isSelected = type == _selectedType;
+                            
+                            // Color based on type
+                            Color typeColor = Colors.blueGrey;
+                            if (type == 'Coffee') typeColor = Colors.brown;
+                            if (type == 'Study') typeColor = Colors.indigo;
+                            if (type == 'Meal') typeColor = Colors.orange;
+                            if (type == 'Activity') typeColor = Colors.green;
+                            
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                label: Text(type),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  setState(() {
+                                    _selectedType = selected ? type : 'All';
+                                    _resetPagination();
+                                    _loadMoreMeets(filteredMeets);
+                                  });
+                                },
+                                backgroundColor: themeProvider.filterChipBackgroundColor,
+                                checkmarkColor: isSelected
+                                    ? (type == 'All' ? Colors.blue : typeColor)
+                                    : null,
+                                selectedColor: type == 'All'
+                                    ? Colors.blue.withOpacity(0.2)
+                                    : typeColor.withOpacity(0.2),
+                                labelStyle: TextStyle(
+                                  color: isSelected
                                       ? (type == 'All' ? Colors.blue : typeColor)
-                                      : null,
-                                  selectedColor: type == 'All'
-                                      ? Colors.blue.withOpacity(0.2)
-                                      : typeColor.withOpacity(0.2),
-                                  labelStyle: TextStyle(
-                                    color: isSelected
-                                        ? (type == 'All' ? Colors.blue : typeColor)
-                                        : Theme.of(context).brightness == Brightness.light ? Colors.black87 : Colors.white, // Adjust text color based on theme brightness
+                                      : Theme.of(context).brightness == Brightness.light 
+                                          ? Colors.black87 
+                                          : Colors.white,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      
+                      const SizedBox(height: 16),
+                      
+                      // Date filter
+                      Row(
+                        children: [
+                          // Date filter
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Date',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                        
-                        const SizedBox(height: 16),
-                        
-                        // Date filter
-                        Row(
-                          children: [
-                            // Date filter
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Date',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
+                                const SizedBox(height: 8),
+                                InkWell(
+                                  onTap: () async {
+                                    final DateTime? picked = await showDatePicker(
+                                      context: context,
+                                      initialDate: _selectedDate ?? DateTime.now(),
+                                      firstDate: DateTime.now(),
+                                      lastDate: DateTime.now().add(const Duration(days: 90)),
+                                    );
+                                    if (picked != null && picked != _selectedDate) {
+                                      setState(() {
+                                        _selectedDate = picked;
+                                        _resetPagination();
+                                        _loadMoreMeets(filteredMeets);
+                                      });
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
                                     ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  InkWell(
-                                    onTap: () async {
-                                      final DateTime? picked = await showDatePicker(
-                                        context: context,
-                                        initialDate: _selectedDate ?? DateTime.now(),
-                                        firstDate: DateTime.now(),
-                                        lastDate: DateTime.now().add(const Duration(days: 90)),
-                                      );
-                                      if (picked != null && picked != _selectedDate) {
-                                        setState(() {
-                                          _selectedDate = picked;
-                                        });
-                                      }
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: themeProvider.filterChipBackgroundColor, // Use theme-specific color
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              _selectedDate == null
-                                                  ? 'Any Date'
-                                                  : DateFormat('MMM d, yyyy').format(_selectedDate!),
-                                              style: TextStyle(
-                                                color: _selectedDate == null
-                                                    ? Colors.grey[400]
-                                                    : Colors.white,
-                                              ),
+                                    decoration: BoxDecoration(
+                                      color: themeProvider.filterChipBackgroundColor,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _selectedDate == null
+                                                ? 'Any Date'
+                                                : DateFormat('MMM d, yyyy').format(_selectedDate!),
+                                            style: TextStyle(
+                                              color: _selectedDate == null
+                                                  ? Theme.of(context).brightness == Brightness.light 
+                                                      ? Colors.grey[700] 
+                                                      : Colors.grey[400]
+                                                  : Theme.of(context).brightness == Brightness.light 
+                                                      ? Colors.black87 
+                                                      : Colors.white,
                                             ),
                                           ),
-                                          Icon(
-                                            Icons.calendar_today,
-                                            color: _selectedDate == null
-                                                ? Colors.grey[400]
-                                                : Theme.of(context).colorScheme.primary,
-                                            size: 16,
-                                          ),
-                                        ],
-                                      ),
+                                        ),
+                                        Icon(
+                                          Icons.calendar_today,
+                                          color: _selectedDate == null
+                                              ? Colors.grey[400]
+                                              : Theme.of(context).colorScheme.primary,
+                                          size: 16,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+          
+        // Results section - always show UI structure but swap content based on loading state
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await meetProvider.refreshMeets();
+              _resetPagination();
+              _loadMoreMeets(filteredMeets);
+            },
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // List view - show immediate UI with shimmer loading effect while data loads
+                _showShimmerLoading
+                  ? _buildShimmerListView()
+                  : meetProvider.isLoading
+                      ? _buildShimmerListView()
+                      : _buildListView(filteredMeets, userId),
+                  
+                // Map view
+                meetProvider.isLoading
+                  ? Center(child: CircularProgressIndicator())
+                  : filteredMeets.isNotEmpty
+                      ? MapScreen(meet: filteredMeets.first)
+                      : const Center(child: Text('No meets to show on map')),
               ],
             ),
           ),
-          
-          // Results
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async {
-                await meetProvider.refreshMeets();
-              },
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  // List view
-                  _buildListView(filteredMeets, userId),
-                  
-                  // Map view
-                  filteredMeets.isNotEmpty
-                    ? MapScreen(meet: filteredMeets.first)
-                    : const Center(child: Text('No meets to show on map')),
-                ],
+        ),
+      ],
+    );
+    
+    // Wrap the content in a Scaffold to fix "No Material widget found" errors
+    return Scaffold(
+      body: bodyContent,
+    );
+  }
+  
+  // Add shimmer loading effect for List View
+  Widget _buildShimmerListView() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: 5, // Show 5 shimmer items
+      itemBuilder: (context, index) {
+        return _buildShimmerMeetCard();
+      },
+    );
+  }
+  
+  Widget _buildShimmerMeetCard() {
+    final shimmerColor = Colors.grey.withOpacity(0.3);
+    final highlightColor = Colors.grey.withOpacity(0.1);
+    
+    return Card(
+      elevation: 4,
+      margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Cover Image placeholder
+          Container(
+            height: 160,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [shimmerColor, highlightColor, shimmerColor],
               ),
+            ),
+          ),
+          
+          // Content area
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Location and time info placeholders
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: shimmerColor,
+                          borderRadius: BorderRadius.circular(4),
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [shimmerColor, highlightColor, shimmerColor],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Container(
+                      height: 14,
+                      width: 100,
+                      decoration: BoxDecoration(
+                        color: shimmerColor,
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [shimmerColor, highlightColor, shimmerColor],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                
+                const SizedBox(height: 12),
+                
+                // Description placeholder
+                Container(
+                  height: 14,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: shimmerColor,
+                    borderRadius: BorderRadius.circular(4),
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [shimmerColor, highlightColor, shimmerColor],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 14,
+                  width: 200,
+                  decoration: BoxDecoration(
+                    color: shimmerColor,
+                    borderRadius: BorderRadius.circular(4),
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [shimmerColor, highlightColor, shimmerColor],
+                    ),
+                  ),
+                ),
+                
+                const SizedBox(height: 16),
+                
+                // Action buttons
+                Row(
+                  children: [
+                    // View Details button placeholder
+                    Expanded(
+                      child: Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: shimmerColor,
+                          borderRadius: BorderRadius.circular(8),
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [shimmerColor, highlightColor, shimmerColor],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Join button placeholder
+                    Expanded(
+                      child: Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: shimmerColor,
+                          borderRadius: BorderRadius.circular(8),
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [shimmerColor, highlightColor, shimmerColor],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
@@ -394,7 +611,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
   }
   
   Widget _buildListView(List<Meet> filteredMeets, String userId) {
-    if (filteredMeets.isEmpty) {
+    if (_displayedMeets.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -419,13 +636,38 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
       );
     }
     
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: filteredMeets.length,
-      itemBuilder: (context, index) {
-        final meet = filteredMeets[index];
-        return _buildMeetCard(meet, userId);
+    return NotificationListener<ScrollNotification>(
+      onNotification: (ScrollNotification scrollInfo) {
+        if (!_isLoadingMore && 
+            _hasMoreItems && 
+            scrollInfo.metrics.pixels > 0 && 
+            scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
+          _loadMoreMeets(filteredMeets);
+        }
+        return true;
       },
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _displayedMeets.length + (_hasMoreItems && _displayedMeets.isNotEmpty ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == _displayedMeets.length) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16.0),
+              child: Center(
+                child: SizedBox(
+                  width: 24, 
+                  height: 24, 
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.0,
+                  )
+                ),
+              ),
+            );
+          }
+          final meet = _displayedMeets[index];
+          return _buildMeetCard(meet, userId);
+        },
+      ),
     );
   }
   
@@ -487,36 +729,27 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                         meet.displayImageUrl,
                         fit: BoxFit.cover,
                       )
-                    : Image.network(
-                        meet.displayImageUrl,
+                    : CachedNetworkImage(
+                        imageUrl: meet.displayImageUrl,
                         fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Container(
-                            color: typeColor.withOpacity(0.2),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded / 
-                                      loadingProgress.expectedTotalBytes!
-                                    : null,
-                                color: typeColor,
-                              ),
+                        placeholder: (context, url) => Container(
+                          color: typeColor.withOpacity(0.2),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: typeColor,
                             ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: typeColor.withOpacity(0.2),
-                            child: Center(
-                              child: Icon(
-                                Icons.broken_image,
-                                size: 48,
-                                color: typeColor,
-                              ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          color: typeColor.withOpacity(0.2),
+                          child: Center(
+                            child: Icon(
+                              Icons.broken_image,
+                              size: 48,
+                              color: typeColor,
                             ),
-                          );
-                        },
+                          ),
+                        ),
                       ),
                 ),
                 

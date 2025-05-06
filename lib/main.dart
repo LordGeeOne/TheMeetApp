@@ -6,7 +6,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
-import 'package:the_meet_app/providers/theme_provider.dart'; // Added theme provider import
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/screens/login_screen.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/onboarding_screen.dart';
@@ -16,6 +16,8 @@ import 'package:the_meet_app/widgets/main_navigation_bar.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/services/firebase_options.dart';
 import 'package:the_meet_app/providers/chat_provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider; // Explicitly hide FirebaseAuth's AuthProvider
 
 void main() async {
   // This ensures Flutter is properly initialized before we do anything else
@@ -29,6 +31,12 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    
+    // Enable Firestore offline persistence with 10MB cache size
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true, 
+      cacheSizeBytes: 10485760,
+    );
   } catch (e) {
     print('Firebase initialization error: $e');
     // Continue anyway - Firebase might already be initialized
@@ -41,6 +49,9 @@ void main() async {
   // Initialize ServiceLocator with the config provider
   ServiceLocator.setup(configProvider);
 
+  // Preload theme before app starts to avoid theme flicker
+  final themeProvider = await ThemeProvider.preloadTheme();
+
   // Now run the actual app
   runApp(
     MultiProvider(
@@ -50,7 +61,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),
         ChangeNotifierProvider(create: (_) => ChatProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()), // Added theme provider
+        ChangeNotifierProvider.value(value: themeProvider), // Use the preloaded theme provider
       ],
       child: const MyApp(),
     ),
@@ -65,12 +76,17 @@ class LoadingApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        backgroundColor: const Color(0xFF1E1E1E),
+      theme: ThemeData(
+        scaffoldBackgroundColor: const Color(0xFF121212),
+        brightness: Brightness.dark,
+        primaryColor: const Color(0xFFFF8C00),
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: Color(0xFFFF8C00),
+        ),
+      ),
+      home: const Scaffold(
         body: Center(
-          child: CircularProgressIndicator(
-            color: const Color(0xFFFF8C00),
-          ),
+          child: CircularProgressIndicator(),
         ),
       ),
     );

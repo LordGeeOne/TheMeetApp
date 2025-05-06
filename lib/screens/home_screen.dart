@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'dart:async'; // Add for delayed content display
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/pages/create_meet/meet_templates_page.dart';
+import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:the_meet_app/screens/all_upcoming_meets_screen.dart';
 import 'package:the_meet_app/screens/explore_screen.dart';
 import 'package:the_meet_app/screens/search_screen.dart';
 import 'package:the_meet_app/screens/notifications_screen.dart';
+import 'package:the_meet_app/widgets/main_navigation_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+// Changed to public (removed underscore) so MainNavigationBar can access it via GlobalKey
+class HomeScreenState extends State<HomeScreen> {
+  bool _showShimmer = true; // State to control shimmer visibility
+
   // Helper function for time remaining calculation
   String _getTimeRemaining(DateTime meetTime) {
     final now = DateTime.now();
@@ -71,6 +77,13 @@ class _HomeScreenState extends State<HomeScreen> {
       meetProvider.refreshMeets();
       userProvider.loadUserMeets();
     });
+
+    // Delay shimmer for 0.5 seconds (reduced from 2 seconds)
+    Future.delayed(const Duration(milliseconds: 200), () {
+      setState(() {
+        _showShimmer = false;
+      });
+    });
   }
   
   @override
@@ -90,19 +103,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final accentColor = Theme.of(context).colorScheme.secondary;
     
-    // Show loading indicator if data is still loading
-    if (meetProvider.isLoading && userProvider.isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-    
-    // Main body content
+    // Main body content - always showing structure immediately
     final bodyContent = RefreshIndicator(
       onRefresh: () async {
-        // Fix for the Future.wait error - call methods sequentially
         await meetProvider.refreshMeets();
         await userProvider.loadUserMeets();
         return;
@@ -138,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
             
             const SizedBox(height: 24),
             
-            // Quick actions
+            // Quick actions - Always visible
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: Row(
@@ -157,13 +160,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Discover',
                     Colors.blueAccent,
                     () {
-                      // Navigate to Explore screen
-                      setState(() {
-                        // Navigate to the Explore tab (index 1)
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const ExploreScreen()),
-                        );
-                      });
+                      // Navigate to the MainNavigationBar route, passing the explore tab index
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MainNavigationBar(),
+                          settings: const RouteSettings(name: 'MainNavigationBar', arguments: 1),
+                        ),
+                      );
                     },
                   ),
                   _buildQuickActionButton(
@@ -172,8 +176,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     'SafeWalk',
                     Colors.redAccent,
                     () {
-                      // Show SafeWalk feature dialog
-                      _showSafeWalkDialog();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const CreateMeetPage(meetType: 'SafeWalk'),
+                          settings: const RouteSettings(name: 'SafeWalk'),
+                        ),
+                      ).then((value) {
+                        // This code will run after returning from CreateMeetPage
+                        // We can add refresh logic here if needed
+                        final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+                        meetProvider.refreshMeets();
+                      });
                     },
                   ),
                   _buildQuickActionButton(
@@ -182,7 +196,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Saved',
                     Colors.pinkAccent,
                     () {
-                      // Show saved meets
                       _showSavedMeetsDialog();
                     },
                   ),
@@ -207,7 +220,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   TextButton(
                     onPressed: () {
-                      // Show all upcoming meets in a fullscreen view
                       _navigateToAllUpcomingMeets(upcomingMeets);
                     },
                     child: Text(
@@ -220,49 +232,41 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SizedBox(
               height: 200,
-              child: upcomingMeets.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: 48,
-                            color: Colors.grey[400],
+              child: meetProvider.isLoading || userProvider.isLoading || _showShimmer
+                  ? _buildShimmerLoading(true) // Shimmer loading effect for horizontal list
+                  : upcomingMeets.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 48,
+                                color: Colors.grey[400],
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No upcoming meets',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.grey[400],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No upcoming meets',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey[400],
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          ElevatedButton.icon(
-                            onPressed: _navigateToCreateMeet,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Create Meet'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryColor,
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: upcomingMeets.length,
-                      itemBuilder: (context, index) {
-                        final meet = upcomingMeets[index];
-                        return GestureDetector(
-                          onTap: () => _navigateToMeetDetails(meet),
-                          child: _buildUpcomingMeetCard(context, meet),
-                        );
-                      },
-                    ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: upcomingMeets.length,
+                          itemBuilder: (context, index) {
+                            final meet = upcomingMeets[index];
+                            return GestureDetector(
+                              onTap: () => _navigateToMeetDetails(meet),
+                              child: _buildUpcomingMeetCard(context, meet),
+                            );
+                          },
+                        ),
             ),
             
             const SizedBox(height: 24),
@@ -292,42 +296,44 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            nearbyMeets.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 30.0),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.location_off,
-                          size: 48,
-                          color: Colors.grey[400],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No meets found nearby',
-                          style: TextStyle(
-                            fontSize: 16,
+            meetProvider.isLoading || _showShimmer
+              ? _buildShimmerLoading(false) // Shimmer loading effect for vertical list
+              : nearbyMeets.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 30.0),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.location_off,
+                            size: 48,
                             color: Colors.grey[400],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Text(
+                            'No meets found nearby',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[400],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: nearbyMeets.length,
+                    itemBuilder: (context, index) {
+                      final meet = nearbyMeets[index];
+                      return GestureDetector(
+                        onTap: () => _navigateToMeetDetails(meet),
+                        child: _buildNearbyMeetItemFromModel(context, meet),
+                      );
+                    },
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: nearbyMeets.length,
-                  itemBuilder: (context, index) {
-                    final meet = nearbyMeets[index];
-                    return GestureDetector(
-                      onTap: () => _navigateToMeetDetails(meet),
-                      child: _buildNearbyMeetItemFromModel(context, meet),
-                    );
-                  },
-                ),
             const SizedBox(height: 16),
           ],
         ),
@@ -335,58 +341,212 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'The MeetApp',
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        centerTitle: false,
-        toolbarHeight: 48, // Smaller height for the header
-        elevation: 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Theme.of(context).colorScheme.surface,
-                Theme.of(context).colorScheme.surface.withOpacity(0.85),
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search, size: 22),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SearchScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.notifications_none_rounded, size: 22),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-              );
-            },
-          ),
-        ],
-      ),
       body: bodyContent,
       floatingActionButton: FloatingActionButton(
         onPressed: _navigateToCreateMeet,
         backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 4,
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+  
+  // Create shimmer loading effect for placeholders
+  Widget _buildShimmerLoading(bool isHorizontal) {
+    return isHorizontal
+        ? ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            scrollDirection: Axis.horizontal,
+            itemCount: 3, // Show 3 shimmer cards
+            itemBuilder: (context, index) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 12.0),
+                child: _buildShimmerCard(),
+              );
+            },
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 2, // Show 2 shimmer items
+            itemBuilder: (context, index) {
+              return _buildShimmerListItem();
+            },
+          );
+  }
+
+  Widget _buildShimmerCard() {
+    final shimmerColor = Colors.grey.withOpacity(0.3);
+    final highlightColor = Colors.grey.withOpacity(0.1);
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Container(
+        width: 180,
+        height: 180,
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Image placeholder
+            Container(
+              height: 90,
+              decoration: BoxDecoration(
+                color: shimmerColor,
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [shimmerColor, highlightColor, shimmerColor],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // Title placeholder
+            Container(
+              height: 16,
+              width: 120,
+              decoration: BoxDecoration(
+                color: shimmerColor,
+                borderRadius: BorderRadius.circular(4),
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [shimmerColor, highlightColor, shimmerColor],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // Info placeholders
+            Container(
+              height: 12,
+              width: 80,
+              decoration: BoxDecoration(
+                color: shimmerColor,
+                borderRadius: BorderRadius.circular(4),
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [shimmerColor, highlightColor, shimmerColor],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              height: 12,
+              width: 100,
+              decoration: BoxDecoration(
+                color: shimmerColor,
+                borderRadius: BorderRadius.circular(4),
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [shimmerColor, highlightColor, shimmerColor],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildShimmerListItem() {
+    final shimmerColor = Colors.grey.withOpacity(0.3);
+    final highlightColor = Colors.grey.withOpacity(0.1);
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          // Image placeholder
+          Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              color: shimmerColor,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(12),
+                bottomLeft: Radius.circular(12),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [shimmerColor, highlightColor, shimmerColor],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title placeholder
+                  Container(
+                    height: 18,
+                    width: 150,
+                    decoration: BoxDecoration(
+                      color: shimmerColor,
+                      borderRadius: BorderRadius.circular(4),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [shimmerColor, highlightColor, shimmerColor],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Info placeholders
+                  Container(
+                    height: 14,
+                    width: 180,
+                    decoration: BoxDecoration(
+                      color: shimmerColor,
+                      borderRadius: BorderRadius.circular(4),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [shimmerColor, highlightColor, shimmerColor],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 14,
+                    width: 120,
+                    decoration: BoxDecoration(
+                      color: shimmerColor,
+                      borderRadius: BorderRadius.circular(4),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [shimmerColor, highlightColor, shimmerColor],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 14,
+                    width: 80,
+                    decoration: BoxDecoration(
+                      color: shimmerColor,
+                      borderRadius: BorderRadius.circular(4),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [shimmerColor, highlightColor, shimmerColor],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -614,7 +774,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildNearbyMeetItemFromModel(BuildContext context, Meet meet) {
     final IconData typeIcon = _getIconForMeetType(meet.type);
     final Color typeColor = _getColorForMeetType(meet.type);
-    final double imageSize = 120.0;
+    const double imageSize = 120.0;
     
     return Card(
       margin: const EdgeInsets.only(bottom: 12),

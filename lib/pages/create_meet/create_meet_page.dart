@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:the_meet_app/pages/create_meet/create_meet_form.dart';
 import 'package:the_meet_app/pages/create_meet/safewalk_form.dart';
+import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 
 class CreateMeetPage extends StatefulWidget {
   final String meetType;
@@ -100,9 +101,8 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
     final IconData typeIcon = _getIconForMeetType(widget.meetType);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Customize ${widget.meetType} Meet'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+      appBar: ConsistentAppBar(
+        title: 'Customize ${widget.meetType} Meet',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),

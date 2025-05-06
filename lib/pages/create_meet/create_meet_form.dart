@@ -5,6 +5,7 @@ import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/services/database_service.dart';
 import 'package:the_meet_app/services/meet_service.dart';
 import 'package:the_meet_app/services/chat_service.dart';
+import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -105,9 +106,8 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        elevation: 0,
-        title: Text('Create ${widget.meetType} Meet'),
+      appBar: ConsistentAppBar(
+        title: 'Create', // Shortened from 'Create ${widget.meetType} Meet'
         backgroundColor: typeColor,
         foregroundColor: Colors.white,
       ),

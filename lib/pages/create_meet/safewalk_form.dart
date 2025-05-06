@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/services/service_locator.dart';
+import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 
 class SafeWalkForm extends StatefulWidget {
   const SafeWalkForm({super.key});
@@ -81,10 +82,8 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SPU SafeWalk'),
-        backgroundColor: Colors.red,
-        foregroundColor: Colors.white,
+      appBar: const ConsistentAppBar(
+        title: 'SafeWalk',  // Shortened from 'SPU SafeWalk'
       ),
       body: SafeArea(
         bottom: true,

@@ -363,7 +363,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     if (_isUploadingImage)
                       Positioned.fill(
                         child: Container(
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             color: Colors.black38,
                             shape: BoxShape.circle,
                           ),

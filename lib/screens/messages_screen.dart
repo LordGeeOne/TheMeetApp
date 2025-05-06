@@ -8,6 +8,8 @@ import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/models/chat.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:async';
 
 class MessagesScreen extends StatefulWidget {
   final String? initialMeetId;
@@ -20,10 +22,11 @@ class MessagesScreen extends StatefulWidget {
   });
 
   @override
-  State<MessagesScreen> createState() => _MessagesScreenState();
+  State<MessagesScreen> createState() => MessagesScreenState();
 }
 
-class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
+// Changed to public (removed underscore) so MainNavigationBar can access it via GlobalKey
+class MessagesScreenState extends State<MessagesScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   bool _isLoading = true;
   List<Chat> _meetChats = [];
@@ -110,7 +113,7 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
           );
           
           // Found existing chat, navigate to it
-          if (mounted && meetChat != null) {
+          if (mounted) {
             _navigateToChatDetail(context, meetChat);
             return;
           }
@@ -184,6 +187,21 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
     }
   }
 
+  // Public method to refresh messages
+  void refreshMessages() async {
+    await _loadMessages();
+    
+    // Show feedback to user
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Messages refreshed'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    }
+  }
+
   void _navigateToChatDetail(BuildContext context, Chat chat) {
     Navigator.push(
       context,
@@ -200,67 +218,151 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
   Widget build(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context);
     final authProvider = Provider.of<AuthProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
     final userId = authProvider.user?.uid ?? 'demo-user-1';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'The MeetApp',
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        centerTitle: false,
-        toolbarHeight: 48, // Smaller height for the header
-        elevation: 0,
-        flexibleSpace: Container(
+    return Column(
+      children: [
+        // Add TabBar directly without being in AppBar
+        Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Theme.of(context).colorScheme.surface,
-                Theme.of(context).colorScheme.surface.withOpacity(0.85),
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
+            color: Theme.of(context).colorScheme.surface,
+          ),
+          child: TabBar(
+            controller: _tabController,
+            indicatorColor: Theme.of(context).colorScheme.secondary,
+            tabs: const [
+              Tab(text: 'Meet Chats'),
+              Tab(text: 'Direct Messages'),
+            ],
           ),
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Theme.of(context).colorScheme.secondary,
-          tabs: const [
-            Tab(text: 'Meet Chats'),
-            Tab(text: 'Direct Messages'),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search, size: 22),
-            onPressed: () {
-              // Implement search
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 22),
-            onPressed: _loadMessages,
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                // Meet chats tab
-                _buildMeetChatsTab(meetProvider, userId),
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              // Meet chats tab - show skeleton UI while loading
+              _isLoading
+                ? _buildShimmerMessageList(context)
+                : _buildMeetChatsTab(meetProvider, userId),
 
-                // Direct messages tab
-                _buildDirectMessagesTab(userId),
-              ],
-            ),
+              // Direct messages tab - show skeleton UI while loading
+              _isLoading
+                ? _buildShimmerMessageList(context) 
+                : _buildDirectMessagesTab(userId),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+  
+  // Shimmer loading effect for messages list
+  Widget _buildShimmerMessageList(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final shimmerColor = Colors.grey.withOpacity(0.2);
+    final highlightColor = Colors.grey.withOpacity(0.1);
+    
+    return ListView.builder(
+      itemCount: 5, // Show 5 shimmer message items
+      itemBuilder: (context, index) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Chat avatar placeholder
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: shimmerColor,
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [shimmerColor, highlightColor, shimmerColor],
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 16),
+
+              // Chat info placeholder
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Title placeholder
+                        Container(
+                          height: 16,
+                          width: 120,
+                          decoration: BoxDecoration(
+                            color: shimmerColor,
+                            borderRadius: BorderRadius.circular(4),
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [shimmerColor, highlightColor, shimmerColor],
+                            ),
+                          ),
+                        ),
+                        // Time placeholder
+                        Container(
+                          height: 12,
+                          width: 60,
+                          decoration: BoxDecoration(
+                            color: shimmerColor,
+                            borderRadius: BorderRadius.circular(4),
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [shimmerColor, highlightColor, shimmerColor],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Message placeholder
+                    Container(
+                      height: 14,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: shimmerColor,
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [shimmerColor, highlightColor, shimmerColor],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // Type badge placeholder
+                    Container(
+                      height: 20,
+                      width: 70,
+                      decoration: BoxDecoration(
+                        color: shimmerColor,
+                        borderRadius: BorderRadius.circular(12),
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [shimmerColor, highlightColor, shimmerColor],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -495,8 +597,7 @@ class _MessagesScreenState extends State<MessagesScreen> with TickerProviderStat
                   children: [
                     CircleAvatar(
                       radius: 24,
-                      backgroundImage: NetworkImage(message.userPhoto),
-                      onBackgroundImageError: (_, __) {},
+                      backgroundImage: CachedNetworkImageProvider(message.userPhoto),
                       backgroundColor: Colors.grey[800],
                       child: const Text('?'),
                     ),
@@ -651,6 +752,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final ScrollController _scrollController = ScrollController();
   List<Message> _messages = [];
   bool _isLoading = true;
+  late StreamSubscription<List<Message>> _messagesSubscription;
 
   @override
   void initState() {
@@ -659,22 +761,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _markChatAsRead();
 
     // Subscribe to message updates via stream
-    chatService.getChatMessages(widget.chatId).listen((messages) {
-      setState(() {
-        _messages = messages;
-        _isLoading = false;
-      });
+    _messagesSubscription = chatService.getChatMessages(widget.chatId).listen((messages) {
+      if (mounted) {
+        setState(() {
+          _messages = messages;
+          _isLoading = false;
+        });
 
-      // Scroll to bottom on new messages
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
-      });
+        // Scroll to bottom on new messages
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+      }
     });
   }
 
@@ -698,6 +802,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose();
+    _messagesSubscription.cancel();
     super.dispose();
   }
 
@@ -940,7 +1045,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             CircleAvatar(
               radius: 16,
               backgroundImage: message.senderPhoto.isNotEmpty
-                  ? NetworkImage(message.senderPhoto)
+                  ? CachedNetworkImageProvider(message.senderPhoto)
                   : null,
               backgroundColor: themeProvider.secondaryBackgroundColor, // Use theme-specific color
               child: message.senderPhoto.isEmpty
@@ -1073,6 +1178,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
   final ScrollController _scrollController = ScrollController();
   List<Message> _messages = [];
   bool _isLoading = true;
+  late StreamSubscription<List<Message>> _messagesSubscription;
 
   @override
   void initState() {
@@ -1081,22 +1187,24 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
     _markChatAsRead();
 
     // Subscribe to message updates via stream
-    chatService.getDirectChatMessages(widget.dmId).listen((messages) {
-      setState(() {
-        _messages = messages;
-        _isLoading = false;
-      });
+    _messagesSubscription = chatService.getDirectChatMessages(widget.dmId).listen((messages) {
+      if (mounted) {
+        setState(() {
+          _messages = messages;
+          _isLoading = false;
+        });
 
-      // Scroll to bottom on new messages
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
-      });
+        // Scroll to bottom on new messages
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+      }
     });
   }
 
@@ -1114,6 +1222,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose();
+    _messagesSubscription.cancel();
     super.dispose();
   }
 
@@ -1127,7 +1236,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundImage: NetworkImage(widget.directMessage.userPhoto),
+              backgroundImage: CachedNetworkImageProvider(widget.directMessage.userPhoto),
               backgroundColor: themeProvider.secondaryBackgroundColor,
             ),
             const SizedBox(width: 8),
@@ -1344,9 +1453,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
           if (!isMe) ...[
             CircleAvatar(
               radius: 16,
-              backgroundImage: widget.directMessage.userPhoto.isNotEmpty
-                  ? NetworkImage(widget.directMessage.userPhoto)
-                  : null,
+              backgroundImage: CachedNetworkImageProvider(widget.directMessage.userPhoto),
               backgroundColor: themeProvider.secondaryBackgroundColor,
             ),
             const SizedBox(width: 8),

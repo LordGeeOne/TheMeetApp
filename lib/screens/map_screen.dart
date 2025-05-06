@@ -63,13 +63,7 @@ class MapScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                child: const Text('Go Back'),
-              ),
+              // "Go Back" button removed to prevent navigation issues in TabView
             ],
           ),
         ),

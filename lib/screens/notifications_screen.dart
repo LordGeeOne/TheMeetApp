@@ -65,7 +65,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           'The MeetApp',
           style: TextStyle(
             fontFamily: 'Montserrat',
@@ -92,8 +92,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         actions: [
           if (unreadCount > 0)
             TextButton.icon(
-              icon: Icon(Icons.done_all, size: 18),
-              label: Text('Mark all as read'),
+              icon: const Icon(Icons.done_all, size: 18),
+              label: const Text('Mark all as read'),
               onPressed: _markAllAsRead,
             ),
         ],

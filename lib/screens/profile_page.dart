@@ -10,16 +10,18 @@ import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
   @override
-  State<ProfilePage> createState() => _ProfilePageState();
+  State<ProfilePage> createState() => ProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStateMixin {
+// Changed to public (removed underscore) so MainNavigationBar can access it via GlobalKey
+class ProfilePageState extends State<ProfilePage> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isEditing = false;
   bool _isLoading = false;
@@ -62,6 +64,27 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     _bioController.text = user.bio;
     _interests = List.from(user.interests);
   }
+  
+  // Public methods to be called from MainNavigationBar
+  void toggleEditMode() {
+    setState(() {
+      _isEditing = !_isEditing;
+      
+      // If we're closing edit mode, save the changes
+      if (!_isEditing) {
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        final user = authProvider.user;
+        
+        if (user != null && _nameController.text.isNotEmpty) {
+          _saveProfileChanges(authProvider);
+        }
+      }
+    });
+  }
+  
+  void showSettingsDialog(BuildContext context, AuthProvider authProvider) {
+    _showSettingsDialog(context, authProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,10 +97,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     
     // If user data is null, show loading or error
     if (user == null) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
+      return const Center(
+        child: CircularProgressIndicator(),
       );
     }
     
@@ -86,319 +107,271 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       _initializeControllers(user);
     }
     
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'The MeetApp',
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        centerTitle: false,
-        toolbarHeight: 48, // Smaller height for the header
-        elevation: 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Theme.of(context).colorScheme.surface,
-                Theme.of(context).colorScheme.surface.withOpacity(0.85),
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(_isEditing ? Icons.check : Icons.edit),
-            onPressed: () {
-              if (_isEditing) {
-                // Save changes
-                _saveProfileChanges(authProvider);
-              }
-              setState(() {
-                _isEditing = !_isEditing;
-              });
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined, size: 22),
-            onPressed: () {
-              _showSettingsDialog(context, authProvider);
-            },
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Profile header section
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: themeProvider.cardBackgroundColor,
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(16),
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          // Profile header section
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: themeProvider.cardBackgroundColor,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(16),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 5,
+                  offset: const Offset(0, 2),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 5,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  // Profile image
-                  Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 60,
-                        backgroundImage: user.photoURL.isNotEmpty
-                            ? NetworkImage(user.photoURL)
-                            : null,
-                        backgroundColor: themeProvider.secondaryBackgroundColor,
-                        child: user.photoURL.isEmpty
-                            ? Text(
-                                user.displayName.isNotEmpty
-                                    ? user.displayName[0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                  fontSize: 36,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                            : null,
-                      ),
-                      if (_isEditing)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: IconButton(
-                              icon: const Icon(Icons.camera_alt),
-                              color: Colors.white,
-                              onPressed: () {
-                                // Implementation for changing profile image
-                                _showChangeProfileImageDialog();
-                              },
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 16),
-                  
-                  // Name
-                  _isEditing
-                      ? TextField(
-                          controller: _nameController,
-                          decoration: InputDecoration(
-                            labelText: 'Name',
-                            border: OutlineInputBorder(),
-                            fillColor: themeProvider.searchBarColor,
-                            filled: true,
-                          ),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        )
-                      : Text(
-                          user.displayName,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                  
-                  const SizedBox(height: 8),
-                  
-                  // Email
-                  Text(
-                    user.email,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: themeProvider.secondaryTextColor,
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 16),
-                  
-                  // Bio
-                  _isEditing
-                      ? TextField(
-                          controller: _bioController,
-                          decoration: InputDecoration(
-                            labelText: 'Bio',
-                            border: OutlineInputBorder(),
-                            alignLabelWithHint: true,
-                            fillColor: themeProvider.searchBarColor,
-                            filled: true,
-                          ),
-                          maxLines: 3,
-                          textAlign: TextAlign.center,
-                        )
-                      : Text(
-                          user.bio,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: themeProvider.secondaryTextColor,
-                          ),
-                        ),
-                  
-                  const SizedBox(height: 16),
-                  
-                  // Stats row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildStatColumn('Created', user.meetsCreated.toString(), themeProvider),
-                      _buildStatColumn('Joined', user.meetsJoined.toString(), themeProvider),
-                      _buildStatColumn('Member since', _formatDate(user.joinDate), themeProvider),
-                    ],
-                  ),
-                ],
-              ),
+              ],
             ),
-            
-            // Interests section
-            if (!_isEditing) ...[
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              children: [
+                // Profile image
+                Stack(
                   children: [
-                    const Text(
-                      'Interests',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _interests
-                          .map<Widget>((interest) => Chip(
-                              label: Text(interest),
-                              backgroundColor: themeProvider.filterChipBackgroundColor,
-                              labelStyle: TextStyle(
-                                color: Theme.of(context).brightness == Brightness.dark 
-                                    ? Colors.white 
-                                    : Colors.black87
+                    CircleAvatar(
+                      radius: 60,
+                      backgroundImage: user.photoURL.isNotEmpty
+                          ? CachedNetworkImageProvider(user.photoURL)
+                          : null,
+                      backgroundColor: themeProvider.secondaryBackgroundColor,
+                      child: user.photoURL.isEmpty
+                          ? Text(
+                              user.displayName.isNotEmpty
+                                  ? user.displayName[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                fontSize: 36,
+                                fontWeight: FontWeight.bold,
                               ),
-                              ))
-                          .toList(),
+                            )
+                          : null,
                     ),
+                    if (_isEditing)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.camera_alt),
+                            color: Colors.white,
+                            onPressed: () {
+                              // Implementation for changing profile image
+                              _showChangeProfileImageDialog();
+                            },
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-              ),
-            ] else ...[
-              // Edit interests section
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Interests',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                
+                const SizedBox(height: 16),
+                
+                // Name
+                _isEditing
+                    ? TextField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          labelText: 'Name',
+                          border: const OutlineInputBorder(),
+                          fillColor: themeProvider.searchBarColor,
+                          filled: true,
+                        ),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      )
+                    : Text(
+                        user.displayName,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
+                
+                const SizedBox(height: 8),
+                
+                // Email
+                Text(
+                  user.email,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: themeProvider.secondaryTextColor,
+                  ),
+                ),
+                
+                const SizedBox(height: 16),
+                
+                // Bio
+                _isEditing
+                    ? TextField(
+                        controller: _bioController,
+                        decoration: InputDecoration(
+                          labelText: 'Bio',
+                          border: const OutlineInputBorder(),
+                          alignLabelWithHint: true,
+                          fillColor: themeProvider.searchBarColor,
+                          filled: true,
+                        ),
+                        maxLines: 3,
+                        textAlign: TextAlign.center,
+                      )
+                    : Text(
+                        user.bio,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: themeProvider.secondaryTextColor,
+                        ),
+                      ),
+                
+                const SizedBox(height: 16),
+                
+                // Stats row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildStatColumn('Created', user.meetsCreated.toString(), themeProvider),
+                    _buildStatColumn('Joined', user.meetsJoined.toString(), themeProvider),
+                    _buildStatColumn('Member since', _formatDate(user.joinDate), themeProvider),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          
+          // Interests section
+          if (!_isEditing) ...[
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Interests',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _interests
-                          .map<Widget>((interest) => InputChip(
-                              label: Text(interest),
-                              backgroundColor: themeProvider.filterChipBackgroundColor,
-                              labelStyle: TextStyle(
-                                color: Theme.of(context).brightness == Brightness.dark 
-                                    ? Colors.white 
-                                    : Colors.black87
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _interests
+                        .map<Widget>((interest) => Chip(
+                            label: Text(interest),
+                            backgroundColor: themeProvider.filterChipBackgroundColor,
+                            labelStyle: TextStyle(
+                              color: Theme.of(context).brightness == Brightness.dark 
+                                  ? Colors.white 
+                                  : Colors.black87
+                            ),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            // Edit interests section
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Interests',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _interests
+                        .map<Widget>((interest) => InputChip(
+                            label: Text(interest),
+                            backgroundColor: themeProvider.filterChipBackgroundColor,
+                            labelStyle: TextStyle(
+                              color: Theme.of(context).brightness == Brightness.dark 
+                                  ? Colors.white 
+                                  : Colors.black87
+                            ),
+                            deleteIconColor: Theme.of(context).brightness == Brightness.dark 
+                                ? Colors.white70 
+                                : Colors.black54,
+                            onDeleted: () {
+                              setState(() {
+                                _interests.remove(interest);
+                              });
+                            },
+                            ))
+                        .toList()
+                        + [
+                            ActionChip(
+                              avatar: Icon(Icons.add, 
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
-                              deleteIconColor: Theme.of(context).brightness == Brightness.dark 
-                                  ? Colors.white70 
-                                  : Colors.black54,
-                              onDeleted: () {
-                                setState(() {
-                                  _interests.remove(interest);
-                                });
-                              },
-                              ))
-                          .toList()
-                          + [
-                              ActionChip(
-                                avatar: Icon(Icons.add, 
-                                  size: 16,
+                              label: Text('Add Interest',
+                                style: TextStyle(
                                   color: Theme.of(context).colorScheme.primary,
                                 ),
-                                label: Text('Add Interest',
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                                ),
-                                backgroundColor: Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.grey[800]
-                                    : Colors.grey[200],
-                                onPressed: () => _showAddInterestDialog(context),
                               ),
-                            ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            
-            // Meets tabs
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  TabBar(
-                    controller: _tabController,
-                    indicatorColor: Theme.of(context).colorScheme.secondary,
-                    tabs: const [
-                      Tab(text: 'Your Meets'),
-                      Tab(text: 'Joined Meets'),
-                    ],
-                  ),
-                  SizedBox(
-                    height: 300, // Fixed height for meets section
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        // Your Meets tab
-                        _buildYourMeetsTab(meetProvider, user.uid, themeProvider),
-                        
-                        // Joined Meets tab
-                        _buildJoinedMeetsTab(meetProvider, user.uid, themeProvider),
-                      ],
-                    ),
+                              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.grey[800]
+                                  : Colors.grey[200],
+                              onPressed: () => _showAddInterestDialog(context),
+                            ),
+                          ],
                   ),
                 ],
               ),
             ),
           ],
-        ),
+          
+          // Meets tabs
+          Container(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                TabBar(
+                  controller: _tabController,
+                  indicatorColor: Theme.of(context).colorScheme.secondary,
+                  tabs: const [
+                    Tab(text: 'Your Meets'),
+                    Tab(text: 'Joined Meets'),
+                  ],
+                ),
+                SizedBox(
+                  height: 300, // Fixed height for meets section
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      // Your Meets tab
+                      _buildYourMeetsTab(meetProvider, user.uid, themeProvider),
+                      
+                      // Joined Meets tab
+                      _buildJoinedMeetsTab(meetProvider, user.uid, themeProvider),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1458,6 +1431,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     });
     
     try {
+      // Target file size in bytes (100 KB)
+      const int targetSizeBytes = 100 * 1024;
+      
+      // First attempt at compression with decent quality
       final compressedBytes = await FlutterImageCompress.compressWithFile(
         imageFile.path,
         minWidth: 500,
@@ -1468,19 +1445,35 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       );
       
       File? compressedFile;
-      int quality = 80;
       List<int>? result = compressedBytes;
       
-      while ((result != null && result.length > 100 * 1024) && quality > 10) {
-        quality -= 10;
-        result = await FlutterImageCompress.compressWithFile(
-          imageFile.path,
-          minWidth: 500,
-          minHeight: 500,
-          quality: quality,
-          format: CompressFormat.jpeg,
-          keepExif: false,
-        );
+      // If still too large after initial compression, reduce quality incrementally
+      if (result != null && result.length > targetSizeBytes) {
+        // Start with quality 70 and go down by 10 each time
+        int quality = 70;
+        while (quality >= 20 && result != null && result.length > targetSizeBytes) {
+          result = await FlutterImageCompress.compressWithFile(
+            imageFile.path,
+            minWidth: 400, // Reduce dimensions a bit more
+            minHeight: 400,
+            quality: quality,
+            format: CompressFormat.jpeg,
+            keepExif: false,
+          );
+          quality -= 10;
+        }
+        
+        // If still too large, try reducing dimensions further
+        if (result != null && result.length > targetSizeBytes) {
+          result = await FlutterImageCompress.compressWithFile(
+            imageFile.path,
+            minWidth: 300,
+            minHeight: 300,
+            quality: 60,
+            format: CompressFormat.jpeg,
+            keepExif: false,
+          );
+        }
       }
       
       if (result != null) {
@@ -1488,6 +1481,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         final tempFile = await File('${tempDir.path}/profile_${DateTime.now().millisecondsSinceEpoch}.jpg').create();
         await tempFile.writeAsBytes(result);
         compressedFile = tempFile;
+        
+        // Log the compression results
+        print('Original size: ${imageFile.lengthSync()} bytes');
+        print('Compressed size: ${compressedFile.lengthSync()} bytes');
+        print('Compression ratio: ${(compressedFile.lengthSync() / imageFile.lengthSync() * 100).toStringAsFixed(1)}%');
       }
       
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -1503,6 +1501,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       final metadata = SettableMetadata(
         contentType: 'image/jpeg',
         customMetadata: {'userId': userId},
+        cacheControl: 'public, max-age=31536000', // Cache for a year for better performance
       );
       
       final uploadTask = storageRef.putFile(

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
-import 'package:the_meet_app/models/chat.dart'; // Added this import for Chat class
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
+import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 
 class MeetDetailScreen extends StatefulWidget {
   final String meetId;
@@ -106,7 +106,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     // Show loading indicator while data is being fetched
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('The Meet App')),
+        appBar: ConsistentAppBar(title: 'The Meet App'),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
@@ -114,7 +114,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     // Show error message if loading failed
     if (_errorMessage != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('The Meet App')),
+        appBar: ConsistentAppBar(title: 'The Meet App'),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -168,8 +168,8 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('The Meet App'),
+      appBar: ConsistentAppBar(
+        title: 'The Meet App',
         actions: [
           if (isCreator)
             PopupMenuButton(

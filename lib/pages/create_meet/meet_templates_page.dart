@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 import 'create_meet_page.dart';
 
 class MeetTemplatesPage extends StatelessWidget {
@@ -10,9 +11,8 @@ class MeetTemplatesPage extends StatelessWidget {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create a Meet'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+      appBar: const ConsistentAppBar(
+        title: 'Create a Meet',
       ),
       body: SafeArea(
         bottom: true,
