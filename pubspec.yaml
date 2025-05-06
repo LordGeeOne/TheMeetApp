@@ -23,6 +23,12 @@ dependencies:
   google_sign_in: ^6.2.1
   # State management
   provider: ^6.1.1
+  # Maps & Location
+  flutter_map: ^6.1.0
+  google_maps_flutter: ^2.5.3
+  google_places_flutter: ^2.0.6
+  latlong2: ^0.9.0
+  flutter_polyline_points: ^2.0.0
   # Utility packages
   flutter_svg: ^2.0.10+1
   shared_preferences: ^2.2.2

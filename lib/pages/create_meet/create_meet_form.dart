@@ -10,7 +10,19 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Added Firestore import
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter/services.dart';
+
+// Define our own Prediction class to avoid issues with the package version
+class LocationPrediction {
+  final String placeId;
+  final String description;
+
+  LocationPrediction(this.placeId, this.description);
+}
 
 class CreateMeetForm extends StatefulWidget {
   final String meetType;
@@ -26,9 +38,17 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
   String _title = '';
   String _description = '';
   String _location = '';
-  final bool _isReturnWalk = false;
   int _maxParticipants = 5;
   final bool _isChatEnabled = true;
+  
+  // New location data variables
+  final TextEditingController _locationController = TextEditingController();
+  List<LocationPrediction> _locationPredictions = [];
+  bool _isLoadingPredictions = false;
+  double _latitude = 0.0;
+  double _longitude = 0.0;
+  bool _isGettingCurrentLocation = false;
+  String? _apiKey; // Add API key variable
 
   // Service instances - using late because they'll be initialized in initState
   late DatabaseService _databaseService;
@@ -58,6 +78,28 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
     _databaseService = databaseService;
     _meetService = meetService;
     _chatService = chatService;
+    
+    // Load Google Maps API key
+    _loadApiKey();
+  }
+  
+  // Load API key from AndroidManifest metadata
+  Future<void> _loadApiKey() async {
+    try {
+      // Access the Google Maps API key from the platform
+      _apiKey = await MethodChannel('com.themeetapp/google_maps')
+          .invokeMethod<String>('getGoogleMapsApiKey');
+    } catch (e) {
+      print('Failed to load API key from platform: $e');
+      // Fallback to the hardcoded key in case of failure
+      _apiKey = 'AIzaSyAQ17kkP9aDARg3KumcY7teBGK3EB_AVnY';
+    }
+  }
+  
+  @override
+  void dispose() {
+    _locationController.dispose();
+    super.dispose();
   }
 
   // Get the color based on meet type
@@ -102,7 +144,6 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final typeColor = _getMeetTypeColor();
     final typeIcon = _getMeetTypeIcon();
-    final primaryColor = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -321,39 +362,111 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
                         const SizedBox(height: 16),
                         
                         // Location field
-                        TextFormField(
-                          decoration: InputDecoration(
-                            labelText: 'Meet Location',
-                            hintText: 'Where will this happen?',
-                            suffixIcon: IconButton(
-                              icon: Icon(Icons.my_location, color: typeColor),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Using your current location...'),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              alignment: Alignment.centerRight,
+                              children: [
+                                TextFormField(
+                                  controller: _locationController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Meet Location',
+                                    hintText: 'Where will this happen?',
+                                    suffixIcon: _isGettingCurrentLocation 
+                                      ? const SizedBox(
+                                          width: 20, 
+                                          height: 20,
+                                          child: Padding(
+                                            padding: EdgeInsets.all(12.0),
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          ),
+                                        )
+                                      : IconButton(
+                                          icon: Icon(Icons.my_location, color: typeColor),
+                                          onPressed: _getCurrentLocation,
+                                          tooltip: 'Use current location',
+                                        ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Colors.grey[300]!),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: typeColor, width: 2),
+                                    ),
+                                    filled: true,
+                                    fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                                   ),
-                                );
-                                // In a real app, you would get the user's location here
-                              },
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return 'Please enter a location';
+                                    }
+                                    return null;
+                                  },
+                                  onChanged: (value) {
+                                    _location = value;
+                                    _getLocationPredictions(value);
+                                  },
+                                ),
+                              ],
                             ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.grey[300]!),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: typeColor, width: 2),
-                            ),
-                            filled: true,
-                            fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please enter a location';
-                            }
-                            return null;
-                          },
-                          onChanged: (value) => _location = value,
+                            if (_isLoadingPredictions)
+                              Padding(
+                                padding: const EdgeInsets.all(8.0),
+                                child: Center(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          color: typeColor,
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Text('Searching locations...'),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (_locationPredictions.isNotEmpty)
+                              Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: Colors.grey[300]!),
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: Theme.of(context).colorScheme.surface,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.05),
+                                      spreadRadius: 1,
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                margin: const EdgeInsets.only(top: 4),
+                                constraints: const BoxConstraints(maxHeight: 200),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  padding: EdgeInsets.zero,
+                                  itemCount: _locationPredictions.length,
+                                  separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey[300]),
+                                  itemBuilder: (context, index) {
+                                    final prediction = _locationPredictions[index];
+                                    return ListTile(
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                      title: Text(prediction.description),
+                                      leading: Icon(Icons.place, color: typeColor),
+                                      dense: true,
+                                      onTap: () => _selectLocation(prediction),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -772,8 +885,8 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
       );
       final locationMap = {
         'address': _location,
-        'latitude': 0.0,
-        'longitude': 0.0,
+        'latitude': _latitude,
+        'longitude': _longitude,
       };
       final requirements = <String, dynamic>{};
       // Add default image directly to meet creation if no image was selected
@@ -829,5 +942,169 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
         _isSubmitting = false;
       });
     }
+  }
+
+  Future<void> _getLocationPredictions(String input) async {
+    if (input.length < 3) {
+      setState(() {
+        _locationPredictions = [];
+        _isLoadingPredictions = false;
+      });
+      return;
+    }
+    
+    setState(() {
+      _isLoadingPredictions = true;
+    });
+    
+    try {
+      // Use Google Places API to get predictions
+      final apiKey = _apiKey ?? 'AIzaSyAQ17kkP9aDARg3KumcY7teBGK3EB_AVnY'; // Use loaded API key or fallback
+      final url = 'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=$input&key=$apiKey&types=establishment|geocode';
+      
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['status'] == 'OK') {
+          final predictions = data['predictions'] as List;
+          setState(() {
+            _locationPredictions = predictions
+                .map((prediction) => LocationPrediction(
+                      prediction['place_id'] as String,
+                      prediction['description'] as String,
+                    ))
+                .toList();
+            _isLoadingPredictions = false;
+          });
+        } else {
+          setState(() {
+            _locationPredictions = [];
+            _isLoadingPredictions = false;
+          });
+        }
+      } else {
+        setState(() {
+          _locationPredictions = [];
+          _isLoadingPredictions = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _locationPredictions = [];
+        _isLoadingPredictions = false;
+      });
+      print('Error getting location predictions: $e');
+    }
+  }
+  
+  Future<void> _selectLocation(LocationPrediction prediction) async {
+    setState(() {
+      _locationController.text = prediction.description;
+      _location = prediction.description;
+      _locationPredictions = [];
+    });
+    
+    try {
+      // Get place details to extract coordinates
+      final apiKey = _apiKey ?? 'AIzaSyAQ17kkP9aDARg3KumcY7teBGK3EB_AVnY'; // Use loaded API key or fallback
+      final url = 'https://maps.googleapis.com/maps/api/place/details/json?place_id=${prediction.placeId}&key=$apiKey';
+      
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['status'] == 'OK') {
+          final result = data['result'];
+          final location = result['geometry']['location'];
+          setState(() {
+            _latitude = location['lat'];
+            _longitude = location['lng'];
+          });
+        } else {
+          _showErrorSnackBar('Could not retrieve location details');
+        }
+      } else {
+        _showErrorSnackBar('Failed to load location details');
+      }
+    } catch (e) {
+      _showErrorSnackBar('Error getting location details');
+      print('Error getting location details: $e');
+    }
+  }
+  
+  Future<void> _getCurrentLocation() async {
+    setState(() {
+      _isGettingCurrentLocation = true;
+    });
+    
+    try {
+      // Check location permissions
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          _showErrorSnackBar('Location permissions are denied');
+          setState(() {
+            _isGettingCurrentLocation = false;
+          });
+          return;
+        }
+      }
+      
+      if (permission == LocationPermission.deniedForever) {
+        _showErrorSnackBar('Location permissions are permanently denied');
+        setState(() {
+          _isGettingCurrentLocation = false;
+        });
+        return;
+      }
+      
+      // Get current position
+      final position = await Geolocator.getCurrentPosition();
+      
+      // Reverse geocode to get address
+      final apiKey = _apiKey ?? 'AIzaSyAQ17kkP9aDARg3KumcY7teBGK3EB_AVnY'; // Use loaded API key or fallback
+      final url = 
+          'https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=$apiKey';
+      
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['status'] == 'OK') {
+          final address = data['results'][0]['formatted_address'];
+          setState(() {
+            _locationController.text = address;
+            _location = address;
+            _latitude = position.latitude;
+            _longitude = position.longitude;
+            _isGettingCurrentLocation = false;
+          });
+        } else {
+          _showErrorSnackBar('Could not get address for current location');
+          setState(() {
+            _isGettingCurrentLocation = false;
+          });
+        }
+      } else {
+        _showErrorSnackBar('Failed to get address for current location');
+        setState(() {
+          _isGettingCurrentLocation = false;
+        });
+      }
+    } catch (e) {
+      _showErrorSnackBar('Error getting current location');
+      setState(() {
+        _isGettingCurrentLocation = false;
+      });
+      print('Error getting current location: $e');
+    }
+  }
+  
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 }

@@ -50,6 +50,9 @@ dependencies {
     
     // Add the Google Sign-In dependency
     implementation("com.google.android.gms:play-services-auth:21.1.0")
+    
+    // Add the Google Maps dependency
+    implementation("com.google.android.gms:play-services-maps:18.2.0")
 }
 
 flutter {

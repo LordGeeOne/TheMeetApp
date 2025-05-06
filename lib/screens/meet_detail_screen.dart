@@ -6,6 +6,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
+import 'package:the_meet_app/screens/meet_map_screen.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
 import 'package:the_meet_app/widgets/consistent_app_bar.dart';
@@ -466,10 +467,11 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                     Icons.location_on,
                     meet.location,
                     onTap: () {
+                      // Launch the new MeetMapScreen instead of regular MapScreen
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => MapScreen(meet: meet),
+                          builder: (context) => MeetMapScreen(meet: meet),
                           fullscreenDialog: true,
                         ),
                       );
@@ -477,6 +479,32 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                   ),
 
                   const SizedBox(height: 8),
+
+                  // Add dedicated map button for better visibility
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => MeetMapScreen(meet: meet),
+                          ),
+                        );
+                      },
+                      icon: Icon(Icons.map, color: typeColor),
+                      label: const Text('View on Map & Directions'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        side: BorderSide(color: typeColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
 
                   _buildInfoRow(
                     Icons.people,

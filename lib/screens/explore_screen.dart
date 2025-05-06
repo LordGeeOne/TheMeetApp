@@ -23,6 +23,14 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String _locationSearchQuery = ''; // Added for location search
+  
+  // Search suggestions
+  List<Map<String, dynamic>> _searchSuggestions = [];
+  bool _showSuggestions = false;
+  final LayerLink _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
+  final FocusNode _searchFocusNode = FocusNode();
   
   // Helper function for time remaining calculation
   String _getTimeRemaining(DateTime meetTime) {
@@ -82,6 +90,30 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     
+    // Listen for tab changes to handle search differently for map vs list view
+    _tabController.addListener(() {
+      // When switching tabs, update search behavior
+      setState(() {
+        if (_tabController.index == 1 && _searchQuery.isNotEmpty) { // Map view
+          _locationSearchQuery = _searchQuery;
+        }
+        // Close suggestions when switching tabs
+        _removeSuggestionsOverlay();
+      });
+    });
+    
+    // Listen for focus changes on search field
+    _searchFocusNode.addListener(() {
+      if (_searchFocusNode.hasFocus && 
+          _tabController.index == 1 && 
+          _searchQuery.isNotEmpty && 
+          _searchSuggestions.isNotEmpty) {
+        _showSearchSuggestions();
+      } else if (!_searchFocusNode.hasFocus) {
+        _removeSuggestionsOverlay();
+      }
+    });
+    
     // Refresh meet data when the screen loads
     Future.microtask(() {
       final meetProvider = Provider.of<MeetProvider>(context, listen: false);
@@ -100,7 +132,130 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
   void dispose() {
     _tabController.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
+    _removeSuggestionsOverlay();
     super.dispose();
+  }
+
+  // Handle search differently based on current tab
+  void _handleSearch(String value) {
+    setState(() {
+      _searchQuery = value;
+      
+      // If in map view, update location search query but don't move the map yet
+      if (_tabController.index == 1) {
+        _locationSearchQuery = value;
+        
+        // Show suggestions if we have text
+        if (value.isEmpty) {
+          _removeSuggestionsOverlay();
+        } else if (_searchSuggestions.isNotEmpty) {
+          _showSearchSuggestions();
+        }
+      } else {
+        // For list view, reset pagination to show new filtered results
+        _resetPagination();
+      }
+    });
+  }
+  
+  // Clear search in both tabs
+  void _clearSearch() {
+    setState(() {
+      _searchController.clear();
+      _searchQuery = '';
+      _locationSearchQuery = '';
+      _searchSuggestions = [];
+      _removeSuggestionsOverlay();
+      _resetPagination();
+    });
+  }
+
+  // Handle search suggestion results from MapScreen
+  void _handleSearchResults(List<Map<String, dynamic>> suggestions) {
+    setState(() {
+      _searchSuggestions = suggestions;
+      
+      // If we have suggestions and are in map view, show them
+      if (_searchSuggestions.isNotEmpty && 
+          _tabController.index == 1 && 
+          _searchFocusNode.hasFocus) {
+        _showSearchSuggestions();
+      } else {
+        _removeSuggestionsOverlay();
+      }
+    });
+  }
+
+  // Show suggestions overlay
+  void _showSearchSuggestions() {
+    _removeSuggestionsOverlay(); // Remove existing overlay if any
+    
+    _overlayEntry = OverlayEntry(
+      builder: (context) => Positioned(
+        width: _layerLink.leaderSize?.width ?? MediaQuery.of(context).size.width - 32,
+        child: CompositedTransformFollower(
+          link: _layerLink,
+          showWhenUnlinked: false,
+          offset: Offset(0, 48), // Position below search bar
+          child: Material(
+            elevation: 4.0,
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              constraints: BoxConstraints(
+                maxHeight: 200,
+              ),
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: _searchSuggestions.length,
+                itemBuilder: (context, index) {
+                  final suggestion = _searchSuggestions[index];
+                  final placeName = suggestion['place_name'] as String;
+                  
+                  return ListTile(
+                    dense: true,
+                    title: Text(
+                      placeName,
+                      style: TextStyle(fontSize: 14),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    leading: Icon(Icons.location_on, size: 20),
+                    onTap: () {
+                      // Set the search text to the selected location name
+                      _searchController.text = placeName;
+                      _searchQuery = placeName;
+                      _locationSearchQuery = placeName;
+                      
+                      // Move map to the selected location using the improved static method
+                      MapScreen.moveToLocation(suggestion);
+                      
+                      // Remove suggestions and unfocus search
+                      _removeSuggestionsOverlay();
+                      _searchFocusNode.unfocus();
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    
+    Overlay.of(context).insert(_overlayEntry!);
+    _showSuggestions = true;
+  }
+  
+  // Remove suggestions overlay
+  void _removeSuggestionsOverlay() {
+    if (_overlayEntry != null) {
+      _overlayEntry!.remove();
+      _overlayEntry = null;
+    }
+    _showSuggestions = false;
   }
 
   void _loadMoreMeets(List<Meet> filteredMeets) {
@@ -164,7 +319,7 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
     // Filter meets based on search query and filters
     final List<Meet> filteredMeets = uniqueMeets
         .where((meet) {
-          if (_searchQuery.isNotEmpty) {
+          if (_searchQuery.isNotEmpty && _tabController.index == 0) { // Only filter list view by search
             return meet.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                 meet.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                 meet.location.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -215,57 +370,62 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
           child: Column(
             children: [
               // Search bar
-              TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: 'Search for meets...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_searchQuery.isNotEmpty)
+              CompositedTransformTarget(
+                link: _layerLink,
+                child: TextField(
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  decoration: InputDecoration(
+                    hintText: _tabController.index == 0 
+                      ? 'Search for meets...'
+                      : 'Search for locations...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_searchQuery.isNotEmpty)
+                          IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: _clearSearch,
+                          ),
                         IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: Icon(
+                            Icons.filter_list,
+                            color: _showFilterPanel
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
                           onPressed: () {
                             setState(() {
-                              _searchController.clear();
-                              _searchQuery = '';
+                              _showFilterPanel = !_showFilterPanel;
+                              // Close suggestions when toggling filters
+                              _removeSuggestionsOverlay();
                             });
                           },
                         ),
-                      IconButton(
-                        icon: Icon(
-                          Icons.filter_list,
-                          color: _showFilterPanel
-                              ? Theme.of(context).colorScheme.primary
-                              : null,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _showFilterPanel = !_showFilterPanel;
-                          });
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    filled: true,
+                    fillColor: themeProvider.searchBarColor, // Use theme-specific color
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  filled: true,
-                  fillColor: themeProvider.searchBarColor, // Use theme-specific color
+                  onChanged: _handleSearch,
+                  onTap: () {
+                    // Show suggestions if we have any when tapping search bar
+                    if (_tabController.index == 1 && 
+                        _searchQuery.isNotEmpty && 
+                        _searchSuggestions.isNotEmpty) {
+                      _showSearchSuggestions();
+                    }
+                  },
                 ),
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value;
-                    _resetPagination();
-                    _loadMoreMeets(filteredMeets);
-                  });
-                },
               ),
                 
               // Filter options
@@ -428,6 +588,7 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
             },
             child: TabBarView(
               controller: _tabController,
+              physics: NeverScrollableScrollPhysics(), // Disable swipe to change tabs
               children: [
                 // List view - show immediate UI with shimmer loading effect while data loads
                 _showShimmerLoading
@@ -436,11 +597,16 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
                       ? _buildShimmerListView()
                       : _buildListView(filteredMeets, userId),
                   
-                // Map view
+                // Map view with search suggestions capability
                 meetProvider.isLoading
-                  ? Center(child: CircularProgressIndicator())
+                  ? const Center(child: CircularProgressIndicator())
                   : filteredMeets.isNotEmpty
-                      ? MapScreen(meet: filteredMeets.first)
+                      ? MapScreen(
+                          key: mapScreenKey, // Use the global key
+                          meet: filteredMeets.first,
+                          searchQuery: _locationSearchQuery,
+                          onSearchResults: _handleSearchResults,
+                        )
                       : const Center(child: Text('No meets to show on map')),
               ],
             ),
@@ -450,8 +616,15 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
     );
     
     // Wrap the content in a Scaffold to fix "No Material widget found" errors
-    return Scaffold(
-      body: bodyContent,
+    return GestureDetector(
+      onTap: () {
+        // Close suggestions when tapping outside
+        _removeSuggestionsOverlay();
+        _searchFocusNode.unfocus();
+      },
+      child: Scaffold(
+        body: bodyContent,
+      ),
     );
   }
   
