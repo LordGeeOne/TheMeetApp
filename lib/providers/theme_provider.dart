@@ -191,6 +191,24 @@ class ThemeProvider with ChangeNotifier {
     }
   }
 
+  // Method to get ThemeData for a specific ThemeType
+  ThemeData getThemeDataByType(ThemeType type) {
+    switch (type) {
+      case ThemeType.light:
+        return _lightTheme ??= _createLightTheme();
+      case ThemeType.dark:
+        return _darkTheme ??= _createDarkTheme();
+      case ThemeType.blackAmoled:
+        return _blackAmoledTheme ??= _createBlackAmoledTheme();
+      case ThemeType.blueDark:
+        return _blueDarkTheme ??= _createBlueDarkTheme();
+      case ThemeType.bluishLight:
+        return _bluishLightTheme ??= _createBluishLightTheme();
+      case ThemeType.greenLight:
+        return _greenLightTheme ??= _createGreenLightTheme();
+    }
+  }
+
   // Helper to get string name for a theme type
   String getThemeName(ThemeType type) {
     switch (type) {

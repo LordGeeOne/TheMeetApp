@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:the_meet_app/providers/theme_provider.dart';
 
 /// A consistent app bar used across the app for secondary screens
 /// Implements the same styling as the main navigation bar app bar
@@ -13,14 +11,14 @@ class ConsistentAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? foregroundColor;
 
   const ConsistentAppBar({
-    Key? key,
+    super.key,
     this.title = '',  // Default to empty, the app name will be shown
     this.actions,
     this.showBackButton = true,
     this.onBackPressed,
     this.backgroundColor,
     this.foregroundColor,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

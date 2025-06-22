@@ -6,35 +6,56 @@ import 'package:geolocator/geolocator.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/widgets/consistent_app_bar.dart';
+import 'package:the_meet_app/widgets/safewalk_monitor.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/services.dart';
+import 'dart:math' as math;
+
+// Helper class to track marker animation state
+class AnimatedMarkerPosition {
+  final String markerId;
+  LatLng currentPosition;
+  LatLng? targetPosition;
+  AnimationController? animationController;
+  Animation<double>? animation;
+  
+  AnimatedMarkerPosition({
+    required this.markerId, 
+    required this.currentPosition,
+    this.targetPosition,
+  });
+}
 
 class MeetMapScreen extends StatefulWidget {
   final Meet meet;
 
   const MeetMapScreen({
-    Key? key,
+    super.key,
     required this.meet,
-  }) : super(key: key);
+  });
 
   @override
   State<MeetMapScreen> createState() => _MeetMapScreenState();
 }
 
-class _MeetMapScreenState extends State<MeetMapScreen> {
+class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateMixin {
   final Completer<GoogleMapController> _controller = Completer();
   
   // Map configuration
   late CameraPosition _initialCameraPosition;
-  Set<Marker> _markers = {};
+  final Set<Marker> _markers = {};
   Map<String, dynamic> _userMarkers = {};
   
+  // Animation related
+  final Map<String, AnimatedMarkerPosition> _animatedMarkers = {};
+  final Duration _markerAnimationDuration = const Duration(milliseconds: 500);
+  
   // Directions
-  Set<Polyline> _polylines = {};
+  final Set<Polyline> _polylines = {};
   List<LatLng> _directionPoints = [];
   
   // States
@@ -247,7 +268,7 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to connect to directions service')),
+            const SnackBar(content: Text('Failed to connect to directions service')),
           );
         }
       }
@@ -382,20 +403,16 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
           'user_locations.$_userId.last_updated': FieldValue.serverTimestamp(),
         });
         
+        final newLocation = LatLng(position.latitude, position.longitude);
         setState(() {
-          _userLocation = LatLng(position.latitude, position.longitude);
+          _userLocation = newLocation;
           
-          // Update user's own marker
-          _markers.removeWhere((marker) => marker.markerId == const MarkerId('user_location'));
-          _markers.add(
-            Marker(
-              markerId: const MarkerId('user_location'),
-              position: _userLocation!,
-              icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-              infoWindow: const InfoWindow(
-                title: 'Your Location',
-              ),
-            ),
+          // Animate the user's own marker using the same animation system
+          _animateMarkerToLocation(
+            'user_location',
+            newLocation,
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+            title: 'Your Location',
           );
         });
         
@@ -421,16 +438,18 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
       });
       
       _updateUserMarkersOnMap(userLocations);
+      
+      // Automatically adjust camera view to show all users whenever locations change
+      if (userLocations.length > 1) {
+        _adjustCameraToShowAllUsers();
+      }
     });
   }
   
   void _updateUserMarkersOnMap(Map<String, dynamic> userLocations) {
-    // Remove old user markers (except meet location and own location)
-    _markers.removeWhere((marker) => 
-        marker.markerId.value != 'meet_location' && 
-        marker.markerId.value != 'user_location');
+    // We no longer remove markers here as the animation system handles updates
     
-    // Add markers for all other users
+    // Add or update animated markers for all other users
     for (var entry in userLocations.entries) {
       final userId = entry.key;
       if (userId == _userId) continue; // Skip own user
@@ -442,29 +461,206 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
       
       if (lat != null && lng != null) {
         final userLatLng = LatLng(lat, lng);
-        _markers.add(
-          Marker(
-            markerId: MarkerId('user_$userId'),
-            position: userLatLng,
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-            infoWindow: InfoWindow(
-              title: name,
-              snippet: 'Participant',
-            ),
-          ),
+        final markerId = 'user_$userId';
+        
+        // Animate the marker to its new position
+        _animateMarkerToLocation(
+          markerId,
+          userLatLng,
+          BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+          title: name,
+          snippet: 'Participant',
         );
       }
     }
-    
-    setState(() {});
   }
   
   @override
   void dispose() {
+    // Dispose all animation controllers
+    for (final animatedMarker in _animatedMarkers.values) {
+      animatedMarker.animationController?.dispose();
+    }
     _locationUpdateTimer?.cancel();
     super.dispose();
   }
+  
+  // Create or update an animated marker
+  void _animateMarkerToLocation(
+    String markerId, 
+    LatLng targetLocation, 
+    BitmapDescriptor icon,
+    {String? title, String? snippet}
+  ) {
+    // If the marker doesn't exist in our tracking system yet, create it
+    if (!_animatedMarkers.containsKey(markerId)) {
+      _animatedMarkers[markerId] = AnimatedMarkerPosition(
+        markerId: markerId,
+        currentPosition: targetLocation,
+      );
+      
+      // Add the marker at its initial position
+      _markers.add(Marker(
+        markerId: MarkerId(markerId),
+        position: targetLocation,
+        icon: icon,
+        infoWindow: InfoWindow(
+          title: title ?? '',
+          snippet: snippet,
+        ),
+      ));
+      
+      setState(() {});
+      return;
+    }
+    
+    final animatedMarker = _animatedMarkers[markerId]!;
+    
+    // If there's an ongoing animation, stop it
+    if (animatedMarker.animationController != null && 
+        animatedMarker.animationController!.isAnimating) {
+      animatedMarker.animationController!.stop();
+    }
+    
+    // Create a new controller for this animation
+    animatedMarker.animationController?.dispose();
+    animatedMarker.animationController = AnimationController(
+      duration: _markerAnimationDuration,
+      vsync: this,
+    );
+    
+    // Store the start and target positions
+    final startPosition = animatedMarker.currentPosition;
+    animatedMarker.targetPosition = targetLocation;
+    
+    // Create a Tween animation
+    animatedMarker.animation = CurvedAnimation(
+      parent: animatedMarker.animationController!,
+      curve: Curves.easeInOut,
+    );
+    
+    // Listen for animation updates
+    animatedMarker.animationController!.addListener(() {
+      if (!mounted) return;
+      
+      final animationValue = animatedMarker.animation!.value;
+      
+      // Interpolate between start and target positions
+      final lat = startPosition.latitude + 
+          (targetLocation.latitude - startPosition.latitude) * animationValue;
+      final lng = startPosition.longitude + 
+          (targetLocation.longitude - startPosition.longitude) * animationValue;
+      
+      final newPosition = LatLng(lat, lng);
+      
+      // Update current position
+      animatedMarker.currentPosition = newPosition;
+      
+      // Update the actual marker on the map
+      setState(() {
+        _markers.removeWhere((m) => m.markerId.value == markerId);
+        _markers.add(Marker(
+          markerId: MarkerId(markerId),
+          position: newPosition,
+          icon: icon,
+          infoWindow: InfoWindow(
+            title: title ?? '',
+            snippet: snippet,
+          ),
+        ));
+      });
+    });
+    
+    // When animation completes, update the final position
+    animatedMarker.animationController!.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        animatedMarker.currentPosition = targetLocation;
+        animatedMarker.targetPosition = null;
+      }
+    });
+    
+    // Start the animation
+    animatedMarker.animationController!.forward();
+  }
 
+  // Automatically adjust camera to show all users
+  Future<void> _adjustCameraToShowAllUsers() async {
+    if (_userMarkers.isEmpty) return;
+    
+    try {
+      // Collect all user locations to create bounds
+      List<LatLng> userLocations = [];
+      
+      // Add meet location if available
+      if (_meetLocation != null) {
+        userLocations.add(_meetLocation!);
+      }
+      
+      // Add current user's location if available
+      if (_userLocation != null) {
+        userLocations.add(_userLocation!);
+      }
+      
+      // Add all other users' locations
+      for (var entry in _userMarkers.entries) {
+        // Skip the current user as we've already added their position
+        if (entry.key == _userId) continue;
+        
+        final userData = entry.value as Map<String, dynamic>;
+        final lat = userData['latitude'] as double?;
+        final lng = userData['longitude'] as double?;
+        
+        if (lat != null && lng != null) {
+          userLocations.add(LatLng(lat, lng));
+        }
+      }
+      
+      // Proceed if we have at least 2 locations to create bounds
+      if (userLocations.length >= 2) {
+        // Calculate the bounds that include all user locations
+        double minLat = double.infinity;
+        double maxLat = -double.infinity;
+        double minLng = double.infinity;
+        double maxLng = -double.infinity;
+        
+        for (var location in userLocations) {
+          minLat = math.min(minLat, location.latitude);
+          maxLat = math.max(maxLat, location.latitude);
+          minLng = math.min(minLng, location.longitude);
+          maxLng = math.max(maxLng, location.longitude);
+        }
+        
+        // Create LatLngBounds from the calculated boundaries
+        final bounds = LatLngBounds(
+          southwest: LatLng(minLat, minLng),
+          northeast: LatLng(maxLat, maxLng),
+        );
+        
+        // Get controller and move camera to show all markers
+        final controller = await _controller.future;
+        
+        // Calculate padding based on how close users are to each other
+        // When users are closer together, we add more padding for better visibility
+        // We calculate the distance between the furthest points to determine zoom level
+        double latDist = maxLat - minLat;
+        double lngDist = maxLng - minLng;
+        
+        // The smaller the distance, the more padding we need relatively speaking
+        double distanceRatio = math.max(latDist, lngDist);
+        
+        // Adjust padding based on distance - closer = more padding for better visibility
+        double padding = distanceRatio < 0.001 ? 150 : // Very close
+                        distanceRatio < 0.005 ? 120 : // Close
+                        distanceRatio < 0.01 ? 100 :  // Moderate distance
+                        80;                           // Far apart
+        
+        // Use animated camera to smoothly move to the new position
+        controller.animateCamera(CameraUpdate.newLatLngBounds(bounds, padding));
+      }
+    } catch (e) {
+      print('Error adjusting camera view: $e');
+    }
+  }
   @override
   Widget build(BuildContext context) {
     // Determine color based on meet type
@@ -484,7 +680,9 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
         break;
     }
     
-    return Scaffold(
+    return SafeWalkMonitor(
+      meet: widget.meet,
+      child: Scaffold(
       appBar: ConsistentAppBar(
         title: widget.meet.title,
         backgroundColor: typeColor,
@@ -665,11 +863,20 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
                     color: _directionsLoaded ? Colors.green : typeColor,
                   ),
                 ),
+                const SizedBox(height: 8),
+                // Adjust camera to show all users button
+                FloatingActionButton(
+                  heroTag: 'adjustCameraBtn',
+                  onPressed: _adjustCameraToShowAllUsers,
+                  backgroundColor: Colors.white,
+                  mini: true,
+                  child: const Icon(Icons.group, color: Colors.purple),                ),
               ],
             ),
           ),
         ],
       ),
+    ),
     );
   }
 }

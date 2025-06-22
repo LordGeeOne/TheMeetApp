@@ -28,4 +28,14 @@ class ServiceLocator {
     chatService = ChatService(configProvider);
     securityService = SecurityService(configProvider);
   }
+
+  /// Get a service by type
+  static T get<T>() {
+    if (T == AuthService) return authService as T;
+    if (T == DatabaseService) return databaseService as T;
+    if (T == ChatService) return chatService as T;
+    if (T == MeetService) return meetService as T;
+    if (T == SecurityService) return securityService as T;
+    throw Exception('Service of type $T not found');
+  }
 }

@@ -7,6 +7,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'dart:math' as math;
+import '../utils/safewalk_debug_helper.dart';
 
 // Create a global key that can be used to access the MapScreen state
 final GlobalKey<_MapScreenState> mapScreenKey = GlobalKey<_MapScreenState>();
@@ -17,11 +19,11 @@ class MapScreen extends StatefulWidget {
   final Function(List<Map<String, dynamic>> suggestions)? onSearchResults;
 
   const MapScreen({
-    Key? key, 
+    super.key, 
     required this.meet, 
     this.searchQuery = '',
     this.onSearchResults,
-  }) : super(key: key);
+  });
 
   // Static method to move to a location that works regardless of context
   static void moveToLocation(Map<String, dynamic> location) {
@@ -36,12 +38,12 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  Completer<GoogleMapController> _controller = Completer();
+  final Completer<GoogleMapController> _controller = Completer();
   bool _isLoading = false;
   bool _isSearching = false;
   
   // Default location (will be updated with user's location)
-  CameraPosition _initialCameraPosition = CameraPosition(
+  CameraPosition _initialCameraPosition = const CameraPosition(
     target: LatLng(-29.0, 24.0), // Default to South Africa
     zoom: 6.0,
   );
@@ -69,7 +71,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _loadApiKey() async {
     try {
       // Access the Google Maps API key from the platform
-      _apiKey = await MethodChannel('com.themeetapp/google_maps')
+      _apiKey = await const MethodChannel('com.themeetapp/google_maps')
           .invokeMethod<String>('getGoogleMapsApiKey');
     } catch (e) {
       print('Failed to load API key from platform: $e');
@@ -214,8 +216,7 @@ class _MapScreenState extends State<MapScreen> {
               position: LatLng(_initialCameraPosition.target.latitude, _initialCameraPosition.target.longitude),
               icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
             ),
-          
-          // Add searched location marker
+            // Add searched location marker
           Marker(
             markerId: const MarkerId('search_result'),
             position: latLng,
@@ -419,10 +420,56 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
+  // Function to adjust map view to show all relevant markers
+  Future<void> _adjustCameraToShowAllMarkers() async {
+    if (_markers.isEmpty || _markers.length < 2) return;
+    
+    try {
+      // Calculate the bounds that include all markers
+      double minLat = double.infinity;
+      double maxLat = -double.infinity;
+      double minLng = double.infinity;
+      double maxLng = -double.infinity;
+      
+      for (var marker in _markers) {
+        minLat = math.min(minLat, marker.position.latitude);
+        maxLat = math.max(maxLat, marker.position.latitude);
+        minLng = math.min(minLng, marker.position.longitude);
+        maxLng = math.max(maxLng, marker.position.longitude);
+      }
+      
+      // Create LatLngBounds from the calculated boundaries
+      final bounds = LatLngBounds(
+        southwest: LatLng(minLat, minLng),
+        northeast: LatLng(maxLat, maxLng),
+      );
+      
+      // Get controller and move camera to show all markers
+      final controller = await _controller.future;
+      
+      // Calculate padding based on how close markers are to each other
+      double latDist = maxLat - minLat;
+      double lngDist = maxLng - minLng;
+      
+      // The smaller the distance, the more padding we need relatively speaking
+      double distanceRatio = math.max(latDist, lngDist);
+      
+      // Adjust padding based on distance - closer = more padding for better visibility
+      double padding = distanceRatio < 0.001 ? 150 : // Very close
+                       distanceRatio < 0.005 ? 120 : // Close
+                       distanceRatio < 0.01 ? 100 :  // Moderate distance
+                       80;                           // Far apart
+      
+      // Use animated camera to smoothly move to the new position
+      controller.animateCamera(CameraUpdate.newLatLngBounds(bounds, padding));
+    } catch (e) {
+      print('Error adjusting camera view: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
+    return Stack(      children: [
         GoogleMap(
           initialCameraPosition: _initialCameraPosition,
           myLocationEnabled: false,  // Disable default location button
@@ -442,27 +489,64 @@ class _MapScreenState extends State<MapScreen> {
             }
           },
         ),
+
+        // SafeWalk Status Monitor - only show for SafeWalk meets
+        if (widget.meet.type.toLowerCase() == 'safewalk')
+          Positioned(
+            top: 16,
+            left: 16,
+            child: SafeWalkDebugHelper.createStatusMonitor(),
+          ),
         
         // Location button overlay
         Positioned(
           bottom: 16,
           right: 16,
-          child: FloatingActionButton(
-            onPressed: _isLoading ? null : _getUserLocation,
-            backgroundColor: Colors.white,
-            elevation: 4,
-            mini: true,
-            tooltip: 'My Location',
-            child: _isLoading 
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(
-                  Icons.my_location,
-                  color: Colors.blue,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,            children: [
+              // SafeWalk Debug Button - only show for SafeWalk meets
+              if (widget.meet.type.toLowerCase() == 'safewalk')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: SafeWalkDebugHelper.createDebugFAB(context),
                 ),
+              
+              // View all markers button (only shows when there are multiple markers)
+              if (_markers.length >= 2)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: FloatingActionButton(
+                    onPressed: _adjustCameraToShowAllMarkers,
+                    backgroundColor: Colors.white,
+                    elevation: 4,
+                    mini: true,
+                    tooltip: 'Show all locations',
+                    child: const Icon(
+                      Icons.crop_free,
+                      color: Colors.purple,
+                    ),
+                  ),
+                ),
+              
+              // My location button
+              FloatingActionButton(
+                onPressed: _isLoading ? null : _getUserLocation,
+                backgroundColor: Colors.white,
+                elevation: 4,
+                mini: true,
+                tooltip: 'My Location',
+                child: _isLoading 
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(
+                      Icons.my_location,
+                      color: Colors.blue,
+                    ),
+              ),
+            ],
           ),
         ),
         

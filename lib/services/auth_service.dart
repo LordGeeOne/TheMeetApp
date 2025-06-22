@@ -331,4 +331,58 @@ class AuthService {
       return false;
     }
   }
+
+  // Change user password
+  Future<bool> changePassword(String currentPassword, String newPassword) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return false;
+
+      // Re-authenticate user
+      AuthCredential credential = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+
+      // Change password
+      await user.updatePassword(newPassword);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      print('Error changing password: ${e.code} - ${e.message}');
+      // Consider throwing a more specific exception or returning a custom error object
+      throw Exception(_getReadableAuthError(e.code)); 
+    } catch (e) {
+      print('Unexpected error changing password: $e');
+      throw Exception('An unexpected error occurred while changing password.');
+    }
+  }
+
+  // Delete user account
+  Future<bool> deleteAccount(String password) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return false;
+
+      // Re-authenticate user
+      AuthCredential credential = EmailAuthProvider.credential(
+        email: user.email!,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+
+      // Delete user data from Firestore (optional, implement as needed)
+      // await _firestore.collection(\'users\').doc(user.uid).delete();
+
+      // Delete user account
+      await user.delete();
+      return true;
+    } on FirebaseAuthException catch (e) {
+      print('Error deleting account: ${e.code} - ${e.message}');
+      throw Exception(_getReadableAuthError(e.code));
+    } catch (e) {
+      print('Unexpected error deleting account: $e');
+      throw Exception('An unexpected error occurred while deleting account.');
+    }
+  }
 }

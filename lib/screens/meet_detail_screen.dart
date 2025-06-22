@@ -5,7 +5,6 @@ import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
-import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/meet_map_screen.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
@@ -106,16 +105,16 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
     // Show loading indicator while data is being fetched
     if (_isLoading) {
-      return Scaffold(
+      return const Scaffold(
         appBar: ConsistentAppBar(title: 'The Meet App'),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
     // Show error message if loading failed
     if (_errorMessage != null) {
       return Scaffold(
-        appBar: ConsistentAppBar(title: 'The Meet App'),
+        appBar: const ConsistentAppBar(title: 'The Meet App'),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

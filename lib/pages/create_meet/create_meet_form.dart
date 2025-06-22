@@ -87,7 +87,7 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
   Future<void> _loadApiKey() async {
     try {
       // Access the Google Maps API key from the platform
-      _apiKey = await MethodChannel('com.themeetapp/google_maps')
+      _apiKey = await const MethodChannel('com.themeetapp/google_maps')
           .invokeMethod<String>('getGoogleMapsApiKey');
     } catch (e) {
       print('Failed to load API key from platform: $e');

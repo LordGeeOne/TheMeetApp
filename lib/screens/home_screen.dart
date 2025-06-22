@@ -10,9 +10,6 @@ import 'package:the_meet_app/pages/create_meet/meet_templates_page.dart';
 import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:the_meet_app/screens/all_upcoming_meets_screen.dart';
-import 'package:the_meet_app/screens/explore_screen.dart';
-import 'package:the_meet_app/screens/search_screen.dart';
-import 'package:the_meet_app/screens/notifications_screen.dart';
 import 'package:the_meet_app/widgets/main_navigation_bar.dart';
 
 class HomeScreen extends StatefulWidget {

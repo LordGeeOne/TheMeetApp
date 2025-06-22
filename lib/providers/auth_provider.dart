@@ -340,4 +340,45 @@ class AuthProvider with ChangeNotifier {
       return false;
     }
   }
+
+  // Method to change the user's password
+  Future<bool> changeUserPassword(String currentPassword, String newPassword) async {
+    if (_user == null) return false;
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final success = await _authService.changePassword(currentPassword, newPassword);
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      print('Error changing password in AuthProvider: $e');
+      _isLoading = false;
+      notifyListeners();
+      // Rethrow the exception so it can be caught in the UI
+      rethrow; 
+    }
+  }
+
+  // Method to delete the user's account
+  Future<bool> deleteUserAccount(String password) async {
+    if (_user == null) return false;
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final success = await _authService.deleteAccount(password);
+      if (success) {
+        _user = null; // Clear user data on successful deletion
+      }
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      print('Error deleting account in AuthProvider: $e');
+      _isLoading = false;
+      notifyListeners();
+      // Rethrow the exception so it can be caught in the UI
+      rethrow; 
+    }
+  }
 }

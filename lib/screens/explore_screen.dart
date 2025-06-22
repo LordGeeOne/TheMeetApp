@@ -197,13 +197,13 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
         child: CompositedTransformFollower(
           link: _layerLink,
           showWhenUnlinked: false,
-          offset: Offset(0, 48), // Position below search bar
+          offset: const Offset(0, 48), // Position below search bar
           child: Material(
             elevation: 4.0,
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(8),
             child: Container(
-              constraints: BoxConstraints(
+              constraints: const BoxConstraints(
                 maxHeight: 200,
               ),
               child: ListView.builder(
@@ -218,11 +218,11 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
                     dense: true,
                     title: Text(
                       placeName,
-                      style: TextStyle(fontSize: 14),
+                      style: const TextStyle(fontSize: 14),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    leading: Icon(Icons.location_on, size: 20),
+                    leading: const Icon(Icons.location_on, size: 20),
                     onTap: () {
                       // Set the search text to the selected location name
                       _searchController.text = placeName;
@@ -588,7 +588,7 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
             },
             child: TabBarView(
               controller: _tabController,
-              physics: NeverScrollableScrollPhysics(), // Disable swipe to change tabs
+              physics: const NeverScrollableScrollPhysics(), // Disable swipe to change tabs
               children: [
                 // List view - show immediate UI with shimmer loading effect while data loads
                 _showShimmerLoading
@@ -824,8 +824,8 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
         itemCount: _displayedMeets.length + (_hasMoreItems && _displayedMeets.isNotEmpty ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == _displayedMeets.length) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16.0),
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16.0),
               child: Center(
                 child: SizedBox(
                   width: 24, 

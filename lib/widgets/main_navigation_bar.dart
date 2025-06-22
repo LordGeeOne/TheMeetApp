@@ -236,30 +236,26 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
         ];
       case 3: // Profile screen
+        // Access the isEditing state from ProfilePageState
+        // This will now be re-evaluated when MainNavigationBar rebuilds
+        bool isEditing = _profilePageKey.currentState?.mounted == true && _profilePageKey.currentState!.isEditing;
         return [
           IconButton(
-            icon: const Icon(Icons.edit),
+            icon: Icon(isEditing ? Icons.check : Icons.edit), // Change icon based on edit mode
             onPressed: () {
               // Use global key to access the state
               if (_profilePageKey.currentState != null) {
-                // Call the public method
-                _profilePageKey.currentState!.toggleEditMode();
+                _profilePageKey.currentState!.toggleEditMode(onToggled: () {
+                  setState(() {}); // Rebuild MainNavigationBar to update the icon
+                });
               }
             },
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined, size: 22),
             onPressed: () {
-              // Use global key to access the state
-              if (_profilePageKey.currentState != null) {
-                // Call the public method
-                final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                _profilePageKey.currentState!.showSettingsDialog(context, authProvider);
-              } else {
-                // Fallback if state is not accessible
-                final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                _showSettingsDialog(context, authProvider);
-              }
+              // Navigate to the new SettingsScreen
+              Navigator.pushNamed(context, '/settings');
             },
           ),
         ];
@@ -267,172 +263,11 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
         return [];
     }
   }
-  
-  // Method to show settings dialog as a fallback
-  void _showSettingsDialog(BuildContext context, AuthProvider authProvider) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Settings'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.color_lens_outlined),
-              title: const Text('Theme'),
-              onTap: () {
-                Navigator.pop(context);
-                _showThemeSelectionDialog(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.notifications_outlined),
-              title: const Text('Notifications'),
-              onTap: () {
-                Navigator.pop(context);
-                // Navigate to notifications settings
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Notifications settings coming soon')),
-                );
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Colors.red),
-              title: const Text(
-                'Sign Out',
-                style: TextStyle(color: Colors.red),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _showSignOutConfirmation(context, authProvider);
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Close', 
-              style: TextStyle(color: Theme.of(context).colorScheme.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  void _showSignOutConfirmation(BuildContext context, AuthProvider authProvider) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign Out'),
-        content: const Text('Are you sure you want to sign out?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              authProvider.signOut().then((_) {
-                Navigator.pushReplacementNamed(context, '/login');
-              });
-            },
-            child: const Text(
-              'Sign Out',
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  void _showThemeSelectionDialog(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
-    
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Select Theme'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Dark Themes
-            const Padding(
-              padding: EdgeInsets.only(top: 8, bottom: 8),
-              child: Text('Dark Themes', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            _buildThemeTile(
-              context, 
-              ThemeType.dark, 
-              themeProvider
-            ),
-            _buildThemeTile(
-              context, 
-              ThemeType.blackAmoled, 
-              themeProvider
-            ),
-            _buildThemeTile(
-              context, 
-              ThemeType.blueDark, 
-              themeProvider
-            ),
-            
-            const Divider(),
-            
-            // Light Themes
-            const Padding(
-              padding: EdgeInsets.only(top: 8, bottom: 8),
-              child: Text('Light Themes', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            _buildThemeTile(
-              context, 
-              ThemeType.light, 
-              themeProvider
-            ),
-            _buildThemeTile(
-              context, 
-              ThemeType.bluishLight, 
-              themeProvider
-            ),
-            _buildThemeTile(
-              context, 
-              ThemeType.greenLight, 
-              themeProvider
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  // Helper method to build theme tile
-  Widget _buildThemeTile(BuildContext context, ThemeType themeType, ThemeProvider provider) {
-    final isSelected = provider.currentTheme == themeType;
-    
-    return ListTile(
-      title: Text(provider.getThemeName(themeType)),
-      trailing: isSelected ? const Icon(Icons.check, color: Colors.green) : null,
-      onTap: () async {
-        await provider.setTheme(themeType);
-        if (context.mounted) Navigator.of(context).pop();
-      },
-    );
-  }
 }
 
 // Wrapper widget to provide content without its own AppBar
 class _ScreenContent extends StatelessWidget {
-  const _ScreenContent({Key? key, required this.child}) : super(key: key);
+  const _ScreenContent({required this.child});
 
   final Widget child;
 
