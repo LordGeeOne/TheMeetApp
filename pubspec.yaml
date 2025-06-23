@@ -39,9 +39,10 @@ dependencies:
   flutter_image_compress: ^2.1.0
   cached_network_image: ^3.3.1
   device_info_plus: ^10.1.0  # Replace fluttertoast with more compatible toast solution
-  toastification: ^2.3.0
-  # Notifications for panic alerts
+  toastification: ^2.3.0  # Notifications for panic alerts
   flutter_local_notifications: ^17.2.3
+  # Keep screen on for panic button feature - using modern alternative
+  wakelock_plus: ^1.1.4
 
 dev_dependencies:
   flutter_test:

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
-import 'package:the_meet_app/providers/theme_provider.dart';
-import 'package:the_meet_app/providers/user_provider.dart';
+// Removed theme_provider import as it's not directly used
+import 'package:the_meet_app/providers/screen_lock_provider.dart';
 import 'package:the_meet_app/screens/home_screen.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
 import 'package:the_meet_app/screens/explore_screen.dart';
@@ -93,9 +93,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
     
     final unselectedColor = Theme.of(context).brightness == Brightness.light 
         ? Colors.grey.shade600 
-        : Colors.grey.shade400;
-
-    // Reused widgets - create once
+        : Colors.grey.shade400;    // Reused widgets - create once
     const bottomNavBarType = BottomNavigationBarType.fixed;
     const navBarElevation = 8.0;
     const navBarIconSize = 26.0;
@@ -161,8 +159,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
         elevation: navBarElevation,
         iconSize: navBarIconSize,
         selectedFontSize: navBarSelectedFontSize,
-        unselectedFontSize: navBarUnselectedFontSize,
-        selectedItemColor: selectedColor,
+        unselectedFontSize: navBarUnselectedFontSize,        selectedItemColor: selectedColor,
         unselectedItemColor: unselectedColor,
         backgroundColor: navBarColor,
         showSelectedLabels: true,
@@ -171,9 +168,37 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
       ),
     );
   }
-
   // Helper method to build screen-specific app bar actions
   List<Widget> _buildAppBarActions(int index) {
+    // Create the lock button that will be on all screens
+    final lockButton = Consumer<ScreenLockProvider>(
+      builder: (context, lockProvider, child) {
+        return IconButton(
+          icon: Icon(
+            lockProvider.isLocked ? Icons.lock_open : Icons.lock_outline,
+            size: 22,
+          ),
+          onPressed: () {
+            lockProvider.toggleLock();
+            if (!lockProvider.isLocked) {
+              ScaffoldMessenger.of(context).showSnackBar(                SnackBar(
+                  content: const Text('Screen lock activated. Swipe to unlock.'),
+                  duration: const Duration(seconds: 2),
+                  action: SnackBarAction(
+                    label: 'Settings',
+                    onPressed: () {
+                      _showLockSettingsDialog(context, lockProvider);
+                    },
+                  ),
+                ),
+              );
+            }
+          },
+          tooltip: lockProvider.isLocked ? 'Unlock Screen' : 'Lock Screen',
+        );
+      },
+    );
+          
     switch (index) {
       case 0: // Home screen
         return [
@@ -188,16 +213,16 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
           IconButton(
             icon: const Icon(Icons.notifications_none_rounded, size: 22),
-            onPressed: () {
-              Navigator.push(
+            onPressed: () {              Navigator.push(
                 context, 
                 MaterialPageRoute(builder: (context) => const NotificationsScreen()),
               );
             },
           ),
+          lockButton,
         ];
       case 1: // Explore screen
-        return [];  // Using TabBar in body, no actions needed
+        return [lockButton];  // Using TabBar in body, just add the lock button
       case 2: // Messages screen
         return [
           IconButton(
@@ -205,7 +230,6 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
             onPressed: () {
               // Implement search in messages
               // This would typically search through messages
-              final userProvider = Provider.of<UserProvider>(context, listen: false);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Message search coming soon'),
@@ -228,12 +252,12 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Refreshing messages...'),
-                    duration: Duration(seconds: 1),
-                  ),
+                    duration: Duration(seconds: 1),                  ),
                 );
               }
             },
           ),
+          lockButton,
         ];
       case 3: // Profile screen
         // Access the isEditing state from ProfilePageState
@@ -253,15 +277,45 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined, size: 22),
-            onPressed: () {
-              // Navigate to the new SettingsScreen
+            onPressed: () {              // Navigate to the new SettingsScreen
               Navigator.pushNamed(context, '/settings');
             },
           ),
+          lockButton,
         ];
       default:
-        return [];
+        return [lockButton];
     }
+  }
+
+  // Show dialog to configure lock settings
+  void _showLockSettingsDialog(BuildContext context, ScreenLockProvider provider) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Screen Lock Settings'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              title: const Text('Auto-lock when backgrounded'),
+              subtitle: const Text('Automatically lock when app is minimized'),
+              value: provider.autoLockWhenBackgrounded,
+              onChanged: (value) {
+                provider.autoLockWhenBackgrounded = value;
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

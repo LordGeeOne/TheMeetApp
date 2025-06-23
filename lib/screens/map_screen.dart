@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import '../utils/safewalk_debug_helper.dart';
+import '../widgets/safewalk_status_widget.dart';
 
 // Create a global key that can be used to access the MapScreen state
 final GlobalKey<_MapScreenState> mapScreenKey = GlobalKey<_MapScreenState>();
@@ -491,11 +492,10 @@ class _MapScreenState extends State<MapScreen> {
         ),
 
         // SafeWalk Status Monitor - only show for SafeWalk meets
-        if (widget.meet.type.toLowerCase() == 'safewalk')
-          Positioned(
+        if (widget.meet.type.toLowerCase() == 'safewalk')          const Positioned(
             top: 16,
             left: 16,
-            child: SafeWalkDebugHelper.createStatusMonitor(),
+            child: SafeWalkStatusWidget(),
           ),
         
         // Location button overlay

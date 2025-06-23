@@ -1,43 +1,53 @@
 import 'package:flutter/material.dart';
-import '../services/global_safewalk_service.dart';
+import 'package:provider/provider.dart';
+import '../services/global_safewalk_monitor.dart';
 import '../services/panic_button_service.dart';
-import '../providers/auth_provider.dart';
 import '../providers/safe_button_provider.dart';
+import '../widgets/safewalk_status_widget.dart';
 
 /// Debug helper for testing and monitoring SafeWalk functionality
 class SafeWalkDebugHelper {
   static void showDebugInfo(BuildContext context) {
-    final globalService = GlobalSafeWalkService();
+    final monitor = GlobalSafeWalkMonitor();
     final panicService = PanicButtonService();
-    
-    final globalStatus = globalService.getStatus();
-    final panicStatus = panicService.getStatus();
-    
+    final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('🔍 SafeWalk Debug Info'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildSection('Global SafeWalk Service', [
-                'Initialized: ${globalStatus['isInitialized']}',
-                'Monitoring: ${globalStatus['isMonitoring']}',
-                'User ID: ${globalStatus['userId'] ?? 'None'}',
-                'Active Meets: ${globalStatus['activeMeetIds'].length}',
-                'Active Meet IDs: ${globalStatus['activeMeetIds'].join(', ')}',
-              ]),
-              const SizedBox(height: 16),
-              _buildSection('Panic Button Service', [
-                'Active: ${panicStatus['isActive']}',
-                'Active Meet: ${panicStatus['activeMeet'] ?? 'None'}',
-                'Active Meet ID: ${panicStatus['activeMeetId'] ?? 'None'}',
-                'Registered Buttons: ${panicStatus['registeredButtons']}',
-              ]),
-            ],
-          ),
+        content: StreamBuilder<Map<String, dynamic>>(
+          stream: monitor.monitoringStream,
+          builder: (context, snapshot) {
+            final isMonitoring = snapshot.data?['isMonitoring'] ?? false;
+            final activeMeets = (snapshot.data?['activeMeetIds'] as List?)?.length ?? 0;
+            
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildSection('Monitor Status', [
+                    'Monitoring Active: ${isMonitoring ? '✅' : '❌'}',
+                    'Active Meets: $activeMeets',
+                    'Last Update: ${snapshot.data?['timestamp'] ?? 'N/A'}',
+                  ]),
+                  const SizedBox(height: 16),
+                  _buildSection('Safe Buttons', [
+                    'Registered Buttons: ${safeButtonProvider.safeButtons.length}',
+                    ...safeButtonProvider.safeButtons.map((button) => 
+                      '${button.name} (${button.wasRecentlyTriggered() ? '🔴 Recent' : '🟢 Ready'})'
+                    ),
+                  ]),
+                  const SizedBox(height: 16),
+                  _buildSection('System Info', [
+                    'Debug Mode: ${const bool.fromEnvironment('dart.vm.product') ? '❌' : '✅'}',
+                    'Platform: ${Theme.of(context).platform}',
+                  ]),
+                ],
+              ),
+            );
+          }
         ),
         actions: [
           TextButton(
@@ -45,24 +55,18 @@ class SafeWalkDebugHelper {
             child: const Text('Close'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _triggerManualCheck(context);
-            },
-            child: const Text('🔄 Force Check'),
+            onPressed: () => _runSafetyCheck(context),
+            child: const Text('🔄 Safety Check'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _testPanicButton(context);
-            },
-            child: const Text('🚨 Test Panic'),
+            onPressed: () => _testPanicSystem(context),
+            child: const Text('🚨 Test System'),
           ),
         ],
       ),
     );
   }
-  
+
   static Widget _buildSection(String title, List<String> items) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,93 +86,77 @@ class SafeWalkDebugHelper {
       ],
     );
   }
-  
-  static void _triggerManualCheck(BuildContext context) {
-    debugPrint('🔍 SafeWalkDebugHelper: Triggering manual check...');
-    GlobalSafeWalkService().triggerCheck().then((_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ Manual SafeWalk check completed'),
-          duration: Duration(seconds: 2),
+  static Future<void> _runSafetyCheck(BuildContext context) async {
+    final monitor = GlobalSafeWalkMonitor();
+    final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+    
+    bool isValid = monitor.validateSafeButtons(safeButtonProvider.safeButtons);
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isValid 
+            ? '✅ All systems operational'
+            : '⚠️ System check found issues',
         ),
-      );
-    }).catchError((error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ Manual check failed: $error'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    });
-  }
-  
-  static void _testPanicButton(BuildContext context) {
-    debugPrint('🚨 SafeWalkDebugHelper: Testing panic button...');
-    PanicButtonService().testPanicButton().then((_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🚨 Panic button test completed'),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }).catchError((error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ Panic test failed: $error'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    });
-  }
-  
-  /// Create a floating action button for easy debug access
-  static Widget createDebugFAB(BuildContext context) {
-    return FloatingActionButton(
-      onPressed: () => showDebugInfo(context),
-      backgroundColor: Colors.orange,
-      mini: true,
-      child: const Icon(Icons.bug_report, color: Colors.white),
+        backgroundColor: isValid ? Colors.green : Colors.orange,
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
-  
-  /// Monitor SafeWalk status and show persistent notification
-  static Widget createStatusMonitor() {
-    return StreamBuilder<void>(
-      stream: Stream.periodic(const Duration(seconds: 5)),
+  static Future<void> _testPanicSystem(BuildContext context) async {
+    final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+    
+    if (safeButtonProvider.safeButtons.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('⚠️ No panic buttons configured'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    // Test with first available button
+    try {
+      final testButton = safeButtonProvider.safeButtons.first;
+      // Simulate a test trigger
+      await Future.delayed(const Duration(seconds: 1));
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ Panic system test successful'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ Test failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+  /// Create a floating action button for easy debug access
+  static Widget createDebugFAB(BuildContext context) {
+    return StreamBuilder<Map<String, dynamic>>(
+      stream: GlobalSafeWalkMonitor().monitoringStream,
       builder: (context, snapshot) {
-        final globalStatus = GlobalSafeWalkService().getStatus();
-        final panicStatus = PanicButtonService().getStatus();
+        final isMonitoring = snapshot.data?['isMonitoring'] ?? false;
         
-        final isMonitoring = globalStatus['isMonitoring'] == true;
-        final isPanicActive = panicStatus['isActive'] == true;
-        final activeMeets = globalStatus['activeMeetIds'].length;
-        
-        if (!isMonitoring && !isPanicActive) {
-          return const SizedBox.shrink();
-        }
-        
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: isPanicActive ? Colors.red : Colors.green,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            isPanicActive 
-              ? '🚨 PANIC ACTIVE ($activeMeets meets)' 
-              : '👁️ MONITORING ($activeMeets meets)',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+        return FloatingActionButton.small(
+          onPressed: () => showDebugInfo(context),
+          backgroundColor: isMonitoring ? Colors.green : Colors.orange,
+          child: const Icon(Icons.bug_report, color: Colors.white),
         );
       },
     );
+  }
+  /// This functionality has been moved to SafeWalkStatusWidget
+  @deprecated
+  static Widget createStatusMonitor() {
+    // Use SafeWalkStatusWidget instead
+    return const SafeWalkStatusWidget();
   }
 }

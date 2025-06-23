@@ -11,6 +11,8 @@ import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:the_meet_app/screens/all_upcoming_meets_screen.dart';
 import 'package:the_meet_app/widgets/main_navigation_bar.dart';
+import 'package:the_meet_app/widgets/safewalk_status_widget.dart';
+import 'package:the_meet_app/services/global_safewalk_monitor.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,7 +24,6 @@ class HomeScreen extends StatefulWidget {
 // Changed to public (removed underscore) so MainNavigationBar can access it via GlobalKey
 class HomeScreenState extends State<HomeScreen> {
   bool _showShimmer = true; // State to control shimmer visibility
-
   // Helper function for time remaining calculation
   String _getTimeRemaining(DateTime meetTime) {
     final now = DateTime.now();
@@ -96,15 +97,14 @@ class HomeScreenState extends State<HomeScreen> {
       : meetProvider.upcomingMeets.where((meet) => meet.isParticipant(userId)).toList();
     
     final nearbyMeets = meetProvider.nearbyMeets;
+      final accentColor = Theme.of(context).colorScheme.secondary;
     
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    final accentColor = Theme.of(context).colorScheme.secondary;
-    
-    // Main body content - always showing structure immediately
+  // Main body content - always showing structure immediately
     final bodyContent = RefreshIndicator(
       onRefresh: () async {
+        // Refresh meet data when pulled down
+        final meetProvider = Provider.of<MeetProvider>(context, listen: false);
         await meetProvider.refreshMeets();
-        await userProvider.loadUserMeets();
         return;
       },
       child: SingleChildScrollView(
@@ -123,14 +123,28 @@ class HomeScreenState extends State<HomeScreen> {
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                    ),                  ),
                   Text(
                     'Find meaningful connections today',
                     style: TextStyle(
                       fontSize: 16,
                       color: Colors.grey[400],
                     ),
+                  ),                  // SafeWalkStatusWidget - only shows when there are active monitors
+                  StreamBuilder<Map<String, dynamic>>(
+                    stream: GlobalSafeWalkMonitor().monitoringStream,
+                    builder: (context, snapshot) {
+                      final isMonitoring = snapshot.data?['isMonitoring'] ?? false;
+                      if (!isMonitoring) return const SizedBox.shrink();
+                      
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: SafeWalkStatusWidget(mini: true),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -335,16 +349,8 @@ class HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
-    
-    return Scaffold(
+    );    return Scaffold(
       body: bodyContent,
-      floatingActionButton: FloatingActionButton(
-        onPressed: _navigateToCreateMeet,
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        elevation: 4,
-        child: const Icon(Icons.add),
-      ),
     );
   }
   
@@ -979,45 +985,6 @@ class HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Function to show SafeWalk feature dialog
-  void _showSafeWalkDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('SafeWalk Feature'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.security,
-              size: 64,
-              color: Colors.redAccent,
-            ),
-            SizedBox(height: 16),
-            Text(
-              'SafeWalk helps you get home safely by connecting you with other students walking in the same direction.',
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 16),
-            Text(
-              'This feature will be available in the next update.',
-              style: TextStyle(
-                fontStyle: FontStyle.italic,
-                color: Colors.grey,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
 
   // Function to show saved meets dialog
   void _showSavedMeetsDialog() {
@@ -1058,4 +1025,5 @@ class HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+  // Test function for SafeWalk alert
 }

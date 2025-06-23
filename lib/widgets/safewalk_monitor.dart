@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/meet.dart';
-import '../providers/panic_button_provider.dart';
+import '../services/global_safewalk_monitor.dart';
 import '../providers/safe_button_provider.dart';
+import 'safewalk_status_widget.dart';
 
 class SafeWalkMonitor extends StatefulWidget {
   final Meet meet;
@@ -19,6 +20,7 @@ class SafeWalkMonitor extends StatefulWidget {
 }
 
 class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
+  final _monitor = GlobalSafeWalkMonitor();
   bool _hasStartedMonitoring = false;
 
   @override
@@ -39,7 +41,7 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
 
   void _checkAndStartMonitoring() {
     if (_isSafeWalkMeet() && !_hasStartedMonitoring) {
-      _startPanicButtonMonitoring();
+      _startMonitoring();
     }
   }
 
@@ -47,8 +49,7 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
     return widget.meet.type.toLowerCase() == 'safewalk';
   }
 
-  void _startPanicButtonMonitoring() {
-    final panicButtonProvider = Provider.of<PanicButtonProvider>(context, listen: false);
+  void _startMonitoring() {
     final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
 
     // Check if user has registered safe buttons
@@ -57,10 +58,15 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
       return;
     }
 
-    // Start monitoring
-    panicButtonProvider.startMonitoring(widget.meet);
-    _hasStartedMonitoring = true;
+    // Validate buttons
+    if (!_monitor.validateSafeButtons(safeButtonProvider.safeButtons)) {
+      _showInvalidButtonsWarning();
+      return;
+    }
 
+    // Start monitoring
+    _monitor.startMonitoring(widget.meet);
+    _hasStartedMonitoring = true;
     debugPrint('SafeWalkMonitor: Started monitoring for meet: ${widget.meet.title}');
   }
 
@@ -75,12 +81,23 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
           action: SnackBarAction(
             label: 'Setup',
             textColor: Colors.white,
-            onPressed: () {
-              // Navigate to Safe Module screen
-              Navigator.pushNamed(context, '/settings');
-            },
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
           ),
           duration: const Duration(seconds: 5),
+        ),
+      );
+    }
+  }
+
+  void _showInvalidButtonsWarning() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Some panic buttons are not properly configured. Please check your Safe Module settings.',
+          ),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 5),
         ),
       );
     }
@@ -89,64 +106,26 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
   @override
   void dispose() {
     if (_hasStartedMonitoring) {
-      // Stop monitoring when this widget is disposed
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final panicButtonProvider = Provider.of<PanicButtonProvider>(context, listen: false);
-        panicButtonProvider.stopMonitoring();
-      });
+      _monitor.stopMonitoring(widget.meet.id);
     }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer2<PanicButtonProvider, SafeButtonProvider>(
-      builder: (context, panicProvider, safeProvider, child) {
-        return Stack(
-          children: [
-            widget.child,
-            
-            // Show panic button status indicator for SafeWalk
-            if (_isSafeWalkMeet())
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: panicProvider.isMonitoring 
-                        ? Colors.green.withOpacity(0.9)
-                        : Colors.red.withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        panicProvider.isMonitoring 
-                            ? Icons.security 
-                            : Icons.warning,
-                        size: 16,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        panicProvider.isMonitoring 
-                            ? 'Panic buttons active'
-                            : 'Panic buttons inactive',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+    if (!_isSafeWalkMeet()) {
+      return widget.child;
+    }
+
+    return Stack(
+      children: [
+        widget.child,
+        const Positioned(
+          top: 8,
+          right: 8,
+          child: SafeWalkStatusWidget(mini: true),
+        ),
+      ],
     );
   }
 }

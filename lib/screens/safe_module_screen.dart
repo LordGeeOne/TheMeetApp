@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/safe_button_provider.dart';
 import '../models/safe_button.dart';
+import '../models/meet.dart';
+import '../services/global_safewalk_monitor.dart';
+import '../utils/safewalk_debug_helper.dart';
+import '../widgets/safewalk_status_widget.dart';
 
 class SafeModuleScreen extends StatefulWidget {
   const SafeModuleScreen({super.key});
@@ -13,11 +17,12 @@ class SafeModuleScreen extends StatefulWidget {
 class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _buttonNameController = TextEditingController();
+  final _monitor = GlobalSafeWalkMonitor();
   
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -32,141 +37,69 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
     return Scaffold(
       appBar: AppBar(
         title: const Text('Safe Module'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => _showHelp(context),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Setup', icon: Icon(Icons.add)),
-            Tab(text: 'Manage', icon: Icon(Icons.list)),
-            Tab(text: 'Test', icon: Icon(Icons.touch_app)),
+            Tab(text: 'Setup', icon: Icon(Icons.add_circle_outline)),
+            Tab(text: 'Manage', icon: Icon(Icons.settings)),
           ],
         ),
       ),
-      body: Column(
+      body: TabBarView(
+        controller: _tabController,
         children: [
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildSetupTab(),
-                _buildManageTab(),
-                _buildTestTab(),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16.0),
-            child: Text(
-              '© Copyright Echoless',
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 12.0,
-              ),
-            ),
+          _buildSetupTab(),
+          _buildManageTab(),
+        ],
+      ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SafeWalkDebugHelper.createDebugFAB(context),
+          const SizedBox(height: 8),
+          FloatingActionButton.small(
+            onPressed: _testStatusFeedback,
+            backgroundColor: Colors.orangeAccent,
+            child: const Icon(Icons.warning_amber),
+            tooltip: 'Test status feedback',
           ),
         ],
       ),
     );
   }
   
-  // Setup tab - for registering new buttons
   Widget _buildSetupTab() {
     return Consumer<SafeButtonProvider>(
       builder: (context, provider, child) {
-        return Padding(
-          padding: const EdgeInsets.all(16.0),
+        final buttonCount = provider.safeButtons.length;
+        final canAddMore = buttonCount < 3;  // Limit to 3 buttons
+        
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Register Safe Buttons',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+              // Status widget for testing
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16.0),
+                child: SafeWalkStatusWidget(mini: false),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Safe buttons allow you to quickly trigger emergency actions during your walks. '
-                'Register volume buttons to use them without looking at your screen.',
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
               
-              // Button count indicator
-              Text(
-                'Registered buttons: ${provider.safeButtons.length}/2',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: provider.safeButtons.length >= 2 
-                    ? Colors.red 
-                    : Colors.green,
-                ),
-              ),
-              const SizedBox(height: 24),
-              
-              // Button name input
-              TextField(
-                controller: _buttonNameController,
-                decoration: const InputDecoration(
-                  labelText: 'Button Name',
-                  hintText: 'e.g., "Emergency Call", "Send Alert"',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              
-              // Recording status and timer
-              if (provider.isRecordingButton)
-                Container(
+              // Info card
+              Card(
+                child: Padding(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'Press any volume button...',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Time remaining: ${provider.remainingTime} seconds',
-                        style: const TextStyle(
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: () => provider.cancelRecording(),
-                        icon: const Icon(Icons.cancel),
-                        label: const Text('Cancel'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                
-              // Detected button info
-              if (!provider.isRecordingButton && provider.lastButtonPressed != null)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Button Detected!',
+                        'Safe Button Setup',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -174,153 +107,123 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Action: ${provider.lastButtonPressed}',
-                        style: const TextStyle(fontSize: 16),
+                        'Configure up to 3 safe buttons for emergency situations.',
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: _buttonNameController.text.isNotEmpty && provider.safeButtons.length < 2
-                                ? () {
-                                    provider.addSafeButton(
-                                      _buttonNameController.text.trim(),
-                                      provider.lastButtonPressed!,
-                                      'volume',
-                                    );
-                                    _buttonNameController.clear();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Safe button added successfully!'),
-                                        backgroundColor: Colors.green,
-                                      ),
-                                    );
-                                  }
-                                : null,
-                            icon: const Icon(Icons.save),
-                            label: const Text('Save Button'),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => provider.startRecordingButton(),
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Try Again'),
-                          ),
-                        ],
+                      LinearProgressIndicator(
+                        value: buttonCount / 3,
+                        backgroundColor: Colors.grey[200],
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          buttonCount < 3 ? Colors.blue : Colors.green,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$buttonCount of 3 buttons configured',
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                
-              const Spacer(),
-                // Start recording button
-              if (!provider.isRecordingButton && provider.safeButtons.length < 2)
-                Column(
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        onPressed: () => provider.startRecordingButton(),
-                        icon: const Icon(Icons.touch_app),
-                        label: const Text('Start Button Detection', style: TextStyle(fontSize: 18)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).primaryColor,
-                          foregroundColor: Colors.white,
+              ),
+              const SizedBox(height: 24),
+              
+              // Button setup section
+              if (canAddMore) ...[
+                TextField(
+                  controller: _buttonNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Button Name',
+                    hintText: 'Enter a name for your safe button',
+                    border: OutlineInputBorder(),
+                  ),
+                  enabled: !provider.isRecordingButton,
+                ),
+                const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                  onPressed: provider.isRecordingButton
+                      ? null
+                      : () async {
+                          setState(() {}); // Trigger rebuild to show loading state
+                          await _startButtonSetup(provider);
+                        },
+                  icon: const Icon(Icons.add),
+                  label: Text(
+                    provider.isRecordingButton
+                        ? 'Recording...'
+                        : 'Add New Button',
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: provider.isRecordingButton ? Colors.orange : null,
+                  ),
+                ),                if (provider.isRecordingButton) ...[
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(
+                    value: provider.remainingTime / provider.recordingTimeout,
+                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.orange),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.touch_app, color: Colors.grey[600], size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Press the button you want to use...',
+                              style: TextStyle(color: Colors.grey[600]),
+                            ),
+                            Text(
+                              'Press Volume Up/Down or connected Bluetooth buttons',
+                              style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: provider.isListening ? Colors.green : Colors.red,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            provider.isListening ? "Listening for button presses" : "Not listening",
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: provider.isListening ? Colors.green : Colors.red,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  ],
-                ),
-                // Max buttons reached message
-              if (!provider.isRecordingButton && provider.safeButtons.length >= 2)
-                const Center(
-                  child: Text(
-                    'Maximum of 2 buttons reached.\nRemove a button to add a new one.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.red,
-                    ),
+                    ],
                   ),
-                ),
-              
-              // Debug info section - helpful during development
-              Padding(
-                padding: const EdgeInsets.only(top: 20.0),
-                child: ExpansionTile(
-                  title: const Text('Debug Info'),
-                  initiallyExpanded: false,
-                  children: [
-                    ListTile(
-                      title: const Text('Listening Status'),
-                      subtitle: Text(provider.isListening ? 'Active' : 'Inactive'),
-                      trailing: Switch(
-                        value: provider.isListening,
-                        onChanged: (value) {
-                          if (value) {
-                            provider.startListening();
-                          } else {
-                            provider.stopListening();
-                          }
-                        },
+                  const SizedBox(height: 4),
+                  Text(
+                    '${provider.remainingTime} seconds remaining',
+                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                  ),
+                  
+                  // Debug actions
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const Text(
+                    'DEBUG OPTIONS',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _forceCompleteRecording(provider, "volume_up", "volume"),
+                          child: const Text("Force Vol Up"),
+                        ),
                       ),
-                    ),
-                    ListTile(
-                      title: const Text('Recording Status'),
-                      subtitle: Text(provider.isRecordingButton ? 'Recording' : 'Not Recording'),
-                    ),
-                    ListTile(
-                      title: const Text('Last Button Pressed'),
-                      subtitle: Text(provider.lastButtonPressed ?? 'None'),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: ElevatedButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Refreshed listening state'),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-                          // Force a refresh of the listening state
-                          if (provider.isListening) {
-                            provider.stopListening().then((_) {
-                              provider.startListening();
-                            });
-                          }
-                        },
-                        child: const Text('Refresh Listener'),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _forceCompleteRecording(provider, "volume_down", "volume"),
+                          child: const Text("Force Vol Down"),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
+                    ],
+                  ),
+                ],
+              ],
             ],
           ),
         );
@@ -328,16 +231,33 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
     );
   }
   
-  // Manage tab - for managing existing buttons
   Widget _buildManageTab() {
     return Consumer<SafeButtonProvider>(
       builder: (context, provider, child) {
         if (provider.safeButtons.isEmpty) {
-          return const Center(
-            child: Text(
-              'No safe buttons registered yet.\nGo to Setup tab to add buttons.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18),
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.add_circle_outline,
+                  size: 48,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'No safe buttons configured',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => _tabController.animateTo(0),
+                  child: const Text('Add a button'),
+                ),
+              ],
             ),
           );
         }
@@ -348,49 +268,20 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
           itemBuilder: (context, index) {
             final button = provider.safeButtons[index];
             return Card(
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            button.name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => _showDeleteConfirmation(context, provider, button),
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    ListTile(
-                      title: const Text('Button Type'),
-                      subtitle: Text(button.type),
-                      leading: const Icon(Icons.category),
-                    ),
-                    ListTile(
-                      title: const Text('Action'),
-                      subtitle: Text(button.action),
-                      leading: const Icon(Icons.touch_app),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _getButtonDescription(button),
-                      style: const TextStyle(
-                        fontStyle: FontStyle.italic,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
+              child: ListTile(
+                leading: Icon(
+                  button.wasRecentlyTriggered()
+                      ? Icons.warning_amber_rounded
+                      : Icons.check_circle_outline,
+                  color: button.wasRecentlyTriggered()
+                      ? Colors.orange
+                      : Colors.green,
+                ),
+                title: Text(button.name),
+                subtitle: Text(_getButtonDescription(button)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _showDeleteConfirmation(context, provider, button),
                 ),
               ),
             );
@@ -399,185 +290,35 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
       },
     );
   }
-  
-  // Test tab - for testing registered buttons
-  Widget _buildTestTab() {
-    return Consumer<SafeButtonProvider>(
-      builder: (context, provider, child) {
-        return Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Test Your Safe Buttons',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Press your registered buttons to verify they are working correctly. '
-                'You should see feedback below when a button is detected.',
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
-              
-              // Button testing status
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: provider.isListening ? Colors.blue.shade100 : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      provider.isListening 
-                          ? 'Listening for button presses...' 
-                          : 'Press Start to begin testing',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: provider.isListening ? Colors.blue.shade800 : Colors.grey.shade800,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    provider.isListening
-                        ? Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 12,
-                                height: 12,
-                                decoration: const BoxDecoration(
-                                  color: Colors.green,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Text(
-                                'Active',
-                                style: TextStyle(
-                                  color: Colors.green,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              
-              // Last detected button
-              if (provider.isListening && provider.lastDetectedButton != null)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Button Detected!',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Name: ${provider.lastDetectedButton!.name}',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      Text(
-                        'Action: ${provider.lastDetectedButton!.action}',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      Text(
-                        'Type: ${provider.lastDetectedButton!.type}',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
-              
-              // Display when button pressed but not registered
-              if (provider.isListening && provider.lastButtonPressed != null && provider.lastDetectedButton == null)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Button Detected but Not Registered',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.orange,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Action: ${provider.lastButtonPressed}',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      const Text(
-                        'Type: volume',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'This button is not registered as a safe button.',
-                        style: TextStyle(
-                          fontStyle: FontStyle.italic,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              
-              const Spacer(),
-              
-              // Start/Stop testing button
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    if (provider.isListening) {
-                      provider.stopListening();
-                    } else {
-                      provider.startListening();
-                    }
-                  },
-                  icon: Icon(provider.isListening ? Icons.stop : Icons.play_arrow),
-                  label: Text(
-                    provider.isListening ? 'Stop Testing' : 'Start Testing',
-                    style: const TextStyle(fontSize: 18),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: provider.isListening ? Colors.red : Colors.green,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _startButtonSetup(SafeButtonProvider provider) async {
+    final name = _buttonNameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a name for the button'),
+        ),
+      );
+      return;
+    }
+    
+    try {
+      await provider.startRecording(name);
+      _buttonNameController.clear();
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ready to record! Press the button you want to use...'),
+          duration: Duration(seconds: 5),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to start recording: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
   
   void _showDeleteConfirmation(BuildContext context, SafeButtonProvider provider, SafeButton button) {
@@ -585,37 +326,158 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Safe Button?'),
-        content: Text('Are you sure you want to delete the "${button.name}" button?'),
+        content: Text('Are you sure you want to delete "${button.name}"?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
-              provider.removeSafeButton(button.id);
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Safe button removed successfully'),
-                  backgroundColor: Colors.red,
-                ),
-              );
+              provider.deleteButton(button.id);
+              Navigator.pop(context);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
   }
-  
+
   String _getButtonDescription(SafeButton button) {
-    if (button.action == 'volume_up') {
-      return 'Triggered by pressing the Volume Up button';
-    } else if (button.action == 'volume_down') {
-      return 'Triggered by pressing the Volume Down button';
-    } else {
-      return 'Triggered by custom action: ${button.action}';
+    switch (button.action) {
+      case 'volume_up':
+        return 'Volume Up button';
+      case 'volume_down':
+        return 'Volume Down button';
+      case 'power':
+        return 'Power button';
+      default:
+        return 'Custom button';
     }
+  }
+
+  void _showHelp(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Safe Module Help'),
+        content: const SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'About Safe Buttons',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Safe buttons are physical buttons on your device that can be used to trigger emergency alerts during SafeWalk meetings.',
+              ),
+              SizedBox(height: 16),
+              Text(
+                'Setup Instructions',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                '1. Go to the Setup tab\n'
+                '2. Enter a name for your button\n'
+                '3. Press "Add New Button"\n'
+                '4. When prompted, press the physical button you want to use\n'
+                '5. Your button will be saved automatically',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Debug method to force-complete a button recording
+  void _forceCompleteRecording(SafeButtonProvider provider, String action, String type) {
+    if (!provider.isRecordingButton || provider.recordingName == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Not currently recording a button'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    
+    try {
+      // Simulate button press event manually
+      provider.simulateButtonPress(action, type);
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Simulated $action button press'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to simulate button press: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // Test function to simulate a panic button press
+  void _testStatusFeedback() async {
+    final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+    if (safeButtonProvider.safeButtons.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No safe buttons configured')),
+      );
+      return;
+    }
+    
+    final testButton = safeButtonProvider.safeButtons.first;
+    final testMeet = Meet(
+      id: 'test-meet',
+      title: 'Test SafeWalk',
+      description: 'Test meet for status feedback',
+      time: DateTime.now(),
+      type: 'SafeWalk',
+      location: 'Test Location',
+      latitude: 0,
+      longitude: 0,
+      creatorId: 'test',
+      participantIds: ['test'],
+      maxParticipants: 10,
+      imageUrl: '',
+      chatId: 'test',
+    );
+    
+    // Start monitoring for the test meet
+    _monitor.startMonitoring(testMeet);
+    
+    // Trigger the panic button
+    await _monitor.handlePanicTrigger(testButton, testMeet.id);
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Test panic button triggered. Check home screen for feedback.'),
+        duration: Duration(seconds: 3),
+      ),
+    );
   }
 }

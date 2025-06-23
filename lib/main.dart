@@ -10,15 +10,18 @@ import 'package:the_meet_app/providers/safe_button_provider.dart'; // Import Saf
 import 'package:the_meet_app/providers/panic_button_provider.dart'; // Import PanicButtonProvider
 import 'package:the_meet_app/services/panic_button_service.dart'; // Import PanicButtonService
 import 'package:the_meet_app/services/global_safewalk_service.dart'; // Import GlobalSafeWalkService
+import 'package:the_meet_app/services/global_safewalk_monitor.dart'; // Import GlobalSafeWalkMonitor
 import 'package:the_meet_app/screens/login_screen.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/screens/settings_screen.dart'; // Import SettingsScreen
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/widgets/main_navigation_bar.dart';
+import 'package:the_meet_app/widgets/screen_lock_overlay.dart'; // Add screen lock overlay
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/services/firebase_options.dart';
 import 'package:the_meet_app/providers/chat_provider.dart';
+import 'package:the_meet_app/providers/screen_lock_provider.dart'; // Add screen lock provider
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart'; // Add this import
 import 'package:flutter/foundation.dart'; // Import for kDebugMode
@@ -74,10 +77,10 @@ void main() async {
         ChangeNotifierProvider(create: (_) => configProvider),
         ChangeNotifierProvider(create: (_) => AuthProvider(configProvider, delayInit: true)),
         ChangeNotifierProvider(create: (_) => UserProvider()),
-        ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),
-        ChangeNotifierProvider(create: (_) => ChatProvider()),
+        ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),        ChangeNotifierProvider(create: (_) => ChatProvider()),
         ChangeNotifierProvider(create: (_) => SafeButtonProvider()),
         ChangeNotifierProvider(create: (_) => PanicButtonProvider()),
+        ChangeNotifierProvider(create: (_) => ScreenLockProvider()),
         ChangeNotifierProvider.value(value: themeProvider), // Use the preloaded theme provider
       ],
       child: const MyApp(),
@@ -117,17 +120,49 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
+    // Register to handle app lifecycle events
+    WidgetsBinding.instance.addObserver(this);
     // Delay initialization to next frame to avoid blocking the UI
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeProviders();
     });
-  }  Future<void> _initializeProviders() async {
+  }
+  
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+  
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    debugPrint('💡 App lifecycle state changed to: $state');
+    
+    if (state == AppLifecycleState.resumed) {
+      _onAppResumed();
+    }
+  }
+  
+  void _onAppResumed() {
+    debugPrint('🔄 App resumed - checking for active SafeWalks and background services');
+    
+    if (_initialized) {
+      // Ensure background monitoring is active
+      GlobalSafeWalkService().ensureBackgroundMonitoring();
+      
+      // Resume button provider if needed
+      if (mounted) {
+        final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+        safeButtonProvider.resumeListeningIfNeeded();
+      }
+    }
+  }Future<void> _initializeProviders() async {
     if (_initialized) return;
     
     try {
@@ -145,9 +180,11 @@ class _MyAppState extends State<MyApp> {
         
         // Initialize the panic button service with dependencies
         PanicButtonService().initialize(safeButtonProvider, context);
-        
-        // Initialize global SafeWalk monitoring service
+          // Initialize global SafeWalk monitoring service
         GlobalSafeWalkService().initialize(authProvider);
+        
+        // Initialize the SafeWalk UI monitor and sync it with the service
+        GlobalSafeWalkMonitor().syncWithGlobalService();
       }
       
       if (mounted) {
@@ -159,7 +196,6 @@ class _MyAppState extends State<MyApp> {
       print('Error during app initialization: $e');
     }
   }
-
   @override
   Widget build(BuildContext context) {
     // Get the theme from the ThemeProvider
@@ -180,9 +216,18 @@ class _MyAppState extends State<MyApp> {
             );
           }
           
-          return authProvider.isAuthenticated
-              ? const MainNavigationBar()
-              : const LoginScreen();
+          // Wrap the main content in a Stack with our lock overlay
+          return Stack(
+            children: [
+              // Main app content
+              authProvider.isAuthenticated
+                  ? const MainNavigationBar()
+                  : const LoginScreen(),
+                  
+              // Screen lock overlay - it will only be visible when locked
+              const ScreenLockOverlay(),
+            ],
+          );
         },
       ),
       routes: {

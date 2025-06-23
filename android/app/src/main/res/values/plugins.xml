@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flutter_volume_plugin">com.echoless.the_meet_app.VolumeButtonPlugin</string>
+</resources>

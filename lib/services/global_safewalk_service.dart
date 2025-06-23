@@ -197,13 +197,54 @@ class GlobalSafeWalkService {
     }
   }
 
-  /// Get current status for debugging
+  /// Ensure background monitoring is active for any SafeWalks that should be active
+  Future<void> ensureBackgroundMonitoring() async {
+    if (!_isInitialized || _authProvider?.user == null) return;
+    
+    debugPrint('🔍 GlobalSafeWalkService: Checking for active SafeWalks to ensure background monitoring');
+    
+    try {
+      // Force check active SafeWalks
+      await _checkForActiveSafeWalks();
+      
+      // If we have active meets, make sure monitoring is active
+      if (_activeMeetIds.isNotEmpty) {
+        // Make sure we're authenticated
+        if (_authProvider!.user!.uid.isEmpty) {
+          debugPrint('❌ User is no longer authenticated');
+          return;
+        }
+        
+        // Get the most recent active SafeWalk
+        final doc = await FirebaseFirestore.instance
+          .collection('meets')
+          .doc(_activeMeetIds.first)
+          .get();
+          
+        if (doc.exists) {
+          final meet = Meet.fromFirestore(doc);
+          debugPrint('🔄 Reactivating monitoring for ${meet.title} to ensure background service is running');
+          
+          // Re-activate the PanicButtonService to ensure foreground service is running
+          await PanicButtonService().activateForMeet(meet);
+        }
+      }
+    } catch (e) {
+      debugPrint('❌ Error ensuring background monitoring: $e');
+    }
+  }
+
+  // Getters
+  bool get isInitialized => _isInitialized;
+  Set<String> get activeMeetIds => Set.from(_activeMeetIds);
+  
+  /// Get the status of the service
   Map<String, dynamic> getStatus() {
     return {
       'isInitialized': _isInitialized,
+      'isMonitoring': _monitoringTimer != null,
       'activeMeetIds': _activeMeetIds.toList(),
-      'isMonitoring': _monitoringTimer != null && _monitoringTimer!.isActive,
-      'userId': _authProvider?.user?.uid,
+      'timestamp': DateTime.now().toIso8601String(),
     };
   }
 
