@@ -5,7 +5,6 @@ import '../models/meet.dart';
 import '../models/safe_button.dart';
 import '../providers/safe_button_provider.dart';
 import '../services/global_safewalk_monitor.dart';
-import '../services/global_safewalk_monitor.dart';
 
 class PanicButtonService {
   static final PanicButtonService _instance = PanicButtonService._internal();

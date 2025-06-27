@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/models/user_model.dart';
-import 'package:the_meet_app/screens/verification_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -258,15 +257,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
       
       if (success && mounted) {
-        if (widget.userType == 'spu') {
-          // SPU users skip verification and go directly to the home screen
-          Navigator.of(context).pushReplacementNamed('/home');
-        } else {
-          // Non-SPU users need verification
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const VerificationScreen()),
-          );
-        }
+        // All users go directly to the home screen after profile setup
+        Navigator.of(context).pushReplacementNamed('/home');
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

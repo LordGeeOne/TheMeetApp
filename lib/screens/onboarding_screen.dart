@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'package:the_meet_app/pages/login_page.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  final VoidCallback? onComplete;
+  
+  const OnboardingScreen({super.key, this.onComplete});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -53,8 +55,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _goToAuthScreen() {
+    // Mark onboarding as complete if callback is provided
+    if (widget.onComplete != null) {
+      widget.onComplete!();
+    }
+    
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const LoginPage()),
     );
   }
 

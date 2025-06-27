@@ -66,8 +66,8 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
           FloatingActionButton.small(
             onPressed: _testStatusFeedback,
             backgroundColor: Colors.orangeAccent,
-            child: const Icon(Icons.warning_amber),
             tooltip: 'Test status feedback',
+            child: const Icon(Icons.warning_amber),
           ),
         ],
       ),

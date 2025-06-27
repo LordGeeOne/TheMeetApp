@@ -137,8 +137,8 @@ class HomeScreenState extends State<HomeScreen> {
                       final isMonitoring = snapshot.data?['isMonitoring'] ?? false;
                       if (!isMonitoring) return const SizedBox.shrink();
                       
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
+                      return const Padding(
+                        padding: EdgeInsets.only(top: 8.0),
                         child: SizedBox(
                           width: double.infinity,
                           child: SafeWalkStatusWidget(mini: true),

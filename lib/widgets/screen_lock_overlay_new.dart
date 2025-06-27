@@ -502,7 +502,7 @@ class _ScreenLockOverlayState extends State<ScreenLockOverlay> with SingleTicker
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Battery icon
-            Icon(
+            const Icon(
               Icons.battery_full, // would use different icons based on level
               color: Colors.green,
               size: 16,

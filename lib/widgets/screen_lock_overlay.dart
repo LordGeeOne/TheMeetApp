@@ -659,7 +659,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         // Battery icon
-        Icon(
+        const Icon(
           Icons.battery_full,
           color: Colors.red,
           size: 16,

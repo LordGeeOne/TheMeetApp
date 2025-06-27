@@ -179,6 +179,7 @@ class ScreenLockProvider with ChangeNotifier, WidgetsBindingObserver {
   }
   
   // App lifecycle event  @override
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     debugPrint('App lifecycle state changed: $state');
     

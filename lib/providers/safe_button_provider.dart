@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';  // Added for AppLifecycleState
 import 'package:shared_preferences/shared_preferences.dart';

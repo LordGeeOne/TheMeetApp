@@ -11,7 +11,8 @@ import 'package:the_meet_app/providers/panic_button_provider.dart'; // Import Pa
 import 'package:the_meet_app/services/panic_button_service.dart'; // Import PanicButtonService
 import 'package:the_meet_app/services/global_safewalk_service.dart'; // Import GlobalSafeWalkService
 import 'package:the_meet_app/services/global_safewalk_monitor.dart'; // Import GlobalSafeWalkMonitor
-import 'package:the_meet_app/screens/login_screen.dart';
+import 'package:the_meet_app/pages/login_page.dart';
+import 'package:the_meet_app/screens/onboarding_screen.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/screens/settings_screen.dart'; // Import SettingsScreen
@@ -25,6 +26,7 @@ import 'package:the_meet_app/providers/screen_lock_provider.dart'; // Add screen
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart'; // Add this import
 import 'package:flutter/foundation.dart'; // Import for kDebugMode
+import 'package:shared_preferences/shared_preferences.dart'; // Add this import
 
 void main() async {
   // This ensures Flutter is properly initialized before we do anything else
@@ -122,16 +124,56 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   bool _initialized = false;
+  bool _isFirstTime = true; // Track if it's first time opening the app
+  bool _checkingFirstTime = true; // Track if we're still checking first time status
 
   @override
   void initState() {
     super.initState();
     // Register to handle app lifecycle events
     WidgetsBinding.instance.addObserver(this);
+    // Check if it's the first time opening the app
+    _checkFirstTimeStatus();
     // Delay initialization to next frame to avoid blocking the UI
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeProviders();
     });
+  }
+  
+  Future<void> _checkFirstTimeStatus() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
+      
+      if (mounted) {
+        setState(() {
+          _isFirstTime = !hasSeenOnboarding;
+          _checkingFirstTime = false;
+        });
+      }
+    } catch (e) {
+      print('Error checking first time status: $e');
+      if (mounted) {
+        setState(() {
+          _isFirstTime = true;
+          _checkingFirstTime = false;
+        });
+      }
+    }
+  }
+  
+  Future<void> markOnboardingComplete() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('has_seen_onboarding', true);
+      if (mounted) {
+        setState(() {
+          _isFirstTime = false;
+        });
+      }
+    } catch (e) {
+      print('Error marking onboarding complete: $e');
+    }
   }
   
   @override
@@ -207,12 +249,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       theme: themeProvider.theme, // Use the theme from ThemeProvider
       home: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
-          // Show a loading indicator if auth is still initializing
-          if (!_initialized) {
+          // Show loading while checking first time status or initializing
+          if (_checkingFirstTime || !_initialized) {
             return const Scaffold(
               body: Center(
                 child: CircularProgressIndicator(),
               ),
+            );
+          }
+          
+          // Show onboarding if it's first time and user is not authenticated
+          if (_isFirstTime && !authProvider.isAuthenticated) {
+            return OnboardingScreen(
+              onComplete: markOnboardingComplete,
             );
           }
           
@@ -222,7 +271,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               // Main app content
               authProvider.isAuthenticated
                   ? const MainNavigationBar()
-                  : const LoginScreen(),
+                  : const LoginPage(),
                   
               // Screen lock overlay - it will only be visible when locked
               const ScreenLockOverlay(),
@@ -231,7 +280,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         },
       ),
       routes: {
-        '/login': (context) => const LoginScreen(),
+        '/onboarding': (context) => OnboardingScreen(onComplete: markOnboardingComplete),
+        '/login': (context) => const LoginPage(),
         '/home': (context) => const MainNavigationBar(),
         '/map': (context) {
           final args = ModalRoute.of(context)!.settings.arguments;
