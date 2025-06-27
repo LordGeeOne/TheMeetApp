@@ -105,9 +105,45 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
     // Show loading indicator while data is being fetched
     if (_isLoading) {
-      return const Scaffold(
-        appBar: ConsistentAppBar(title: 'The Meet App'),
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: const ConsistentAppBar(title: 'The Meet App'),
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF667eea), // Primary blue
+                Color(0xFF764ba2), // Purple accent
+              ],
+            ),
+          ),
+          child: const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 60,
+                  height: 60,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 4,
+                    strokeCap: StrokeCap.round,
+                  ),
+                ),
+                SizedBox(height: 24),
+                Text(
+                  "Loading meet details...",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 

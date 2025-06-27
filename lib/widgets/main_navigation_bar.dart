@@ -4,7 +4,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 // Removed theme_provider import as it's not directly used
 import 'package:the_meet_app/providers/screen_lock_provider.dart';
-import 'package:the_meet_app/screens/home_screen.dart';
+import 'package:the_meet_app/screens/home_screen/home_screen.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
 import 'package:the_meet_app/screens/explore_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
@@ -76,27 +76,57 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
         Navigator.pushReplacementNamed(context, '/login');
       });
 
-      // Return loading screen while redirecting
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
+      // Return styled loading screen that matches the app theme
+      return Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF667eea), // Primary blue
+                Color(0xFF764ba2), // Purple accent
+              ],
+            ),
+          ),
+          child: const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 50,
+                  height: 50,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 3,
+                    strokeCap: StrokeCap.round,
+                  ),
+                ),
+                SizedBox(height: 16),
+                Text(
+                  "Loading...",
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
     
-    // Get the theme colors directly
-    final navBarColor = Theme.of(context).brightness == Brightness.light
-        ? Colors.white
-        : Theme.of(context).colorScheme.surface;
+    // Get the theme colors for bottom nav
+    const selectedColor = Color(0xFF667eea); // Primary blue
+    const unselectedColor = Color(0xFF9CA3AF); // Neutral gray
+    const navBarColor = Colors.white;
     
-    final selectedColor = Theme.of(context).colorScheme.primary;
-    
-    final unselectedColor = Theme.of(context).brightness == Brightness.light 
-        ? Colors.grey.shade600 
-        : Colors.grey.shade400;    // Reused widgets - create once
+    // Reused widgets - create once
     const bottomNavBarType = BottomNavigationBarType.fixed;
     const navBarElevation = 8.0;
-    const navBarIconSize = 26.0;
+    const navBarIconSize = 24.0;
     const navBarSelectedFontSize = 12.0;
     const navBarUnselectedFontSize = 11.0;
     
@@ -104,29 +134,32 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
       // Persistent AppBar that stays across all tab changes
       appBar: AppBar(
         title: const Text(
-          'The MeetApp',
+          'TheMeetApp',
           style: TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
+            color: Colors.white,
           ),
         ),
         centerTitle: false,
-        toolbarHeight: 48, // Smaller height for the header
+        toolbarHeight: 56,
         elevation: 0,
+        backgroundColor: Colors.transparent,
         flexibleSpace: Container(
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: [
-                Theme.of(context).colorScheme.surface,
-                Theme.of(context).colorScheme.surface.withOpacity(0.85),
+                Color(0xFF667eea), // Primary blue
+                Color(0xFF764ba2), // Purple accent
               ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
             ),
           ),
         ),
+        iconTheme: const IconThemeData(color: Colors.white),
         // Add screen-specific action buttons
         actions: _buildAppBarActions(_selectedIndex),
       ),
@@ -177,11 +210,13 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           icon: Icon(
             lockProvider.isLocked ? Icons.lock_open : Icons.lock_outline,
             size: 22,
+            color: Colors.white,
           ),
           onPressed: () {
             lockProvider.toggleLock();
             if (!lockProvider.isLocked) {
-              ScaffoldMessenger.of(context).showSnackBar(                SnackBar(
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
                   content: const Text('Screen lock activated. Swipe to unlock.'),
                   duration: const Duration(seconds: 2),
                   action: SnackBarAction(
@@ -203,7 +238,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
       case 0: // Home screen
         return [
           IconButton(
-            icon: const Icon(Icons.search, size: 22),
+            icon: const Icon(Icons.search, size: 22, color: Colors.white),
             onPressed: () {
               Navigator.push(
                 context,
@@ -212,8 +247,9 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.notifications_none_rounded, size: 22),
-            onPressed: () {              Navigator.push(
+            icon: const Icon(Icons.notifications_none_rounded, size: 22, color: Colors.white),
+            onPressed: () {
+              Navigator.push(
                 context, 
                 MaterialPageRoute(builder: (context) => const NotificationsScreen()),
               );
@@ -226,7 +262,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
       case 2: // Messages screen
         return [
           IconButton(
-            icon: const Icon(Icons.search, size: 22),
+            icon: const Icon(Icons.search, size: 22, color: Colors.white),
             onPressed: () {
               // Implement search in messages
               // This would typically search through messages
@@ -239,7 +275,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.refresh, size: 22),
+            icon: const Icon(Icons.refresh, size: 22, color: Colors.white),
             onPressed: () {
               // Use global key to access the state
               if (_messagesScreenKey.currentState != null) {
@@ -252,7 +288,8 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Refreshing messages...'),
-                    duration: Duration(seconds: 1),                  ),
+                    duration: Duration(seconds: 1),
+                  ),
                 );
               }
             },
@@ -265,7 +302,11 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
         bool isEditing = _profilePageKey.currentState?.mounted == true && _profilePageKey.currentState!.isEditing;
         return [
           IconButton(
-            icon: Icon(isEditing ? Icons.check : Icons.edit), // Change icon based on edit mode
+            icon: Icon(
+              isEditing ? Icons.check : Icons.edit,
+              color: Colors.white,
+              size: 22,
+            ),
             onPressed: () {
               // Use global key to access the state
               if (_profilePageKey.currentState != null) {
@@ -276,8 +317,9 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined, size: 22),
-            onPressed: () {              // Navigate to the new SettingsScreen
+            icon: const Icon(Icons.settings_outlined, size: 22, color: Colors.white),
+            onPressed: () {
+              // Navigate to the new SettingsScreen
               Navigator.pushNamed(context, '/settings');
             },
           ),

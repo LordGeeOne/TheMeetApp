@@ -220,30 +220,6 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              // App branding
-                              const Text(
-                                "TheMeetApp",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              
-                              const SizedBox(height: 8),
-                              
-                              // Tagline
-                              Text(
-                                "Connecting people, creating moments",
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.8),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w400,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                              
                               const SizedBox(height: 60),
                               
                               // Enhanced stylized loading indicator
@@ -492,9 +468,37 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         builder: (context, authProvider, _) {
           // Show loading while checking first time status or initializing
           if (_checkingFirstTime || !_initialized) {
-            return const Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(),
+            return Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                ),
+              ),
+              child: const Scaffold(
+                backgroundColor: Colors.transparent,
+                body: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'TheMeetApp',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      SizedBox(height: 40),
+                      CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             );
           }

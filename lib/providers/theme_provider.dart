@@ -303,6 +303,10 @@ class ThemeProvider with ChangeNotifier {
         onSurface: Colors.white,
         onError: Colors.black,
       ),
+      // Custom progress indicator color
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: Color(0xFF667eea), // Use app primary blue
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFF1E1E1E),
         foregroundColor: Colors.white,
@@ -361,6 +365,10 @@ class ThemeProvider with ChangeNotifier {
         onSecondary: Colors.white,
         onSurface: Colors.black,
         onError: Colors.white,
+      ),
+      // Custom progress indicator color
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: Color(0xFF667eea), // Use app primary blue
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
