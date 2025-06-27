@@ -11,8 +11,6 @@ import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:the_meet_app/screens/all_upcoming_meets_screen.dart';
 import 'package:the_meet_app/widgets/main_navigation_bar.dart';
-import 'package:the_meet_app/widgets/safewalk_status_widget.dart';
-import 'package:the_meet_app/services/global_safewalk_monitor.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -130,22 +128,23 @@ class HomeScreenState extends State<HomeScreen> {
                       fontSize: 16,
                       color: Colors.grey[400],
                     ),
-                  ),                  // SafeWalkStatusWidget - only shows when there are active monitors
-                  StreamBuilder<Map<String, dynamic>>(
-                    stream: GlobalSafeWalkMonitor().monitoringStream,
-                    builder: (context, snapshot) {
-                      final isMonitoring = snapshot.data?['isMonitoring'] ?? false;
-                      if (!isMonitoring) return const SizedBox.shrink();
-                      
-                      return const Padding(
-                        padding: EdgeInsets.only(top: 8.0),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: SafeWalkStatusWidget(mini: true),
-                        ),
-                      );
-                    },
-                  ),
+                  ),                  // SafeWalkStatusWidget - stubbed out
+                  // StreamBuilder<Map<String, dynamic>>(
+                  //   stream: GlobalSafeWalkMonitor().monitoringStream,
+                  //   builder: (context, snapshot) {
+                  //     final isMonitoring = snapshot.data?['isMonitoring'] ?? false;
+                  //     if (!isMonitoring) return const SizedBox.shrink();
+                  //     
+                  //     return const Padding(
+                  //       padding: EdgeInsets.only(top: 8.0),
+                  //       child: SizedBox(
+                  //         width: double.infinity,
+                  //         child: SafeWalkStatusWidget(mini: true),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
+                  const SizedBox.shrink(), // Placeholder for stubbed SafeWalk widget
                 ],
               ),
             ),

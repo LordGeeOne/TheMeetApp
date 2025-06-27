@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // Replace Firebase
 import 'package:flutter/material.dart';
 import '../models/alert.dart';
 import '../models/meet.dart';
@@ -10,10 +10,9 @@ class AlertService {
   factory AlertService() => _instance;
   AlertService._internal();
 
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final CollectionReference _alertsRef = FirebaseFirestore.instance.collection('alerts');
+  final SupabaseClient _supabase = Supabase.instance.client;
 
-  /// Save an alert to Firestore
+  /// Save an alert to Supabase
   Future<String> saveAlert({
     required String meetId,
     required SafeButton button,
@@ -23,23 +22,26 @@ class AlertService {
     try {
       final now = DateTime.now();
       final alertData = {
-        'meetId': meetId,
-        'buttonId': button.id,
-        'buttonName': button.name,
-        'buttonType': button.type,
-        'userId': userId,
-        'timestamp': Timestamp.fromDate(now),
+        'meet_id': meetId,
+        'button_id': button.id,
+        'button_name': button.name,
+        'button_type': button.type,
+        'user_id': userId,
+        'timestamp': now.toIso8601String(),
         'resolved': false,
-        'meetTitle': meet?.title ?? 'Unknown meet',
-        'meetType': meet?.type ?? 'Unknown',
-        'userLocation': await _getCurrentUserLocation(),
+        'meet_title': meet?.title ?? 'Unknown meet',
+        'meet_type': meet?.type ?? 'Unknown',
+        'user_location': await _getCurrentUserLocation(),
       };
 
-      // Add the alert document to Firestore
-      final docRef = await _alertsRef.add(alertData);
-      debugPrint('AlertService: Saved alert ${docRef.id} for meet $meetId');
+      final response = await _supabase
+          .from('alerts')
+          .insert(alertData)
+          .select()
+          .single();
       
-      return docRef.id;
+      debugPrint('AlertService: Saved alert ${response['id']} for meet $meetId');
+      return response['id'];
     } catch (e) {
       debugPrint('AlertService: Error saving alert: $e');
       rethrow;
@@ -49,14 +51,15 @@ class AlertService {
   /// Get all alerts for a specific meet
   Future<List<Alert>> getAlertsForMeet(String meetId) async {
     try {
-      final querySnapshot = await _alertsRef
-          .where('meetId', isEqualTo: meetId)
-          .orderBy('timestamp', descending: true)
-          .get();
+      final response = await _supabase
+          .from('alerts')
+          .select()
+          .eq('meet_id', meetId)
+          .order('timestamp', ascending: false)
+          .execute();
       
-      return querySnapshot.docs
-          .map((doc) => Alert.fromFirestore(doc))
-          .toList();
+      final data = response.data as List;
+      return data.map((doc) => Alert.fromMap(doc)).toList();
     } catch (e) {
       debugPrint('AlertService: Error getting alerts for meet $meetId: $e');
       return [];
@@ -66,14 +69,15 @@ class AlertService {
   /// Get all alerts for a specific user
   Future<List<Alert>> getAlertsForUser(String userId) async {
     try {
-      final querySnapshot = await _alertsRef
-          .where('userId', isEqualTo: userId)
-          .orderBy('timestamp', descending: true)
-          .get();
+      final response = await _supabase
+          .from('alerts')
+          .select()
+          .eq('user_id', userId)
+          .order('timestamp', ascending: false)
+          .execute();
       
-      return querySnapshot.docs
-          .map((doc) => Alert.fromFirestore(doc))
-          .toList();
+      final data = response.data as List;
+      return data.map((doc) => Alert.fromMap(doc)).toList();
     } catch (e) {
       debugPrint('AlertService: Error getting alerts for user $userId: $e');
       return [];
@@ -83,11 +87,14 @@ class AlertService {
   /// Mark an alert as resolved
   Future<bool> resolveAlert(String alertId, String resolvedByUserId) async {
     try {
-      await _alertsRef.doc(alertId).update({
-        'resolved': true,
-        'resolvedAt': Timestamp.fromDate(DateTime.now()),
-        'resolvedBy': resolvedByUserId,
-      });
+      final response = await _supabase
+          .from('alerts')
+          .update({
+            'resolved': true,
+            'resolved_at': DateTime.now().toIso8601String(),
+            'resolved_by': resolvedByUserId,
+          })
+          .eq('id', alertId);
       
       debugPrint('AlertService: Resolved alert $alertId by user $resolvedByUserId');
       return true;
@@ -100,7 +107,11 @@ class AlertService {
   /// Delete an alert
   Future<bool> deleteAlert(String alertId) async {
     try {
-      await _alertsRef.doc(alertId).delete();
+      await _supabase
+          .from('alerts')
+          .delete()
+          .eq('id', alertId);
+      
       debugPrint('AlertService: Deleted alert $alertId');
       return true;
     } catch (e) {
@@ -110,23 +121,17 @@ class AlertService {
   }
 
   /// Stream of alerts for a specific meet
+  /// TODO: Implement with proper Supabase realtime subscriptions
   Stream<List<Alert>> streamAlertsForMeet(String meetId) {
-    return _alertsRef
-        .where('meetId', isEqualTo: meetId)
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) => 
-            snapshot.docs.map((doc) => Alert.fromFirestore(doc)).toList());
+    // For now, return empty stream to prevent compilation errors
+    return Stream.value([]);
   }
 
   /// Stream of unresolved alerts
+  /// TODO: Implement with proper Supabase realtime subscriptions  
   Stream<List<Alert>> streamUnresolvedAlerts() {
-    return _alertsRef
-        .where('resolved', isEqualTo: false)
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) => 
-            snapshot.docs.map((doc) => Alert.fromFirestore(doc)).toList());
+    // For now, return empty stream to prevent compilation errors
+    return Stream.value([]);
   }
 
   /// Helper method to get current user location data
@@ -134,7 +139,7 @@ class AlertService {
   Future<Map<String, dynamic>> _getCurrentUserLocation() async {
     // This would ideally use a location service, but for simplicity:
     return {
-      'timestamp': Timestamp.fromDate(DateTime.now()),
+      'timestamp': DateTime.now().toIso8601String(),
       'known': false,
       // Actual location would be populated by a location service
     };

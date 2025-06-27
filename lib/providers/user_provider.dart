@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/models/meet.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 
 class UserProvider with ChangeNotifier {
+  final SupabaseClient _supabase = Supabase.instance.client;
   UserModel? _currentUser;
   bool _isLoading = false;
   bool _isLoaded = false;
@@ -21,13 +21,13 @@ class UserProvider with ChangeNotifier {
 
   // Initialize the provider when explicitly called, not automatically
   Future<void> initialize() async {
-    final currentUser = FirebaseAuth.instance.currentUser;
+    final currentUser = _supabase.auth.currentUser;
     if (currentUser != null) {
-      await loadUserData(currentUser.uid);
+      await loadUserData(currentUser.id);
     }
   }
 
-  // Load user data from Firestore
+  // Load user data from Supabase
   Future<void> loadUserData(String userId) async {
     // Guard against concurrent loading operations
     if (_isLoading || _isInitializing) return;
@@ -38,18 +38,14 @@ class UserProvider with ChangeNotifier {
     Future.microtask(() => notifyListeners());
     
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .get();
+      final response = await _supabase
+          .from('users')
+          .select()
+          .eq('id', userId)
+          .single();
       
-      if (doc.exists) {
-        final userData = doc.data() as Map<String, dynamic>;
-        _currentUser = UserModel.fromMap(userData, userId);
-        _isLoaded = true;
-      } else {
-        print('No user found with ID: $userId');
-      }
+      _currentUser = UserModel.fromMap(response, userId);
+      _isLoaded = true;
     } catch (e) {
       print('Error loading user data: $e');
     } finally {
@@ -74,24 +70,24 @@ class UserProvider with ChangeNotifier {
     
     try {
       // Load created meets
-      final createdMeetsQuery = await FirebaseFirestore.instance
-          .collection('meets')
-          .where('creatorId', isEqualTo: _currentUser!.uid)
-          .get();
+      final createdMeetsResponse = await _supabase
+          .from('meets')
+          .select()
+          .eq('creator_id', _currentUser!.uid);
       
-      _createdMeets = createdMeetsQuery.docs
-          .map((doc) => Meet.fromFirestore(doc))
+      _createdMeets = createdMeetsResponse
+          .map((data) => Meet.fromMap(data, data['id']))
           .toList();
       
       // Load participating meets
-      final participatingMeetsQuery = await FirebaseFirestore.instance
-          .collection('meets')
-          .where('participantIds', arrayContains: _currentUser!.uid)
-          .get();
+      final participatingMeetsResponse = await _supabase
+          .from('meets')
+          .select()
+          .contains('participant_ids', [_currentUser!.uid]);
       
-      _participatingMeets = participatingMeetsQuery.docs
-          .where((doc) => doc['creatorId'] != _currentUser!.uid) // Exclude created meets
-          .map((doc) => Meet.fromFirestore(doc))
+      _participatingMeets = participatingMeetsResponse
+          .where((data) => data['creator_id'] != _currentUser!.uid) // Exclude created meets
+          .map((data) => Meet.fromMap(data, data['id']))
           .toList();
     } catch (e) {
       print('Error loading user meets: $e');
@@ -101,16 +97,16 @@ class UserProvider with ChangeNotifier {
     }
   }
   
-  // Update user data in memory and Firestore
+  // Update user data in memory and Supabase
   Future<bool> updateUserData(UserModel updatedUser) async {
     _isLoading = true;
     notifyListeners();
     
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(updatedUser.uid)
-          .set(updatedUser.toMap(), SetOptions(merge: true));
+      await _supabase
+          .from('users')
+          .update(updatedUser.toMap())
+          .eq('id', updatedUser.uid);
       
       _currentUser = updatedUser;
       _isLoading = false;

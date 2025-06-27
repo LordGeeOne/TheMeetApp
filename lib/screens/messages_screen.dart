@@ -122,8 +122,8 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
           print('Chat for meet ${widget.initialMeetId} not found, creating new one');
         }
         
-        // Get the meet details
-        final meet = await meetService.getMeetById(widget.initialMeetId!);
+        // Get the meet details using database service
+        final meet = await databaseService.getMeetById(widget.initialMeetId!);
         if (meet != null && mounted) {
           // Ensure chat exists for this meet - this is the critical part that was missing
           final chatId = await chatService.createMeetChat(meet);
@@ -839,7 +839,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FutureBuilder(
-              future: meetService.getMeetById(widget.chat.meetId),
+              future: databaseService.getMeetById(widget.chat.meetId),
               builder: (context, AsyncSnapshot<Meet?> snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Text(widget.chat.meetTitle);
@@ -854,7 +854,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               }
             ),
             FutureBuilder(
-              future: meetService.getMeetById(widget.chat.meetId),
+              future: databaseService.getMeetById(widget.chat.meetId),
               builder: (context, AsyncSnapshot<Meet?> snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Text(
@@ -893,7 +893,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             icon: const Icon(Icons.info_outline),
             onPressed: () async {
               // Show meet details
-              final meet = await meetService.getMeetById(widget.chat.meetId);
+              final meet = await databaseService.getMeetById(widget.chat.meetId);
               if (meet != null && mounted) {
                 Navigator.push(
                   context, 

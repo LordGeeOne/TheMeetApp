@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:provider/provider.dart' as flutter_provider;
 import 'package:the_meet_app/providers/auth_provider.dart' as app_auth_provider; // Added prefix
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
@@ -7,12 +7,13 @@ import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:intl/intl.dart'; // Added import for DateFormat
-import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider; // Hide Firebase's AuthProvider to avoid conflict
+import 'package:the_meet_app/widgets/animated_background.dart'; // Import AnimatedBackground
+import 'package:the_meet_app/widgets/modern_profile_header.dart'; // Import ModernProfileHeader
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -26,7 +27,6 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
   late TabController _tabController;
   bool _isEditing = false;
   bool get isEditing => _isEditing; // Public getter for _isEditing
-  bool _isLoading = false; 
   bool _isUploadingProfileImage = false; 
 
   final ImagePicker _picker = ImagePicker();
@@ -50,7 +50,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     
     // Fetch the complete user data when the page is loaded
     Future.microtask(() {
-      final authProvider = Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
+      final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
       authProvider.refreshUserData();
     });
   }
@@ -65,184 +65,159 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
 
   // Initialize text controllers with user data
   void _initializeControllers(UserModel user) {
+    if (!mounted) return;
+    
     _nameController.text = user.displayName;
     _bioController.text = user.bio;
     _interests = List.from(user.interests);
   }
   
   // Public methods to be called from MainNavigationBar
-  void toggleEditMode({VoidCallback? onToggled}) { // Added optional callback
+  void toggleEditMode({VoidCallback? onToggled}) async { // Made async
+    final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false);
+    final user = authProvider.user;
+    
+    if (user == null) return;
+    
     setState(() {
-      _isEditing = !_isEditing;
-      
-      // If we're closing edit mode, save the changes
-      if (!_isEditing) {
-        final authProvider = Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
-        final user = authProvider.user;
-        
-        if (user != null && _nameController.text.isNotEmpty) {
-          _saveProfileChanges(authProvider); // Fixed missing semicolon
+      if (_isEditing) {
+        // If we're currently editing and about to close edit mode, validate and save
+        if (_nameController.text.trim().isNotEmpty) {
+          // Don't toggle off editing mode yet, let _saveProfileChanges handle it
+          _saveProfileThenToggle(authProvider, onToggled);
+          return;
         }
+      } else {
+        // Initialize controllers when entering edit mode
+        _initializeControllers(user);
       }
+      
+      _isEditing = !_isEditing;
     });
-    onToggled?.call(); // Call the callback after setState
+    
+    onToggled?.call();
+  }
+  
+  Future<void> _saveProfileThenToggle(app_auth_provider.AuthProvider authProvider, VoidCallback? onToggled) async {
+    await _saveProfileChanges(authProvider);
+    
+    if (mounted) {
+      setState(() {
+        _isEditing = false;
+      });
+      onToggled?.call();
+    }
+  }
+  
+  // Public method to refresh profile data
+  Future<void> refreshProfile() async {
+    final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false);
+    await authProvider.refreshUserData();
+    
+    if (mounted) {
+      final user = authProvider.user;
+      if (user != null && !_isEditing) {
+        _initializeControllers(user);
+      }
+    }
   }
   
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<app_auth_provider.AuthProvider>(context); // Use prefixed AuthProvider
-    final meetProvider = Provider.of<MeetProvider>(context);
-    final themeProvider = Provider.of<ThemeProvider>(context);
-    final theme = Theme.of(context); // Get theme data for easier access
+    final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context);
+    final meetProvider = flutter_provider.Provider.of<MeetProvider>(context);
+    final themeProvider = flutter_provider.Provider.of<ThemeProvider>(context);
+    final theme = Theme.of(context);
     
     final user = authProvider.user;
     
-    // If user data is null, show loading or error
+    // Show loading while user data is being fetched
     if (user == null) {
-      return const Center(
-        child: CircularProgressIndicator(),
+      return const Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Loading profile...'),
+            ],
+          ),
+        ),
       );
     }
     
-    // Initialize controllers with current data if needed
-    if (_nameController.text.isEmpty && !_isEditing) {
-      _initializeControllers(user);
+    // Initialize controllers with current data if needed and not in editing mode
+    if (_nameController.text.isEmpty && _bioController.text.isEmpty && _interests.isEmpty && !_isEditing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _initializeControllers(user);
+      });
     }
     
-    return Scaffold( 
-      body: CustomScrollView( 
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 250.0, 
-            floating: false,
-            pinned: true,
-            backgroundColor: theme.colorScheme.surface, 
-            elevation: 2,
-            flexibleSpace: FlexibleSpaceBar(
-              centerTitle: true,
-              titlePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              title: _isEditing 
-                  ? null 
-                  : Text(
-                      user.displayName,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.colorScheme.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
+    return Scaffold(
+      body: AnimatedBackground(
+        isDark: themeProvider.currentTheme == ThemeType.dark ||
+                themeProvider.currentTheme == ThemeType.blackAmoled ||
+                themeProvider.currentTheme == ThemeType.blueDark,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(20, 40, 20, 20),
+                decoration: BoxDecoration(
+                  color: themeProvider.cardBackgroundColor,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 30,
+                      offset: const Offset(0, 10),
                     ),
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  user.photoURL.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: user.photoURL,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(color: theme.colorScheme.surfaceContainerHighest),
-                          errorWidget: (context, url, error) => Container(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            child: Icon(Icons.person, size: 80, color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5)),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    ModernProfileHeader(
+                      user: user,
+                      themeProvider: themeProvider,
+                      onEditTapped: () => toggleEditMode(),
+                      onImageTapped: _showChangeProfileImageDialog,
+                      isEditing: _isEditing,
+                      isUploadingImage: _isUploadingProfileImage,
+                    ),
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_isEditing)
+                            _buildEditableProfileFields(user, themeProvider, theme)
+                          else
+                            _buildReadOnlyProfileInfo(user, themeProvider, theme),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Interests',
+                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                           ),
-                        )
-                      : Container(
-                          color: theme.colorScheme.primaryContainer, 
-                          child: Icon(Icons.person, size: 100, color: theme.colorScheme.onPrimaryContainer.withOpacity(0.7)),
-                        ),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.black.withOpacity(0.5),
-                          Colors.black.withOpacity(0.1),
-                          Colors.transparent,
-                        ],
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.center,
-                      ),
-                    ),
-                  ),
-                  if (_isEditing) 
-                    Positioned(
-                      right: 16,
-                      bottom: 16, 
-                      child: Material(
-                        color: theme.colorScheme.primary,
-                        borderRadius: BorderRadius.circular(20),
-                        elevation: 4,
-                        child: InkWell(
-                          onTap: _isUploadingProfileImage ? null : _showChangeProfileImageDialog, // Updated onTap
-                          borderRadius: BorderRadius.circular(20),
-                          child: const Padding(
-                            padding: EdgeInsets.all(10.0),
-                            child: Icon(Icons.camera_alt, color: Colors.white, size: 22),
+                          const SizedBox(height: 12),
+                          _buildInterestsSection(themeProvider, theme),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Your Meets',
+                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          // Add meets list or tabs
+                          ],
                       ),
                     ),
-                  if (_isUploadingProfileImage)
-                    Positioned.fill(
-                      child: Container(
-                        color: Colors.black.withOpacity(0.5),
-                        child: const Center(child: CircularProgressIndicator(color: Colors.white)),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-            actions: null, // Ensured local edit button is removed
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_isEditing)
-                    _buildEditableProfileFields(user, themeProvider, theme)
-                  else
-                    _buildReadOnlyProfileInfo(user, themeProvider, theme),
-                  
-                  const SizedBox(height: 30),
-                  
-                  Text(
-                    'Interests',
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildInterestsSection(themeProvider, theme),
-                  
-                  const SizedBox(height: 30),
-                  // Ensured Save Changes button is removed
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5), // Subtle background for tabs
-              child: TabBar(
-                controller: _tabController,
-                indicatorColor: theme.colorScheme.primary,
-                labelColor: theme.colorScheme.primary,
-                unselectedLabelColor: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
-                indicatorWeight: 3,
-                tabs: const [
-                  Tab(text: 'Your Meets'),
-                  Tab(text: 'Joined Meets'),
-                ],
-              ),
-            ),
-          ),
-          SliverFillRemaining( // Use SliverFillRemaining to ensure TabBarView fills available space
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildYourMeetsTab(meetProvider, user.uid, themeProvider, theme),
-                _buildJoinedMeetsTab(meetProvider, user.uid, themeProvider, theme),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -253,6 +228,9 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
       children: [
         TextFormField(
           controller: _nameController,
+          textCapitalization: TextCapitalization.words,
+          keyboardType: TextInputType.name,
+          textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             labelText: 'Display Name',
             hintText: 'How you appear to others',
@@ -418,10 +396,11 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
               fillColor: theme.colorScheme.surface.withOpacity(0.5),
             ),
             onFieldSubmitted: (value) {
-              if (value.trim().isNotEmpty && !_interests.contains(value.trim())) {
+              final trimmedValue = value.trim();
+              if (trimmedValue.isNotEmpty && !_interests.contains(trimmedValue)) {
                  if (_interests.length < 7) {
                     setState(() {
-                      _interests.add(value.trim());
+                      _interests.add(trimmedValue);
                     });
                   } else {
                      ScaffoldMessenger.of(context).showSnackBar(
@@ -429,7 +408,6 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
                       );
                   }
               }
-              // Clear field after submit could be added here if a controller is used
             },
           ),
           const SizedBox(height: 12),
@@ -738,26 +716,49 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     }
   }
   
-  void _saveProfileChanges(app_auth_provider.AuthProvider authProvider) { // Use prefixed AuthProvider
-    setState(() {
-      _isLoading = true;
-    });
+  Future<void> _saveProfileChanges(app_auth_provider.AuthProvider authProvider) async {
+    if (!mounted) return;
     
-    // Update the user profile in Firestore
-    authProvider.updateProfile(
-      displayName: _nameController.text.trim(),
-      bio: _bioController.text.trim(),
-      interests: _interests,
-    ).then((success) {
-      setState(() {
-        _isLoading = false;
-      });
+    try {
+      // Validate inputs
+      final name = _nameController.text.trim();
+      final bio = _bioController.text.trim();
+      
+      if (name.isEmpty) {
+        throw Exception('Display name cannot be empty');
+      }
+      
+      if (bio.length > 150) {
+        throw Exception('Bio must be 150 characters or less');
+      }
+      
+      if (_interests.length > 7) {
+        throw Exception('You can select up to 7 interests only');
+      }
+      
+      // Update the user profile in Supabase
+      print('ProfilePage - Saving profile changes:');
+      print('  Display name: "$name"');
+      print('  Bio: "$bio"');
+      print('  Interests: $_interests');
+      
+      final success = await authProvider.updateProfile(
+        displayName: name,
+        bio: bio,
+        interests: _interests,
+      );
+      
+      if (!mounted) return;
       
       if (success) {
+        // Refresh user data to ensure UI shows updated data
+        await authProvider.refreshUserData();
+        
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Profile updated successfully'),
             backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
           ),
         );
       } else {
@@ -765,10 +766,21 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
           const SnackBar(
             content: Text('Failed to update profile. Please try again.'),
             backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
           ),
         );
       }
-    });
+    } catch (e) {
+      if (!mounted) return;
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
   
   void _showAddInterestDialog(BuildContext context) {
@@ -842,7 +854,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
   }
   
   void _showChangeProfileImageDialog() {
-    final authProvider = Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
+    final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
     final user = authProvider.user!;
     final theme = Theme.of(context); // Get theme for dialog styling
     
@@ -924,6 +936,8 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
   }
   
   Future<void> _processAndUploadImage(File imageFile) async {
+    if (!mounted) return;
+    
     if (mounted) {
       setState(() {
         _isUploadingProfileImage = true;
@@ -931,38 +945,18 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     }
 
     try {
-      final authProvider = Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
-      final userFromProvider = authProvider.user;
-      final currentUserFromFirebaseAuth = FirebaseAuth.instance.currentUser;
+      final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false);
+      final currentUser = Supabase.instance.client.auth.currentUser;
 
-      print('--- Profile Image Upload Debug ---');
-      if (userFromProvider == null) {
-        print('AuthProvider.user is NULL at the start of _processAndUploadImage.');
-      } else {
-        print('AuthProvider.user ID: ${userFromProvider.uid}, Email: ${userFromProvider.email}');
+      if (currentUser == null) {
+        throw Exception('You must be logged in to upload a profile image');
       }
 
-      if (currentUserFromFirebaseAuth == null) {
-        print('FirebaseAuth.instance.currentUser is NULL.');
-        throw Exception('User not authenticated in FirebaseAuth instance.');
-      } else {
-        print('FirebaseAuth.instance.currentUser ID: ${currentUserFromFirebaseAuth.uid}, Email: ${currentUserFromFirebaseAuth.email}');
-        
-        try {
-          print('Attempting to refresh Firebase Auth token...');
-          final idTokenResult = await currentUserFromFirebaseAuth.getIdTokenResult(true);
-          print('Token refreshed. New token issued at: ${idTokenResult.issuedAtTime}, Expires: ${idTokenResult.expirationTime}');
-        } catch (e) {
-          print('Error refreshing Firebase Auth token: $e');
-        }
-      }
+      final String userId = currentUser.id;
+      print('Uploading profile image for user: $userId');
       
-      final user = currentUserFromFirebaseAuth; 
-      final String userId = user.uid;
-      
-      print('Using User ID for storage path: $userId');
-      
-      const int targetSizeBytes = 100 * 1024;
+      // Compress the image
+      const int targetSizeBytes = 100 * 1024; // 100KB target
       
       var compressedBytes = await FlutterImageCompress.compressWithFile(
         imageFile.path,
@@ -973,9 +967,8 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
         keepExif: false,
       );
       
-      File? compressedFileToUpload;
+      // Further compress if needed
       List<int>? bytesToUpload = compressedBytes;
-      
       if (bytesToUpload != null && bytesToUpload.length > targetSizeBytes) {
         int quality = 70;
         while (quality >= 20 && bytesToUpload != null && bytesToUpload.length > targetSizeBytes) {
@@ -990,66 +983,78 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
           quality -= 10;
         }
         
+        // Final compression attempt
         if (bytesToUpload != null && bytesToUpload.length > targetSizeBytes) {
           bytesToUpload = await FlutterImageCompress.compressWithFile(
             imageFile.path,
             minWidth: 300,
             minHeight: 300,
-            quality: 60, 
+            quality: 50, 
             format: CompressFormat.jpeg,
             keepExif: false,
           );
         }
       }
       
-      if (bytesToUpload != null) {
-        final tempDir = Directory.systemTemp;
-        final tempFile = await File('${tempDir.path}/profile_${DateTime.now().millisecondsSinceEpoch}.jpg').create();
-        await tempFile.writeAsBytes(bytesToUpload);
-        compressedFileToUpload = tempFile;
-        
-        print('Original size: ${imageFile.lengthSync()} bytes');
-        print('Compressed size: ${compressedFileToUpload.lengthSync()} bytes');
-      } else {
-         print('Compression resulted in null bytes. Uploading original file.');
+      if (bytesToUpload == null) {
+        throw Exception('Failed to compress image');
       }
       
-      final String userIdForPath = user.uid; 
-      print('Final check - User ID for storage path: $userIdForPath, User Email: ${user.email}');
+      print('Original size: ${imageFile.lengthSync()} bytes');
+      print('Compressed size: ${bytesToUpload.length} bytes');
       
-      final storageRef = FirebaseStorage.instance.ref().child('user_images/$userIdForPath.jpg');
+      // Upload to Supabase Storage
+      final fileName = 'user_images/$userId.jpg';
       
-      final metadata = SettableMetadata(
-        contentType: 'image/jpeg',
-        customMetadata: {'userId': userIdForPath},
-        cacheControl: 'public, max-age=31536000', 
-      );
+      try {
+        // Remove old image if it exists
+        await Supabase.instance.client.storage
+            .from('user-images')
+            .remove([fileName]);
+      } catch (e) {
+        // It's OK if removal fails (image might not exist)
+        print('Note: Could not remove old image (might not exist): $e');
+      }
       
-      final uploadTask = storageRef.putFile(
-        compressedFileToUpload ?? imageFile, 
-        metadata,
-      );
+      // Upload new image
+      await Supabase.instance.client.storage
+          .from('user-images')
+          .uploadBinary(
+            fileName, 
+            Uint8List.fromList(bytesToUpload), 
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true, // Allow overwrite
+            )
+          );
       
-      uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
-        final progress = snapshot.bytesTransferred / snapshot.totalBytes;
-        print('Profile image upload progress: ${(progress * 100).toStringAsFixed(2)}%');
-      }, onError: (error) {
-        print('Upload task stream error: $error'); 
-      });
+      // Get public URL
+      final String downloadUrl = Supabase.instance.client.storage
+          .from('user-images')
+          .getPublicUrl(fileName);
       
-      final snapshot = await uploadTask.whenComplete(() {});
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      print('Profile image uploaded successfully. URL: $downloadUrl');
       
-      await authProvider.updateProfile(photoURL: downloadUrl);
+      // Update user profile with new image URL
+      final success = await authProvider.updateProfile(photoURL: downloadUrl);
+      
+      if (!success) {
+        throw Exception('Failed to update profile with new image URL');
+      }
+      
+      // Refresh user data to ensure UI updates
+      await authProvider.refreshUserData();
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Profile picture updated successfully'),
             backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
           ),
         );
       }
+      
     } catch (e) {
       print('Error updating profile picture: $e');
       if (mounted) {
@@ -1057,6 +1062,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
           SnackBar(
             content: Text('Failed to update profile picture: ${e.toString()}'),
             backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
           ),
         );
       }
@@ -1066,24 +1072,51 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
           _isUploadingProfileImage = false;
         });
       }
-      print('--- End Profile Image Upload Debug ---');
     }
   }
   
   Future<void> _removeProfilePicture() async {
+    if (!mounted) return;
+    
     setState(() {
-      _isUploadingProfileImage = true; // Show loading indicator during removal
+      _isUploadingProfileImage = true;
     });
+    
     try {
-      final authProvider = Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
+      final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false);
+      final currentUser = Supabase.instance.client.auth.currentUser;
       
-      await authProvider.updateProfile(photoURL: ''); // Send empty string to remove
+      if (currentUser == null) {
+        throw Exception('You must be logged in to remove your profile picture');
+      }
+      
+      // Remove image from Supabase Storage
+      final fileName = 'user_images/${currentUser.id}.jpg';
+      try {
+        await Supabase.instance.client.storage
+            .from('user-images')
+            .remove([fileName]);
+      } catch (e) {
+        // It's OK if removal fails (image might not exist)
+        print('Note: Could not remove image from storage: $e');
+      }
+      
+      // Update user profile to remove photo URL
+      final success = await authProvider.updateProfile(photoURL: '');
+      
+      if (!success) {
+        throw Exception('Failed to update profile');
+      }
+      
+      // Refresh user data to ensure UI updates
+      await authProvider.refreshUserData();
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Profile picture removed'),
             backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
           ),
         );
       }
@@ -1093,14 +1126,14 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
           SnackBar(
             content: Text('Failed to remove profile picture: ${e.toString()}'),
             backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
           ),
         );
       }
     } finally {
-      // No loading state to reset here for remove, but good practice if one was added
       if (mounted) {
         setState(() {
-          // If _isUploadingProfileImage was true for removal, set it to false here
+          _isUploadingProfileImage = false;
         });
       }
     }

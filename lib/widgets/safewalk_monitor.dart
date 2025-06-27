@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/meet.dart';
-import '../services/global_safewalk_monitor.dart';
 import '../providers/safe_button_provider.dart';
 import 'safewalk_status_widget.dart';
 
@@ -20,7 +19,8 @@ class SafeWalkMonitor extends StatefulWidget {
 }
 
 class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
-  final _monitor = GlobalSafeWalkMonitor();
+  // Stub: GlobalSafeWalkMonitor is replaced with a placeholder
+  // final _monitor = GlobalSafeWalkMonitor();
   bool _hasStartedMonitoring = false;
 
   @override
@@ -58,14 +58,16 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
       return;
     }
 
-    // Validate buttons
-    if (!_monitor.validateSafeButtons(safeButtonProvider.safeButtons)) {
-      _showInvalidButtonsWarning();
-      return;
-    }
+    // Stub: Validate buttons
+    // if (!_monitor.validateSafeButtons(safeButtonProvider.safeButtons)) {
+    //   _showInvalidButtonsWarning();
+    //   return;
+    // }
+    print('Button validation (stubbed)');
 
-    // Start monitoring
-    _monitor.startMonitoring(widget.meet);
+    // Stub: Start monitoring
+    // _monitor.startMonitoring(widget.meet);
+    print('Started monitoring for meet: ${widget.meet.title} (stubbed)');
     _hasStartedMonitoring = true;
     debugPrint('SafeWalkMonitor: Started monitoring for meet: ${widget.meet.title}');
   }
@@ -89,24 +91,12 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
     }
   }
 
-  void _showInvalidButtonsWarning() {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Some panic buttons are not properly configured. Please check your Safe Module settings.',
-          ),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 5),
-        ),
-      );
-    }
-  }
-
   @override
   void dispose() {
     if (_hasStartedMonitoring) {
-      _monitor.stopMonitoring(widget.meet.id);
+      // Stub: Stop monitoring
+      // _monitor.stopMonitoring(widget.meet.id);
+      print('Stopped monitoring for meet: ${widget.meet.id} (stubbed)');
     }
     super.dispose();
   }

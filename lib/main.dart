@@ -1,67 +1,50 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart' as provider_pkg;
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
-import 'package:the_meet_app/providers/safe_button_provider.dart'; // Import SafeButtonProvider
-import 'package:the_meet_app/providers/panic_button_provider.dart'; // Import PanicButtonProvider
-import 'package:the_meet_app/services/panic_button_service.dart'; // Import PanicButtonService
-import 'package:the_meet_app/services/global_safewalk_service.dart'; // Import GlobalSafeWalkService
-import 'package:the_meet_app/services/global_safewalk_monitor.dart'; // Import GlobalSafeWalkMonitor
-import 'package:the_meet_app/pages/login_page.dart';
+import 'package:the_meet_app/providers/safe_button_provider.dart';
+import 'package:the_meet_app/providers/panic_button_provider.dart';
+import 'package:the_meet_app/services/panic_button_service.dart';
+import 'package:the_meet_app/pages/login_signup/login_page.dart';
 import 'package:the_meet_app/screens/onboarding_screen.dart';
 import 'package:the_meet_app/screens/map_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
-import 'package:the_meet_app/screens/settings_screen.dart'; // Import SettingsScreen
+import 'package:the_meet_app/screens/settings_screen.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/widgets/main_navigation_bar.dart';
-import 'package:the_meet_app/widgets/screen_lock_overlay.dart'; // Add screen lock overlay
+import 'package:the_meet_app/widgets/screen_lock_overlay.dart';
 import 'package:the_meet_app/services/service_locator.dart';
-import 'package:the_meet_app/services/firebase_options.dart';
 import 'package:the_meet_app/providers/chat_provider.dart';
-import 'package:the_meet_app/providers/screen_lock_provider.dart'; // Add screen lock provider
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_app_check/firebase_app_check.dart'; // Add this import
-import 'package:flutter/foundation.dart'; // Import for kDebugMode
-import 'package:shared_preferences/shared_preferences.dart'; // Add this import
+import 'package:the_meet_app/providers/screen_lock_provider.dart';
+import 'package:the_meet_app/config/supabase_config.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:math';
 
 void main() async {
   // This ensures Flutter is properly initialized before we do anything else
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Show a loading app while Firebase initializes
+  // Show a loading app while Supabase initializes
   runApp(const LoadingApp());
 
+  // Start timing for minimum loading duration
+  final stopwatch = Stopwatch()..start();
+  const minLoadingDuration = Duration(seconds: 3); // Minimum 3 seconds to see the animation
+
   try {
-    // Initialize Firebase in a non-blocking way
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
+    // Initialize Supabase using config
+    await Supabase.initialize(
+      url: SupabaseConfig.supabaseUrl,
+      anonKey: SupabaseConfig.supabaseAnonKey,
     );
-
-    // Initialize Firebase App Check
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: AndroidProvider.debug, 
-      appleProvider: AppleProvider.debug,     
-    );
-    print('Firebase App Check activated with debug providers.');
-
-    // Explicitly get and print the Android debug token if in debug mode and on Android
-    if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
-      String? token = await FirebaseAppCheck.instance.getToken(true);
-      print('ANDROID DEBUG TOKEN (if this is Android): $token');
-    }
-
-    // Enable Firestore offline persistence with 10MB cache size
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: true, 
-      cacheSizeBytes: 10485760,
-    );
+    print('Supabase initialized successfully');
   } catch (e) {
-    print('Firebase initialization error: $e');
-    // Continue anyway - Firebase might already be initialized
+    print('Supabase initialization error: $e');
   }
   
   // Initialize config provider (keep this lightweight)
@@ -72,43 +55,298 @@ void main() async {
   ServiceLocator.setup(configProvider);
 
   // Preload theme before app starts to avoid theme flicker
-  final themeProvider = await ThemeProvider.preloadTheme();  // Now run the actual app
+  final themeProvider = await ThemeProvider.preloadTheme();
+  
+  // Ensure minimum loading time has passed to show the animation
+  final elapsed = stopwatch.elapsed;
+  if (elapsed < minLoadingDuration) {
+    final remainingTime = minLoadingDuration - elapsed;
+    print('Adding ${remainingTime.inMilliseconds}ms delay to show loading animation');
+    await Future.delayed(remainingTime);
+  }
+  
+  // Now run the actual app
   runApp(
-    MultiProvider(
+    provider_pkg.MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => configProvider),
-        ChangeNotifierProvider(create: (_) => AuthProvider(configProvider, delayInit: true)),
-        ChangeNotifierProvider(create: (_) => UserProvider()),
-        ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),        ChangeNotifierProvider(create: (_) => ChatProvider()),
-        ChangeNotifierProvider(create: (_) => SafeButtonProvider()),
-        ChangeNotifierProvider(create: (_) => PanicButtonProvider()),
-        ChangeNotifierProvider(create: (_) => ScreenLockProvider()),
-        ChangeNotifierProvider.value(value: themeProvider), // Use the preloaded theme provider
+        provider_pkg.ChangeNotifierProvider(create: (_) => configProvider),
+        provider_pkg.ChangeNotifierProvider(create: (_) => AuthProvider(configProvider, delayInit: true)),
+        provider_pkg.ChangeNotifierProvider(create: (_) => UserProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),
+        provider_pkg.ChangeNotifierProvider(create: (_) => ChatProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => SafeButtonProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => PanicButtonProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => ScreenLockProvider()),
+        provider_pkg.ChangeNotifierProvider.value(value: themeProvider), // Use the preloaded theme provider
       ],
       child: const MyApp(),
     ),
   );
 }
 
-// Simple loading screen while Firebase initializes
-class LoadingApp extends StatelessWidget {
+// Modern loading screen while Supabase initializes - matches app theme
+class LoadingApp extends StatefulWidget {
   const LoadingApp({super.key});
+
+  @override
+  State<LoadingApp> createState() => _LoadingAppState();
+}
+
+class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
+  late AnimationController _fadeController;
+  late AnimationController _pulseController;
+  late AnimationController _dotsController;
+  late Animation<double> _fadeAnimation;
+  late Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    
+    _fadeController = AnimationController(
+      duration: const Duration(milliseconds: 800),
+      vsync: this,
+    );
+    
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 1200),
+      vsync: this,
+    );
+    
+    _dotsController = AnimationController(
+      duration: const Duration(seconds: 4),
+      vsync: this,
+    );
+    
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _fadeController,
+      curve: Curves.easeInOut,
+    ));
+    
+    _pulseAnimation = Tween<double>(
+      begin: 0.8,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeInOut,
+    ));
+    
+    _fadeController.forward();
+    _pulseController.repeat(reverse: true);
+    _dotsController.repeat();
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    _pulseController.dispose();
+    _dotsController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFF121212),
-        brightness: Brightness.dark,
-        primaryColor: const Color(0xFFFF8C00),
-        progressIndicatorTheme: const ProgressIndicatorThemeData(
-          color: Color(0xFFFF8C00),
-        ),
+        brightness: Brightness.light,
+        primaryColor: const Color(0xFF667eea),
       ),
-      home: const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
+      home: Scaffold(
+        body: AnimatedBuilder(
+          animation: _dotsController,
+          builder: (context, child) {
+            return CustomPaint(
+              painter: _LoadingDotsPainter(_dotsController.value),
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF667eea), // Primary blue
+                      Color(0xFF764ba2), // Purple accent
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    // Decorative background elements (matching login/onboarding)
+                    Positioned(
+                      top: -50,
+                      right: -50,
+                      child: Container(
+                        width: 200,
+                        height: 200,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withOpacity(0.1),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 100,
+                      left: -30,
+                      child: Container(
+                        width: 120,
+                        height: 120,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withOpacity(0.05),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 100,
+                      right: -40,
+                      child: Container(
+                        width: 150,
+                        height: 150,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withOpacity(0.08),
+                        ),
+                      ),
+                    ),
+                    
+                    // Main content
+                    SafeArea(
+                      child: Center(
+                        child: FadeTransition(
+                          opacity: _fadeAnimation,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // App branding
+                              const Text(
+                                "TheMeetApp",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              
+                              const SizedBox(height: 8),
+                              
+                              // Tagline
+                              Text(
+                                "Connecting people, creating moments",
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.8),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              
+                              const SizedBox(height: 60),
+                              
+                              // Enhanced stylized loading indicator
+                              AnimatedBuilder(
+                                animation: _pulseAnimation,
+                                builder: (context, child) {
+                                  return Transform.scale(
+                                    scale: _pulseAnimation.value,
+                                    child: Container(
+                                      width: 100,
+                                      height: 100,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: RadialGradient(
+                                          colors: [
+                                            Colors.white.withOpacity(0.1),
+                                            Colors.white.withOpacity(0.05),
+                                            Colors.transparent,
+                                          ],
+                                        ),
+                                        border: Border.all(
+                                          color: Colors.white.withOpacity(0.2),
+                                          width: 2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.white.withOpacity(0.1),
+                                            blurRadius: 20,
+                                            spreadRadius: 5,
+                                          ),
+                                        ],
+                                      ),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          // Outer ring
+                                          SizedBox(
+                                            width: 70,
+                                            height: 70,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white.withOpacity(0.3),
+                                              strokeWidth: 2,
+                                              strokeCap: StrokeCap.round,
+                                            ),
+                                          ),
+                                          // Inner ring
+                                          const SizedBox(
+                                            width: 50,
+                                            height: 50,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 4,
+                                              strokeCap: StrokeCap.round,
+                                            ),
+                                          ),
+                                          // Center icon
+                                          Container(
+                                            width: 24,
+                                            height: 24,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.white.withOpacity(0.9),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.white.withOpacity(0.3),
+                                                  blurRadius: 8,
+                                                ),
+                                              ],
+                                            ),
+                                            child: const Icon(
+                                              Icons.groups,
+                                              size: 14,
+                                              color: Color(0xFF667eea),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              
+                              const SizedBox(height: 32),
+                              
+                              // Loading text
+                              Text(
+                                "Setting up your experience...",
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.7),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -192,41 +430,43 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
   
   void _onAppResumed() {
-    debugPrint('🔄 App resumed - checking for active SafeWalks and background services');
+    debugPrint('🔄 App resumed - checking for background services');
     
     if (_initialized) {
-      // Ensure background monitoring is active
-      GlobalSafeWalkService().ensureBackgroundMonitoring();
+      // Stub: Background monitoring would be handled here
+      print('Background monitoring check - stubbed');
       
       // Resume button provider if needed
       if (mounted) {
-        final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+        final safeButtonProvider = provider_pkg.Provider.of<SafeButtonProvider>(context, listen: false);
         safeButtonProvider.resumeListeningIfNeeded();
       }
     }
-  }Future<void> _initializeProviders() async {
+  }
+
+  Future<void> _initializeProviders() async {
     if (_initialized) return;
     
     try {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final authProvider = provider_pkg.Provider.of<AuthProvider>(context, listen: false);
       // Trigger auth initialization now that the UI is ready
       await authProvider.initializeAsync();
-        // Only after auth is initialized, initialize user provider
+      
+      // Only after auth is initialized, initialize user provider if authenticated
       if (mounted && authProvider.isAuthenticated && authProvider.user != null) {
-        final userProvider = Provider.of<UserProvider>(context, listen: false);
+        final userProvider = provider_pkg.Provider.of<UserProvider>(context, listen: false);
         userProvider.loadUserData(authProvider.user!.uid);
       }
-        // Initialize panic button service
+      
+      // Initialize panic button service
       if (mounted) {
-        final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+        final safeButtonProvider = provider_pkg.Provider.of<SafeButtonProvider>(context, listen: false);
         
         // Initialize the panic button service with dependencies
         PanicButtonService().initialize(safeButtonProvider, context);
-          // Initialize global SafeWalk monitoring service
-        GlobalSafeWalkService().initialize(authProvider);
         
-        // Initialize the SafeWalk UI monitor and sync it with the service
-        GlobalSafeWalkMonitor().syncWithGlobalService();
+        // Stub: Global SafeWalk monitoring would be initialized here
+        print('Global SafeWalk services - stubbed initialization');
       }
       
       if (mounted) {
@@ -238,16 +478,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       print('Error during app initialization: $e');
     }
   }
+
   @override
   Widget build(BuildContext context) {
     // Get the theme from the ThemeProvider
-    final themeProvider = Provider.of<ThemeProvider>(context);
+    final themeProvider = provider_pkg.Provider.of<ThemeProvider>(context);
     
     return MaterialApp(
       title: 'The Meet App',
       debugShowCheckedModeBanner: false,
-      theme: themeProvider.theme, // Use the theme from ThemeProvider
-      home: Consumer<AuthProvider>(
+      theme: themeProvider.theme,
+      home: provider_pkg.Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           // Show loading while checking first time status or initializing
           if (_checkingFirstTime || !_initialized) {
@@ -294,5 +535,57 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/settings': (context) => const SettingsScreen(), // Add SettingsScreen route
       },
     );
+  }
+}
+
+// Custom painter for animated loading dots
+class _LoadingDotsPainter extends CustomPainter {
+  final double animationValue;
+
+  _LoadingDotsPainter(this.animationValue);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dotRadius = 2.0;
+    const stepX = 40.0;
+    const stepY = 40.0;
+
+    // Create subtle animated dots for loading screen
+    for (double x = 0; x < size.width; x += stepX) {
+      for (double y = 0; y < size.height; y += stepY) {
+        // Calculate distance from center for radius variation
+        final centerX = size.width / 2;
+        final centerY = size.height / 2;
+        final distanceToCenter = sqrt(pow(x - centerX, 2) + pow(y - centerY, 2));
+        final maxDistance = sqrt(pow(centerX, 2) + pow(centerY, 2));
+        final normalizedDistance = distanceToCenter / maxDistance;
+        
+        // Create gentle wave animation with distance-based offset
+        final waveOffset = (animationValue * 2 * pi) + (normalizedDistance * pi);
+        final dx = x + sin((x / size.width * 2 * pi) + waveOffset) * 6;
+        final dy = y + cos((y / size.height * 2 * pi) + waveOffset) * 6;
+        
+        // Ensure radius is always positive and subtle
+        final radiusVariation = sin(waveOffset) * 0.5;
+        final animatedRadius = (dotRadius + radiusVariation).clamp(0.5, 3.0);
+        
+        // Ensure opacity is always valid and subtle
+        final opacityVariation = sin(waveOffset + pi/4) * 0.08;
+        final animatedOpacity = (0.12 + opacityVariation).clamp(0.04, 0.2);
+        
+        final animatedPaint = Paint()
+          ..color = Colors.white.withOpacity(animatedOpacity);
+        
+        // Only draw if coordinates are valid
+        if (dx.isFinite && dy.isFinite && animatedRadius > 0) {
+          canvas.drawCircle(Offset(dx, dy), animatedRadius, animatedPaint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LoadingDotsPainter oldDelegate) {
+    return animationValue != oldDelegate.animationValue;
   }
 }

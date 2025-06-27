@@ -1,77 +1,50 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-class FirebasePermissionHelper {
-  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  static final FirebaseAuth _auth = FirebaseAuth.instance;
+class SupabasePermissionHelper {
+  static final SupabaseClient _supabase = Supabase.instance.client;
   
-  // Verify permissions by attempting a test write
-  static Future<bool> verifyWritePermissions() async {
-    // Check if user is logged in
-    final user = _auth.currentUser;
-    if (user == null) {
-      print('Permission check failed: No user logged in');
-      return false;
-    }
-    
-    try {
-      // Try to write to a test document
-      final testDocRef = _firestore.collection('permission_tests').doc(user.uid);
-      await testDocRef.set({
-        'timestamp': FieldValue.serverTimestamp(),
-        'userId': user.uid,
-        'test': 'Permission check'
-      });
-      
-      // If we get here, write succeeded
-      print('Permission check passed: Write to Firestore successful');
-      
-      // Clean up
-      await testDocRef.delete();
-      return true;
-    } catch (e) {
-      print('Permission check failed with error: $e');
-      return false;
-    }
-  }
+  static User? get user => _supabase.auth.currentUser;
   
-  // Try to fix permission issues by ensuring user is properly initialized
-  static Future<bool> fixPermissions() async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      print('Cannot fix permissions: No user logged in');
-      return false;
-    }
-    
-    try {
-      // Ensure user collection exists with proper document
-      await _firestore.collection('users').doc(user.uid).set({
-        'uid': user.uid,
-        'email': user.email ?? '',
-        'displayName': user.displayName ?? '',
-        'photoURL': user.photoURL ?? '',
-        'lastActive': FieldValue.serverTimestamp()
-      }, SetOptions(merge: true));
-      
-      // Verify permissions again
-      return await verifyWritePermissions();
-    } catch (e) {
-      print('Error fixing permissions: $e');
-      return false;
-    }
-  }
-  
-  // Get detailed auth and user information for debugging
   static Map<String, dynamic> getAuthDiagnostics() {
-    final user = _auth.currentUser;
-    
+    final currentUser = user;
     return {
-      'isLoggedIn': user != null,
-      'userId': user?.uid ?? 'null',
-      'email': user?.email ?? 'null',
-      'isEmailVerified': user?.emailVerified ?? false,
-      'providerIds': user?.providerData.map((info) => info.providerId).toList() ?? [],
-      'lastSignInTime': user?.metadata.lastSignInTime?.toString() ?? 'null'
+      'isLoggedIn': currentUser != null,
+      'userId': currentUser?.id ?? 'null',
+      'email': currentUser?.email ?? 'null',
+      'isEmailVerified': currentUser?.emailConfirmedAt != null,
+      'lastSignInTime': currentUser?.lastSignInAt?.toString() ?? 'null'
     };
+  }
+
+  static Future<void> logUserAction(String action, Map<String, dynamic> data) async {
+    try {
+      final currentUser = user;
+      if (currentUser == null) return;
+
+      await _supabase.from('user_actions').insert({
+        'user_id': currentUser.id,
+        'action': action,
+        'data': data,
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      print('Error logging user action: $e');
+    }
+  }
+
+  static Future<void> updateUserActivity() async {
+    try {
+      final currentUser = user;
+      if (currentUser == null) return;
+
+      await _supabase
+          .from('users')
+          .update({
+            'last_active': DateTime.now().toIso8601String()
+          })
+          .eq('id', currentUser.id);
+    } catch (e) {
+      print('Error updating user activity: $e');
+    }
   }
 }

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../providers/screen_lock_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import '../services/global_safewalk_monitor.dart';
 
 /// A simplified full screen overlay that simulates a locked screen.
 /// This widget is now stateless and delegates the actual lock screen UI to
@@ -50,7 +49,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
   // Alert animation controllers
   late AnimationController _pulseAnimationController;
   late Animation<double> _pulseAnimation;
-  bool _isAlertActive = false;
+  final bool _isAlertActive = false;
   StreamSubscription? _safeWalkMonitorSubscription;
   
   // How far the user needs to drag to unlock (100% of screen width)
@@ -119,26 +118,27 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     // Only start pulse animation when alert is active
     // We'll control this in the stream listener
     
-    // Subscribe to SafeWalk monitor to detect alerts
-    _safeWalkMonitorSubscription = GlobalSafeWalkMonitor().monitoringStream.listen((data) {
-      final bool hasButtonPressed = data['buttonPressed'] != null;
-      if (hasButtonPressed != _isAlertActive) {
-        setState(() {
-          _isAlertActive = hasButtonPressed;
-        });
-        
-        if (_isAlertActive) {
-          // Provide strong haptic feedback when alert is activated
-          HapticFeedback.heavyImpact();
-          // Start the pulse animation
-          _pulseAnimationController.repeat(reverse: true);
-        } else {
-          // Stop the pulse animation when alert is no longer active
-          _pulseAnimationController.stop();
-          _pulseAnimationController.reset();
-        }
-      }
-    });
+    // Stub: Subscribe to SafeWalk monitor to detect alerts
+    // _safeWalkMonitorSubscription = GlobalSafeWalkMonitor().monitoringStream.listen((data) {
+    //   final bool hasButtonPressed = data['buttonPressed'] != null;
+    //   if (hasButtonPressed != _isAlertActive) {
+    //     setState(() {
+    //       _isAlertActive = hasButtonPressed;
+    //     });
+    //     
+    //     if (_isAlertActive) {
+    //       // Provide strong haptic feedback when alert is activated
+    //       HapticFeedback.heavyImpact();
+    //       // Start the pulse animation
+    //       _pulseAnimationController.repeat(reverse: true);
+    //     } else {
+    //       // Stop the pulse animation when alert is no longer active
+    //       _pulseAnimationController.stop();
+    //       _pulseAnimationController.reset();
+    //     }
+    //   }
+    // });
+    print('SafeWalk monitoring is stubbed');
     
     // Show hint briefly when screen first appears
     Future.delayed(const Duration(milliseconds: 500), () {

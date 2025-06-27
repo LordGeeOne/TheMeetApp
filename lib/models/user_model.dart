@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class UserModel {
   final String uid;
   final String email;
@@ -13,8 +11,8 @@ class UserModel {
   final DateTime joinDate;
   final int meetsCreated;
   final int meetsJoined;
-  final bool isVerified; // Whether the user has been verified
-  final String userType; // 'spu', 'gmail', or 'other'
+  final String userType;
+  final bool isVerified;
 
   UserModel({
     required this.uid,
@@ -29,50 +27,56 @@ class UserModel {
     DateTime? joinDate,
     this.meetsCreated = 0,
     this.meetsJoined = 0,
-    this.isVerified = false,
     this.userType = 'other',
+    this.isVerified = false,
   }) : joinDate = joinDate ?? DateTime.now();
 
+  // Create UserModel from Map (Supabase data)
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
+    final displayName = map['display_name'] ?? '';
+    print('UserModel.fromMap() - Reading display_name: "${map['display_name']}" -> "$displayName"');
+    
     return UserModel(
       uid: uid,
       email: map['email'] ?? '',
-      displayName: map['displayName'] ?? '',
-      photoURL: map['photoURL'] ?? '',
+      displayName: displayName,
+      photoURL: map['photo_url'] ?? '',
       bio: map['bio'] ?? '',
-      interests: map['interests'] != null 
-          ? List<String>.from(map['interests']) 
-          : [],
+      interests: List<String>.from(map['interests'] ?? []),
       school: map['school'] ?? '',
       major: map['major'] ?? '',
-      graduationYear: map['graduationYear'] ?? '',
-      joinDate: map['joinDate'] != null 
-          ? (map['joinDate'] as Timestamp).toDate() 
+      graduationYear: map['graduation_year'] ?? '',
+      joinDate: map['join_date'] != null 
+          ? DateTime.parse(map['join_date'])
           : DateTime.now(),
-      meetsCreated: map['meetsCreated'] ?? 0,
-      meetsJoined: map['meetsJoined'] ?? 0,
-      isVerified: map['isVerified'] ?? false,
-      userType: map['userType'] ?? 'other',
+      meetsCreated: map['meets_created'] ?? 0,
+      meetsJoined: map['meets_joined'] ?? 0,
+      userType: map['user_type'] ?? 'other',
+      isVerified: map['is_verified'] ?? false,
     );
   }
 
+  // Convert to Map for Supabase
   Map<String, dynamic> toMap() {
-    return {
-      'uid': uid,
+    final map = {
+      'id': uid,
       'email': email,
-      'displayName': displayName,
-      'photoURL': photoURL,
+      'display_name': displayName,
+      'photo_url': photoURL,
       'bio': bio,
       'interests': interests,
       'school': school,
       'major': major,
-      'graduationYear': graduationYear,
-      'joinDate': joinDate,
-      'meetsCreated': meetsCreated,
-      'meetsJoined': meetsJoined,
-      'isVerified': isVerified,
-      'userType': userType,
+      'graduation_year': graduationYear,
+      'join_date': joinDate.toIso8601String(),
+      'meets_created': meetsCreated,
+      'meets_joined': meetsJoined,
+      'user_type': userType,
+      'is_verified': isVerified,
     };
+    
+    print('UserModel.toMap() - Display name: "$displayName" -> "${map['display_name']}"');
+    return map;
   }
   
   UserModel copyWith({

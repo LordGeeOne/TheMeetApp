@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // Replace Firebase Auth
 import 'package:flutter/foundation.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/services/auth_service.dart';
@@ -13,7 +13,7 @@ class AuthProvider with ChangeNotifier {
   bool _isLoading = false;
   bool _isInitialized = false;
   bool _isInitializing = false;
-  StreamSubscription<User?>? _authStateSubscription;
+  StreamSubscription<AuthState>? _authStateSubscription; // Updated type
 
   // Add these properties to track if user needs profile setup
   bool _needsProfileSetup = false;
@@ -61,25 +61,26 @@ class AuthProvider with ChangeNotifier {
       final currentUser = _authService.currentUser;
       if (currentUser != null) {
         _user = UserModel(
-          uid: currentUser.uid,
+          uid: currentUser.id, // Updated to use .id instead of .uid
           email: currentUser.email ?? '',
-          displayName: currentUser.displayName ?? '',
-          photoURL: currentUser.photoURL ?? '',
+          displayName: currentUser.userMetadata?['name'] ?? '', // Updated to use userMetadata
+          photoURL: currentUser.userMetadata?['avatar_url'] ?? '', // Updated to use userMetadata
         );
       }
       
       // Listen for auth state changes using a properly managed subscription
       _authStateSubscription?.cancel(); // Cancel any existing subscription
       
-      _authStateSubscription = _authService.userStream.listen((User? firebaseUser) {
-        if (firebaseUser == null) {
+      _authStateSubscription = _authService.userStream.listen((AuthState authState) { // Updated type
+        final supabaseUser = authState.session?.user;
+        if (supabaseUser == null) {
           _user = null;
         } else {
           _user = UserModel(
-            uid: firebaseUser.uid,
-            email: firebaseUser.email ?? '',
-            displayName: firebaseUser.displayName ?? '',
-            photoURL: firebaseUser.photoURL ?? '',
+            uid: supabaseUser.id,
+            email: supabaseUser.email ?? '',
+            displayName: supabaseUser.userMetadata?['name'] ?? '',
+            photoURL: supabaseUser.userMetadata?['avatar_url'] ?? '',
           );
           
           // Refresh user data in a non-blocking way

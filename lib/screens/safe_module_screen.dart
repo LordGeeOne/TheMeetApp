@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../providers/safe_button_provider.dart';
 import '../models/safe_button.dart';
 import '../models/meet.dart';
-import '../services/global_safewalk_monitor.dart';
 import '../utils/safewalk_debug_helper.dart';
 import '../widgets/safewalk_status_widget.dart';
 
@@ -17,7 +16,8 @@ class SafeModuleScreen extends StatefulWidget {
 class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _buttonNameController = TextEditingController();
-  final _monitor = GlobalSafeWalkMonitor();
+  // Stub: GlobalSafeWalkMonitor is replaced with a placeholder
+  // final _monitor = GlobalSafeWalkMonitor();
   
   @override
   void initState() {
@@ -467,11 +467,13 @@ class _SafeModuleScreenState extends State<SafeModuleScreen> with SingleTickerPr
       chatId: 'test',
     );
     
-    // Start monitoring for the test meet
-    _monitor.startMonitoring(testMeet);
+    // Stub: Start monitoring for the test meet
+    // _monitor.startMonitoring(testMeet);
+    print('Test monitoring started (stubbed)');
     
-    // Trigger the panic button
-    await _monitor.handlePanicTrigger(testButton, testMeet.id);
+    // Stub: Trigger the panic button
+    // await _monitor.handlePanicTrigger(testButton, testMeet.id);
+    print('Test panic button triggered (stubbed)');
     
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(

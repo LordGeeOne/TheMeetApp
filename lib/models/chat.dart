@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// Chat models for the app - converted from Firebase to work without it
 
 class Chat {
   final String id;
@@ -21,29 +21,28 @@ class Chat {
     required this.participantIds,
   });
   
-  factory Chat.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory Chat.fromSupabase(Map<String, dynamic> data) {
     return Chat(
-      id: doc.id,
-      meetId: data['meetId'] ?? '',
-      meetTitle: data['meetTitle'] ?? '',
-      meetType: data['meetType'] ?? '',
-      lastMessage: data['lastMessage'] ?? '',
-      lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      unreadCount: data['unreadCount'] ?? 0,
-      participantIds: List<String>.from(data['participantIds'] ?? []),
+      id: data['id'] ?? '',
+      meetId: data['meet_id'] ?? '',
+      meetTitle: data['meet_title'] ?? '',
+      meetType: data['meet_type'] ?? '',
+      lastMessage: data['last_message'] ?? '',
+      lastMessageTime: DateTime.parse(data['last_message_time'] ?? DateTime.now().toIso8601String()),
+      unreadCount: data['unread_count'] ?? 0,
+      participantIds: List<String>.from(data['participant_ids'] ?? []),
     );
   }
   
   Map<String, dynamic> toMap() {
     return {
-      'meetId': meetId,
-      'meetTitle': meetTitle,
-      'meetType': meetType,
-      'lastMessage': lastMessage,
-      'lastMessageTime': Timestamp.fromDate(lastMessageTime),
-      'unreadCount': unreadCount,
-      'participantIds': participantIds,
+      'meet_id': meetId,
+      'meet_title': meetTitle,
+      'meet_type': meetType,
+      'last_message': lastMessage,
+      'last_message_time': lastMessageTime.toIso8601String(),
+      'unread_count': unreadCount,
+      'participant_ids': participantIds,
     };
   }
 }
@@ -91,29 +90,28 @@ class Message {
     required this.isRead,
   });
   
-  factory Message.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory Message.fromSupabase(Map<String, dynamic> data) {
     return Message(
-      id: doc.id,
-      chatId: data['chatId'] ?? '',
-      senderId: data['senderId'] ?? '',
-      senderName: data['senderName'] ?? '',
-      senderPhoto: data['senderPhoto'] ?? '',
+      id: data['id'] ?? '',
+      chatId: data['chat_id'] ?? '',
+      senderId: data['sender_id'] ?? '',
+      senderName: data['sender_name'] ?? '',
+      senderPhoto: data['sender_photo'] ?? '',
       text: data['text'] ?? '',
-      timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      isRead: data['isRead'] ?? false,
+      timestamp: DateTime.parse(data['timestamp'] ?? DateTime.now().toIso8601String()),
+      isRead: data['is_read'] ?? false,
     );
   }
   
   Map<String, dynamic> toMap() {
     return {
-      'chatId': chatId,
-      'senderId': senderId,
-      'senderName': senderName,
-      'senderPhoto': senderPhoto,
+      'chat_id': chatId,
+      'sender_id': senderId,
+      'sender_name': senderName,
+      'sender_photo': senderPhoto,
       'text': text,
-      'timestamp': Timestamp.fromDate(timestamp),
-      'isRead': isRead,
+      'timestamp': timestamp.toIso8601String(),
+      'is_read': isRead,
     };
   }
 }

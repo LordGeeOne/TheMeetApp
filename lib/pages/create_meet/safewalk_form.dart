@@ -411,7 +411,7 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
       
       if (meetId != null) {
         // Create a chat for this meet when it's successfully created
-        await meetService.getMeetById(meetId).then((meet) {
+        await databaseService.getMeetById(meetId).then((meet) {
           if (meet != null) {
             chatService.createMeetChat(meet);
             

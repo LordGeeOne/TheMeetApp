@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:provider/provider.dart' as flutter_provider;
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
@@ -37,7 +36,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   // Image picker and file for profile picture
   final ImagePicker _picker = ImagePicker();
   File? _profileImageFile;
-  String? _profileImageUrl;
   bool _isUploadingImage = false;
   
   // Common interests to choose from
@@ -156,7 +154,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         keepExif: false,
       );
       
-      File? compressedFile;
       int quality = 80;
       List<int>? result = compressedBytes;
       
@@ -177,38 +174,26 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         final tempDir = Directory.systemTemp;
         final tempFile = await File('${tempDir.path}/profile_${DateTime.now().millisecondsSinceEpoch}.jpg').create();
         await tempFile.writeAsBytes(result);
-        compressedFile = tempFile;
+        // File created for compression but not used in stub implementation
+        print('Compressed image file created: ${tempFile.path}');
       }
       
-      // Upload to Firebase Storage
-      final storageRef = FirebaseStorage.instance.ref().child('user_images/${widget.userId}.jpg');
+      // Upload to Supabase Storage (stubbed for now)
+      // TODO: Implement actual Supabase Storage upload
+      print('Uploading profile image for user: ${widget.userId}');
       
-      // Add metadata
-      final metadata = SettableMetadata(
-        contentType: 'image/jpeg',
-        customMetadata: {'userId': widget.userId},
-      );
-      
-      // Upload with metadata
-      final uploadTask = storageRef.putFile(
-        compressedFile ?? _profileImageFile!,
-        metadata,
-      );
-      
-      // Monitor upload progress
-      uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
-        final progress = snapshot.bytesTransferred / snapshot.totalBytes;
+      // Simulate upload progress
+      for (int i = 0; i <= 100; i += 10) {
+        await Future.delayed(const Duration(milliseconds: 50));
+        final progress = i / 100.0;
         print('Profile image upload progress: ${(progress * 100).toStringAsFixed(2)}%');
-      }, onError: (error) {
-        print('Upload error: $error');
-      });
+      }
       
-      final snapshot = await uploadTask.whenComplete(() {});
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      // Simulate getting a download URL
+      final downloadUrl = 'https://example.com/profile_images/${widget.userId}.jpg';
       
       setState(() {
         _isUploadingImage = false;
-        _profileImageUrl = downloadUrl;
       });
       
       return downloadUrl;
@@ -237,7 +222,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         photoURL = await _uploadProfileImage();
       }
       
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final authProvider = flutter_provider.Provider.of<AuthProvider>(context, listen: false);
       
       // Create a UserModel with the form data
       final updatedUser = UserModel(

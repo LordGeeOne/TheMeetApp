@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class Meet {
   final String id;
   final String title;
@@ -31,9 +29,10 @@ class Meet {
     this.chatId = '', // Default to empty string
   });
 
-  // Factory method to create Meet from Map (for Firestore data)
+  // Factory method to create Meet from Map (for Supabase data)
   factory Meet.fromMap(Map<String, dynamic> data, String id) {
-    final Timestamp timestamp = data['time'] as Timestamp;
+    final timeString = data['time'] as String?;
+    final time = timeString != null ? DateTime.parse(timeString) : DateTime.now();
     
     return Meet(
       id: id,
@@ -42,20 +41,19 @@ class Meet {
       location: data['location'] ?? '',
       latitude: (data['latitude'] ?? 0).toDouble(),
       longitude: (data['longitude'] ?? 0).toDouble(),
-      time: timestamp.toDate(),
+      time: time,
       type: data['type'] ?? 'Custom',
-      maxParticipants: data['maxParticipants'] ?? 10,
-      creatorId: data['creatorId'] ?? '',
-      participantIds: List<String>.from(data['participantIds'] ?? []),
-      imageUrl: data['imageUrl'] ?? '',
-      chatId: data['chatId'] ?? '', // Added chatId retrieval
+      maxParticipants: data['max_participants'] ?? 10,
+      creatorId: data['creator_id'] ?? '',
+      participantIds: List<String>.from(data['participant_ids'] ?? []),
+      imageUrl: data['image_url'] ?? '',
+      chatId: data['chat_id'] ?? '', // Added chatId retrieval
     );
   }
   
-  // Factory method to create Meet from DocumentSnapshot
-  factory Meet.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return Meet.fromMap(data, doc.id);
+  // Factory method for backward compatibility (can be removed later)
+  factory Meet.fromSupabase(Map<String, dynamic> data, String id) {
+    return Meet.fromMap(data, id);
   }
 
   // Create a copy of this Meet with some fields replaced
@@ -91,7 +89,7 @@ class Meet {
     );
   }
 
-  // Convert Meet object to Map for Firestore
+  // Convert Meet object to Map for Supabase
   Map<String, dynamic> toMap() {
     return {
       'title': title,
@@ -99,13 +97,13 @@ class Meet {
       'location': location,
       'latitude': latitude,
       'longitude': longitude,
-      'time': Timestamp.fromDate(time),
+      'time': time.toIso8601String(),
       'type': type,
-      'maxParticipants': maxParticipants,
-      'creatorId': creatorId,
-      'participantIds': participantIds,
-      'imageUrl': imageUrl,
-      'chatId': chatId, // Added chatId to the map
+      'max_participants': maxParticipants,
+      'creator_id': creatorId,
+      'participant_ids': participantIds,
+      'image_url': imageUrl,
+      'chat_id': chatId, // Added chatId to the map
     };
   }
 

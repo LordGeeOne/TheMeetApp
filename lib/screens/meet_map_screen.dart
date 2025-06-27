@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:provider/provider.dart' as flutter_provider;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 import 'package:the_meet_app/widgets/safewalk_monitor.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -73,6 +73,9 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
   LatLng? _userLocation;
   LatLng? _meetLocation;
   
+  // Supabase client
+  final SupabaseClient _supabase = Supabase.instance.client;
+
   @override
   void initState() {
     super.initState();
@@ -89,7 +92,7 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
         : null;
     
     // Get user ID
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final authProvider = flutter_provider.Provider.of<AuthProvider>(context, listen: false);
     _userId = authProvider.user?.uid ?? '';
     
     // Load the API key
@@ -283,26 +286,12 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
   
   Future<void> _checkLiveLocationStatus() async {
     try {
-      final locationRef = FirebaseFirestore.instance
-          .collection('meet_locations')
-          .doc(widget.meet.id);
-          
-      final doc = await locationRef.get();
-      
-      if (doc.exists) {
-        final data = doc.data() as Map<String, dynamic>;
-        final userLocations = data['user_locations'] as Map<String, dynamic>? ?? {};
-        
-        setState(() {
-          _isLiveLocationEnabled = userLocations.containsKey(_userId);
-          _userMarkers = userLocations;
-        });
-        
-        // Add markers for other users
-        if (userLocations.isNotEmpty) {
-          _updateUserMarkersOnMap(userLocations);
-        }
-      }
+      // TODO: Replace with Supabase implementation
+      // For now, disable live location features
+      setState(() {
+        _isLiveLocationEnabled = false;
+        _userMarkers = {};
+      });
     } catch (e) {
       print('Error checking live location status: $e');
     }
@@ -321,52 +310,20 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
     });
     
     try {
-      final locationRef = FirebaseFirestore.instance
-          .collection('meet_locations')
-          .doc(widget.meet.id);
-      
+      // TODO: Replace with Supabase implementation
+      // For now, just toggle the state locally
       if (_isLiveLocationEnabled) {
         // Turn off live location
-        await locationRef.update({
-          'user_locations.$_userId': FieldValue.delete(),
-        });
-        
-        // Stop the update timer
         _locationUpdateTimer?.cancel();
         _locationUpdateTimer = null;
-        
       } else {
-        // Turn on live location - create or update the document
-        final userData = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(_userId)
-            .get();
-        
-        final String displayName = userData.exists && userData.data() != null
-            ? userData.data()!['displayName'] ?? 'User'
-            : 'User';
-            
-        final locationData = {
-          'user_locations.$_userId': {
-            'latitude': _userLocation!.latitude,
-            'longitude': _userLocation!.longitude,
-            'last_updated': FieldValue.serverTimestamp(),
-            'display_name': displayName,
-          }
-        };
-        
-        await locationRef.set(locationData, SetOptions(merge: true));
-        
-        // Start the location update timer
+        // Turn on live location
         _startLocationUpdates();
       }
       
       setState(() {
         _isLiveLocationEnabled = !_isLiveLocationEnabled;
       });
-      
-      // Listen for other users' location updates
-      _listenToLocationUpdates();
       
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -393,15 +350,8 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
           desiredAccuracy: LocationAccuracy.high,
         );
         
-        final locationRef = FirebaseFirestore.instance
-            .collection('meet_locations')
-            .doc(widget.meet.id);
-            
-        await locationRef.update({
-          'user_locations.$_userId.latitude': position.latitude,
-          'user_locations.$_userId.longitude': position.longitude,
-          'user_locations.$_userId.last_updated': FieldValue.serverTimestamp(),
-        });
+        // TODO: Replace with Supabase implementation
+        // For now, just update local state
         
         final newLocation = LatLng(position.latitude, position.longitude);
         setState(() {
@@ -422,58 +372,6 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
     });
   }
   
-  void _listenToLocationUpdates() {
-    FirebaseFirestore.instance
-        .collection('meet_locations')
-        .doc(widget.meet.id)
-        .snapshots()
-        .listen((snapshot) {
-      if (!snapshot.exists) return;
-      
-      final data = snapshot.data() as Map<String, dynamic>;
-      final userLocations = data['user_locations'] as Map<String, dynamic>? ?? {};
-      
-      setState(() {
-        _userMarkers = userLocations;
-      });
-      
-      _updateUserMarkersOnMap(userLocations);
-      
-      // Automatically adjust camera view to show all users whenever locations change
-      if (userLocations.length > 1) {
-        _adjustCameraToShowAllUsers();
-      }
-    });
-  }
-  
-  void _updateUserMarkersOnMap(Map<String, dynamic> userLocations) {
-    // We no longer remove markers here as the animation system handles updates
-    
-    // Add or update animated markers for all other users
-    for (var entry in userLocations.entries) {
-      final userId = entry.key;
-      if (userId == _userId) continue; // Skip own user
-      
-      final userData = entry.value as Map<String, dynamic>;
-      final lat = userData['latitude'] as double?;
-      final lng = userData['longitude'] as double?;
-      final name = userData['display_name'] as String? ?? 'User';
-      
-      if (lat != null && lng != null) {
-        final userLatLng = LatLng(lat, lng);
-        final markerId = 'user_$userId';
-        
-        // Animate the marker to its new position
-        _animateMarkerToLocation(
-          markerId,
-          userLatLng,
-          BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-          title: name,
-          snippet: 'Participant',
-        );
-      }
-    }
-  }
   
   @override
   void dispose() {

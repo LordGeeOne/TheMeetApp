@@ -1,11 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // Replace Firebase imports
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class DatabaseService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final SupabaseClient _supabase = Supabase.instance.client;
   final ConfigProvider _configProvider;
   
   DatabaseService(this._configProvider);
@@ -16,14 +14,14 @@ class DatabaseService {
       return [];
     } else {
       try {
-        final snapshot = await _firestore
-            .collection('meets')
-            .where('time', isGreaterThan: Timestamp.fromDate(DateTime.now()))
-            .orderBy('time')
-            .limit(20)
-            .get();
+        final response = await _supabase
+            .from('meets')
+            .select()
+            .gt('time', DateTime.now().toIso8601String())
+            .order('time')
+            .limit(20);
             
-        return snapshot.docs.map((doc) => Meet.fromFirestore(doc)).toList();
+        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
       } catch (e) {
         print('Error fetching available meets: $e');
         return [];
@@ -31,7 +29,7 @@ class DatabaseService {
     }
   }
 
-  // Create a new meet - using the same approach as user creation in AuthService
+  // Create a new meet
   Future<String?> createMeet({
     required String type,
     required String title,
@@ -48,7 +46,7 @@ class DatabaseService {
     } else {
       try {
         // Check if user is authenticated
-        final user = _auth.currentUser;
+        final user = _supabase.auth.currentUser;
         if (user == null) {
           print('User not authenticated. Cannot create meet.');
           return null;
@@ -59,69 +57,32 @@ class DatabaseService {
         final double latitude = location['latitude'] ?? 0.0;
         final double longitude = location['longitude'] ?? 0.0;
         
-        // Create a simple map first without nested objects
+        // Create meet data
         final meetData = {
           'title': title,
           'description': description,
           'location': address,
           'latitude': latitude,
           'longitude': longitude,
-          'time': Timestamp.fromDate(meetTime),
+          'time': meetTime.toIso8601String(),
           'type': type,
-          'maxParticipants': maxParticipants,
-          'creatorId': user.uid, // Use current user's ID to ensure it matches auth
-          'participantIds': [user.uid], // Creator is automatically a participant
-          'imageUrl': additionalDetails?['imageUrl'] ?? '',
-          'created_at': FieldValue.serverTimestamp(),
+          'max_participants': maxParticipants,
+          'creator_id': user.id,
+          'participant_ids': [user.id], // Creator is automatically a participant
+          'image_url': additionalDetails?['imageUrl'] ?? '',
+          'created_at': DateTime.now().toIso8601String(),
         };
         
-        // Use document() to get a reference with an auto-generated ID
-        final docRef = _firestore.collection('meets').doc();
+        final response = await _supabase
+            .from('meets')
+            .insert(meetData)
+            .select()
+            .single();
         
-        // Set the data using set() instead of add() for more control
-        await docRef.set(meetData);
-        
-        print('Meet created successfully with ID: ${docRef.id}');
-        return docRef.id;
+        print('Meet created successfully with ID: ${response['id']}');
+        return response['id'];
       } catch (e) {
         print('Error creating meet: $e');
-        
-        // If it's a permission error, try a more minimal approach
-        if (e.toString().contains('PERMISSION_DENIED')) {
-          try {
-            final user = _auth.currentUser;
-            if (user == null) return null;
-            
-            // Create minimal meet data
-            final minimalMeetData = {
-              'title': title,
-              'description': description,
-              'time': Timestamp.fromDate(meetTime),
-              'creatorId': user.uid,
-              'participantIds': [user.uid],
-              'created_at': FieldValue.serverTimestamp()
-            };
-            
-            // Try using a subcollection of the user document instead
-            final userMeetRef = _firestore
-                .collection('users')
-                .doc(user.uid)
-                .collection('user_meets')
-                .doc();
-                
-            await userMeetRef.set(minimalMeetData);
-            
-            // Now try to copy to the main meets collection
-            final meetRef = _firestore.collection('meets').doc(userMeetRef.id);
-            await meetRef.set(minimalMeetData);
-            
-            print('Meet created via user subcollection with ID: ${meetRef.id}');
-            return meetRef.id;
-          } catch (subError) {
-            print('Even alternative meet creation failed: $subError');
-            return null;
-          }
-        }
         return null;
       }
     }
@@ -133,9 +94,24 @@ class DatabaseService {
       return true;
     } else {
       try {
-        await _firestore.collection('meets').doc(meetId).update({
-          'participantIds': FieldValue.arrayUnion([userId])
-        });
+        // First get the current meet to access participant_ids
+        final response = await _supabase
+            .from('meets')
+            .select('participant_ids')
+            .eq('id', meetId)
+            .single();
+            
+        List<String> participantIds = List<String>.from(response['participant_ids'] ?? []);
+        
+        if (!participantIds.contains(userId)) {
+          participantIds.add(userId);
+          
+          await _supabase
+              .from('meets')
+              .update({'participant_ids': participantIds})
+              .eq('id', meetId);
+        }
+        
         return true;
       } catch (e) {
         print('Error joining meet: $e');
@@ -150,9 +126,21 @@ class DatabaseService {
       return true;
     } else {
       try {
-        await _firestore.collection('meets').doc(meetId).update({
-          'participantIds': FieldValue.arrayRemove([userId])
-        });
+        // First get the current meet to access participant_ids
+        final response = await _supabase
+            .from('meets')
+            .select('participant_ids')
+            .eq('id', meetId)
+            .single();
+            
+        List<String> participantIds = List<String>.from(response['participant_ids'] ?? []);
+        participantIds.remove(userId);
+        
+        await _supabase
+            .from('meets')
+            .update({'participant_ids': participantIds})
+            .eq('id', meetId);
+            
         return true;
       } catch (e) {
         print('Error leaving meet: $e');
@@ -167,23 +155,23 @@ class DatabaseService {
       return {'created': [], 'participating': []};
     } else {
       try {
-        final createdSnapshot = await _firestore
-            .collection('meets')
-            .where('creatorId', isEqualTo: userId)
-            .where('time', isGreaterThan: Timestamp.fromDate(DateTime.now()))
-            .orderBy('time')
-            .get();
+        final createdResponse = await _supabase
+            .from('meets')
+            .select()
+            .eq('creator_id', userId)
+            .gt('time', DateTime.now().toIso8601String())
+            .order('time');
             
-        final participatingSnapshot = await _firestore
-            .collection('meets')
-            .where('participantIds', arrayContains: userId)
-            .where('creatorId', isNotEqualTo: userId) // Exclude meets the user created
-            .where('time', isGreaterThan: Timestamp.fromDate(DateTime.now()))
-            .orderBy('time')
-            .get();
+        final participatingResponse = await _supabase
+            .from('meets')
+            .select()
+            .contains('participant_ids', [userId])
+            .neq('creator_id', userId) // Exclude meets the user created
+            .gt('time', DateTime.now().toIso8601String())
+            .order('time');
             
-        final created = createdSnapshot.docs.map((doc) => Meet.fromFirestore(doc)).toList();
-        final participating = participatingSnapshot.docs.map((doc) => Meet.fromFirestore(doc)).toList();
+        final created = createdResponse.map((data) => Meet.fromMap(data, data['id'])).toList();
+        final participating = participatingResponse.map((data) => Meet.fromMap(data, data['id'])).toList();
         
         return {'created': created, 'participating': participating};
       } catch (e) {
@@ -195,14 +183,37 @@ class DatabaseService {
   
   // Helper method to check if a collection exists
   Future<bool> _collectionExists(String collectionPath) async {
-    final query = await _firestore.collection(collectionPath).limit(1).get();
-    return query.docs.isNotEmpty;
+    final query = await _supabase
+        .from(collectionPath)
+        .select()
+        .limit(1);
+    return query.isNotEmpty;
   }
 
   Future<void> updateMeetImage(String meetId, String imageUrl) async {
-    await FirebaseFirestore.instance
-        .collection('meets')
-        .doc(meetId)
-        .update({'imageUrl': imageUrl});
+    await _supabase
+        .from('meets')
+        .update({'image_url': imageUrl})
+        .eq('id', meetId);
+  }
+
+  // Get a single meet by ID
+  Future<Meet?> getMeetById(String meetId) async {
+    if (_configProvider.isDemo) {
+      return null; // Demo mode returns null
+    } else {
+      try {
+        final response = await _supabase
+            .from('meets')
+            .select()
+            .eq('id', meetId)
+            .single();
+            
+        return Meet.fromMap(response, response['id']);
+      } catch (e) {
+        print('Error fetching meet by ID: $e');
+        return null;
+      }
+    }
   }
 }

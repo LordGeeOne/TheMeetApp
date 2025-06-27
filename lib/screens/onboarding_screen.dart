@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:the_meet_app/pages/login_page.dart';
+import 'package:the_meet_app/pages/login_signup/login_page.dart';
+import 'dart:math';
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback? onComplete;
@@ -10,47 +11,59 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerProviderStateMixin {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  AnimationController? _animationController;
 
+  // Using consistent colors from the style guide
   final List<Map<String, dynamic>> _onboardingData = [
     {
       'title': 'Discover and Join Meets',
       'description': 'Find interesting meetups happening around you. Connect with people who share your interests.',
-      'color': const Color(0xFF6C63FF),
+      'color': const Color(0xFF667eea), // Primary blue from style guide
       'icon': Icons.explore,
     },
     {
       'title': 'Create Your Own Meets',
       'description': 'Organize walks, location meetups, activities or attend events together with new friends.',
-      'color': const Color(0xFF00C853),
+      'color': const Color(0xFF764ba2), // Purple accent from style guide
       'icon': Icons.add_location_alt,
     },
     {
       'title': 'Safe and Secure',
       'description': 'Your safety is our priority. All users are verified and meets follow our community guidelines.',
-      'color': const Color(0xFFFF5722),
+      'color': const Color(0xFF667eea), // Primary blue
       'icon': Icons.shield,
     },
     {
       'title': 'Chat with Participants',
       'description': 'Communicate with other meetup attendees before, during, and after your meetups.',
-      'color': const Color(0xFF2196F3),
+      'color': const Color(0xFF764ba2), // Purple accent
       'icon': Icons.chat_bubble,
     },
     {
       'title': 'Ready to Get Started?',
       'description': 'Join our community today and start making meaningful connections.',
-      'color': const Color(0xFF9C27B0),
+      'color': const Color(0xFF667eea), // Primary blue
       'icon': Icons.emoji_people,
       'isLast': true,
     },
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 10),
+    )..repeat();
+  }
+
+  @override
   void dispose() {
     _pageController.dispose();
+    _animationController?.dispose();
     super.dispose();
   }
 
@@ -67,12 +80,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget buildDot({required int index}) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 300), // Using standard animation duration
       margin: const EdgeInsets.symmetric(horizontal: 4),
       height: 8,
       width: _currentPage == index ? 24 : 8,
       decoration: BoxDecoration(
-        color: _currentPage == index ? Colors.deepPurple : Colors.grey,
+        color: _currentPage == index 
+            ? const Color(0xFF667eea) // Primary blue from style guide
+            : Colors.grey.shade300, // Neutral color from style guide
         borderRadius: BorderRadius.circular(4),
       ),
     );
@@ -80,82 +95,259 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_animationController == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    
     return Scaffold(
-      body: Container(
-        color: Colors.white,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                flex: 5,
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: (index) {
-                    setState(() {
-                      _currentPage = index;
-                    });
-                  },
-                  itemCount: _onboardingData.length,
-                  itemBuilder: (context, index) {
-                    final data = _onboardingData[index];
-                    return OnboardingPage(
-                      title: data['title'],
-                      description: data['description'],
-                      color: data['color'],
-                      icon: data['icon'],
-                      isLast: data['isLast'] ?? false,
-                      onGetStarted: _goToAuthScreen,
-                    );
-                  },
-                ),
-              ),
-              Expanded(
-                flex: 1,
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        _onboardingData.length,
-                        (index) => buildDot(index: index),
-                      ),
-                    ),
-                    const Spacer(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (_currentPage != _onboardingData.length - 1)
-                            TextButton(
-                              onPressed: _goToAuthScreen,
-                              child: const Text('Skip'),
-                            )
-                          else
-                            const SizedBox(width: 60),
-                          ElevatedButton(
-                            onPressed: () {
-                              if (_currentPage == _onboardingData.length - 1) {
-                                _goToAuthScreen();
-                              } else {
-                                _pageController.nextPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.ease,
-                                );
-                              }
-                            },
-                            child: Text(_currentPage == _onboardingData.length - 1 ? 'Get Started' : 'Next'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+      body: AnimatedBuilder(
+        animation: _animationController!,
+        builder: (context, child) {
+          return CustomPaint(
+            painter: _OnboardingDotsPainter(_animationController!.value),
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF667eea), // Primary blue
+                    Color(0xFF764ba2), // Purple accent
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
+              child: Stack(
+                children: [
+                  // Enhanced decorative background elements
+                  Positioned(
+                    top: -50,
+                    right: -50,
+                    child: Container(
+                      width: 200,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            Colors.white.withOpacity(0.15),
+                            Colors.white.withOpacity(0.05),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 100,
+                    left: -30,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            Colors.white.withOpacity(0.1),
+                            Colors.white.withOpacity(0.02),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 100,
+                    right: -40,
+                    child: Container(
+                      width: 150,
+                      height: 150,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            Colors.white.withOpacity(0.12),
+                            Colors.white.withOpacity(0.03),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  
+                  // Main content
+                  SafeArea(
+                    child: Column(
+                      children: [
+                        // Header with app branding
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                "TheMeetApp",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              // Always reserve space for the skip button to prevent layout shifts
+                              SizedBox(
+                                width: 80, // Fixed width to maintain layout
+                                child: _currentPage != _onboardingData.length - 1
+                                    ? TextButton(
+                                        onPressed: _goToAuthScreen,
+                                        style: TextButton.styleFrom(
+                                          backgroundColor: Colors.white.withOpacity(0.15),
+                                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          "Skip",
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(), // Invisible but maintains space
+                              ),
+                            ],
+                          ),
+                        ),
+                        
+                        // Content area
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.only(top: 20),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                            ),
+                            child: Column(
+                              children: [
+                                // Handle bar
+                                Center(
+                                  child: Container(
+                                    width: 40,
+                                    height: 4,
+                                    margin: const EdgeInsets.only(top: 12, bottom: 20),
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.shade300,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                                
+                                // Page view content
+                                Expanded(
+                                  child: PageView.builder(
+                                    controller: _pageController,
+                                    onPageChanged: (index) {
+                                      setState(() {
+                                        _currentPage = index;
+                                      });
+                                    },
+                                    itemCount: _onboardingData.length,
+                                    itemBuilder: (context, index) {
+                                      final data = _onboardingData[index];
+                                      return OnboardingPage(
+                                        title: data['title'],
+                                        description: data['description'],
+                                        color: data['color'],
+                                        icon: data['icon'],
+                                        isLast: data['isLast'] ?? false,
+                                        onGetStarted: _goToAuthScreen,
+                                      );
+                                    },
+                                  ),
+                                ),
+                                
+                                // Bottom section with dots and navigation
+                                Padding(
+                                  padding: const EdgeInsets.all(24.0),
+                                  child: Column(
+                                    children: [
+                                      // Page indicators
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: List.generate(
+                                          _onboardingData.length,
+                                          (index) => buildDot(index: index),
+                                        ),
+                                      ),
+                                      
+                                      const SizedBox(height: 32),
+                                      
+                                      // Navigation button
+                                      Container(
+                                        width: double.infinity,
+                                        height: 52,
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            begin: Alignment.centerLeft,
+                                            end: Alignment.centerRight,
+                                            colors: [
+                                              Color(0xFF667eea), // Primary blue
+                                              Color(0xFF764ba2), // Purple accent
+                                            ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(12),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFF667eea).withOpacity(0.3),
+                                              blurRadius: 15,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                        ),
+                                        child: ElevatedButton(
+                                          onPressed: () {
+                                            if (_currentPage == _onboardingData.length - 1) {
+                                              _goToAuthScreen();
+                                            } else {
+                                              _pageController.nextPage(
+                                                duration: const Duration(milliseconds: 300),
+                                                curve: Curves.easeInOut,
+                                              );
+                                            }
+                                          },
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.transparent,
+                                            shadowColor: Colors.transparent,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            _currentPage == _onboardingData.length - 1 ? 'Get Started' : 'Next',
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -186,39 +378,134 @@ class OnboardingPage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(
-            radius: 48,
-            backgroundColor: color.withOpacity(0.15),
-            child: Icon(icon, size: 56, color: color),
+          // Enhanced icon with modern styling and subtle animation
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 500),
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  color.withOpacity(0.15),
+                  color.withOpacity(0.05),
+                  Colors.transparent,
+                ],
+              ),
+              border: Border.all(
+                color: color.withOpacity(0.3),
+                width: 2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withOpacity(0.2),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withOpacity(0.1),
+                    Colors.white.withOpacity(0.05),
+                  ],
+                ),
+              ),
+              child: Icon(
+                icon, 
+                size: 56, 
+                color: color,
+              ),
+            ),
           ),
-          const SizedBox(height: 32),
+          
+          const SizedBox(height: 40),
+          
+          // Title with enhanced typography
           Text(
             title,
             style: const TextStyle(
-              fontSize: 24,
+              fontSize: 28,
               fontWeight: FontWeight.bold,
               color: Colors.black87,
+              height: 1.2,
+              letterSpacing: -0.5,
             ),
             textAlign: TextAlign.center,
           ),
+          
           const SizedBox(height: 16),
+          
+          // Description with improved readability
           Text(
             description,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
-              color: Colors.black54,
+              color: Colors.grey.shade600,
+              height: 1.5,
+              letterSpacing: 0.1,
             ),
             textAlign: TextAlign.center,
           ),
-          if (isLast) ...[
-            const SizedBox(height: 32),
-            ElevatedButton(
-              onPressed: onGetStarted,
-              child: const Text('Get Started'),
-            ),
-          ],
         ],
       ),
     );
+  }
+}
+
+// Custom painter for animated onboarding background
+class _OnboardingDotsPainter extends CustomPainter {
+  final double animationValue;
+
+  _OnboardingDotsPainter(this.animationValue);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dotRadius = 2.5;
+    const stepX = 35.0;
+    const stepY = 35.0;
+
+    // Create subtle animated dots for onboarding
+    for (double x = 0; x < size.width; x += stepX) {
+      for (double y = 0; y < size.height; y += stepY) {
+        // Calculate distance from center for radius variation
+        final centerX = size.width / 2;
+        final centerY = size.height / 2;
+        final distanceToCenter = sqrt(pow(x - centerX, 2) + pow(y - centerY, 2));
+        final maxDistance = sqrt(pow(centerX, 2) + pow(centerY, 2));
+        final normalizedDistance = distanceToCenter / maxDistance;
+        
+        // Create gentle wave animation with distance-based offset
+        final waveOffset = (animationValue * 1.5 * pi) + (normalizedDistance * pi * 0.8);
+        final dx = x + sin((x / size.width * 1.5 * pi) + waveOffset) * 8;
+        final dy = y + cos((y / size.height * 1.5 * pi) + waveOffset) * 8;
+        
+        // Ensure radius is always positive and subtle
+        final radiusVariation = sin(waveOffset) * 0.6;
+        final animatedRadius = (dotRadius + radiusVariation).clamp(0.5, 4.0);
+        
+        // Ensure opacity is always valid and more subtle for onboarding
+        final opacityVariation = sin(waveOffset + pi/3) * 0.1;
+        final animatedOpacity = (0.15 + opacityVariation).clamp(0.05, 0.25);
+        
+        final animatedPaint = Paint()
+          ..color = Colors.white.withOpacity(animatedOpacity);
+        
+        // Only draw if coordinates are valid
+        if (dx.isFinite && dy.isFinite && animatedRadius > 0) {
+          canvas.drawCircle(Offset(dx, dy), animatedRadius, animatedPaint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OnboardingDotsPainter oldDelegate) {
+    return animationValue != oldDelegate.animationValue;
   }
 }

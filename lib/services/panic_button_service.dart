@@ -4,7 +4,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../models/meet.dart';
 import '../models/safe_button.dart';
 import '../providers/safe_button_provider.dart';
-import '../services/global_safewalk_monitor.dart';
 
 class PanicButtonService {
   static final PanicButtonService _instance = PanicButtonService._internal();
@@ -77,13 +76,11 @@ class PanicButtonService {
       return;
     }
 
-    // Sync the global monitor with the service to ensure it's monitoring the same meet
-    // This is CRITICAL to make the UI feedback work
-    final monitor = GlobalSafeWalkMonitor();
-    monitor.syncWithGlobalService();
-    
-    // Notify the global monitor to update UI
-    await monitor.handlePanicTrigger(registeredButton, _activeMeet!.id);
+    // Stub: Sync the global monitor with the service
+    // final monitor = GlobalSafeWalkMonitor();
+    // monitor.syncWithGlobalService();
+    // await monitor.handlePanicTrigger(registeredButton, _activeMeet!.id);
+    print('Global monitor sync and panic trigger (stubbed)');
     
     await handlePanic(registeredButton, _activeMeet!.id);
   }
