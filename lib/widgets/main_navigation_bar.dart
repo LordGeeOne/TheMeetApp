@@ -9,7 +9,6 @@ import 'package:the_meet_app/screens/messages_screen.dart';
 import 'package:the_meet_app/screens/explore_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/screens/notifications_screen.dart';
-import 'package:the_meet_app/screens/search_screen.dart';
 
 class MainNavigationBar extends StatefulWidget {
   const MainNavigationBar({super.key});
@@ -123,12 +122,11 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
     const unselectedColor = Color(0xFF9CA3AF); // Neutral gray
     const navBarColor = Colors.white;
     
-    // Reused widgets - create once
+    // Bottom navigation bar settings - smaller and cleaner
     const bottomNavBarType = BottomNavigationBarType.fixed;
-    const navBarElevation = 8.0;
-    const navBarIconSize = 24.0;
-    const navBarSelectedFontSize = 12.0;
-    const navBarUnselectedFontSize = 11.0;
+    const navBarIconSize = 24.0; // Standard icon size
+    const navBarSelectedFontSize = 12.0; // Standard selected font size
+    const navBarUnselectedFontSize = 11.0; // Standard unselected font size
     
     return Scaffold(
       // Persistent AppBar that stays across all tab changes
@@ -164,40 +162,85 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
         actions: _buildAppBarActions(_selectedIndex),
       ),
       body: _contentWidgets.elementAt(_selectedIndex),
-      bottomNavigationBar: BottomNavigationBar(
-        type: bottomNavBarType,
-        items: <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.home_outlined),
-            activeIcon: const Icon(Icons.home),
-            label: _titles[0],
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.explore_outlined),
-            activeIcon: const Icon(Icons.explore),
-            label: _titles[1],
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.chat_bubble_outline),
-            activeIcon: const Icon(Icons.chat_bubble),
-            label: _titles[2],
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.person_outline),
-            activeIcon: const Icon(Icons.person),
-            label: _titles[3],
-          ),
-        ],
-        currentIndex: _selectedIndex,
-        elevation: navBarElevation,
-        iconSize: navBarIconSize,
-        selectedFontSize: navBarSelectedFontSize,
-        unselectedFontSize: navBarUnselectedFontSize,        selectedItemColor: selectedColor,
-        unselectedItemColor: unselectedColor,
-        backgroundColor: navBarColor,
-        showSelectedLabels: true,
-        showUnselectedLabels: true,
-        onTap: _onItemTapped,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: BottomNavigationBar(
+            type: bottomNavBarType,
+            items: <BottomNavigationBarItem>[
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.home_outlined, size: navBarIconSize),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.home, size: navBarIconSize),
+                ),
+                label: _titles[0],
+              ),
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.explore_outlined, size: navBarIconSize),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.explore, size: navBarIconSize),
+                ),
+                label: _titles[1],
+              ),
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.chat_bubble_outline, size: navBarIconSize),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.chat_bubble, size: navBarIconSize),
+                ),
+                label: _titles[2],
+              ),
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.person_outline, size: navBarIconSize),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Icon(Icons.person, size: navBarIconSize),
+                ),
+                label: _titles[3],
+              ),
+            ],
+            currentIndex: _selectedIndex,
+            elevation: 0, // Remove default elevation since we're using custom shadow
+            selectedFontSize: navBarSelectedFontSize,
+            unselectedFontSize: navBarUnselectedFontSize,
+            selectedItemColor: selectedColor,
+            unselectedItemColor: unselectedColor,
+            backgroundColor: navBarColor,
+            showSelectedLabels: true,
+            showUnselectedLabels: true,
+            selectedLabelStyle: const TextStyle(
+              fontFamily: 'Montserrat',
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontFamily: 'Montserrat',
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.3,
+            ),
+            onTap: _onItemTapped,
+        ),
       ),
     );
   }
@@ -237,15 +280,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
     switch (index) {
       case 0: // Home screen
         return [
-          IconButton(
-            icon: const Icon(Icons.search, size: 22, color: Colors.white),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SearchScreen()),
-              );
-            },
-          ),
+          lockButton,
           IconButton(
             icon: const Icon(Icons.notifications_none_rounded, size: 22, color: Colors.white),
             onPressed: () {
@@ -255,10 +290,9 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
               );
             },
           ),
-          lockButton,
         ];
       case 1: // Explore screen
-        return [lockButton];  // Using TabBar in body, just add the lock button
+        return [];  // No action buttons on explore screen
       case 2: // Messages screen
         return [
           IconButton(
@@ -294,7 +328,6 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
               }
             },
           ),
-          lockButton,
         ];
       case 3: // Profile screen
         // Access the isEditing state from ProfilePageState
@@ -323,10 +356,9 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
               Navigator.pushNamed(context, '/settings');
             },
           ),
-          lockButton,
         ];
       default:
-        return [lockButton];
+        return [];
     }
   }
 
