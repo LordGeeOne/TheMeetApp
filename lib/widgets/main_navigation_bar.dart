@@ -4,11 +4,11 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 // Removed theme_provider import as it's not directly used
 import 'package:the_meet_app/providers/screen_lock_provider.dart';
-import 'package:the_meet_app/screens/home_screen/home_screen.dart';
+import 'package:the_meet_app/screens/home_screens/home_screen.dart';
 import 'package:the_meet_app/screens/messages_screen.dart';
-import 'package:the_meet_app/screens/explore_screen.dart';
+import 'package:the_meet_app/pages/explore/explore_page.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
-import 'package:the_meet_app/screens/notifications_screen.dart';
+import 'package:the_meet_app/screens/home_screens/notifications_screen.dart';
 
 class MainNavigationBar extends StatefulWidget {
   const MainNavigationBar({super.key});
@@ -292,7 +292,27 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
         ];
       case 1: // Explore screen
-        return [];  // No action buttons on explore screen
+        bool isSearchVisible = _exploreScreenKey.currentState?.isSearchVisible ?? false;
+        return [
+          IconButton(
+            iconSize: 22,
+            color: Colors.white,
+            onPressed: () {
+              _exploreScreenKey.currentState?.toggleSearchVisibility();
+              setState(() {});
+            },
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+              child: Icon(
+                isSearchVisible ? Icons.keyboard_arrow_down : Icons.search,
+                key: ValueKey<bool>(isSearchVisible),
+                size: 22,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ];
       case 2: // Messages screen
         return [
           IconButton(

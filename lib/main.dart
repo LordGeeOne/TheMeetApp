@@ -11,7 +11,7 @@ import 'package:the_meet_app/providers/panic_button_provider.dart';
 import 'package:the_meet_app/services/panic_button_service.dart';
 import 'package:the_meet_app/pages/login_signup/login_page.dart';
 import 'package:the_meet_app/screens/onboarding_screen.dart';
-import 'package:the_meet_app/screens/map_screen.dart';
+import 'package:the_meet_app/screens/explore_screens/map_view_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/screens/settings_screen.dart';
 import 'package:the_meet_app/models/meet.dart';
@@ -531,12 +531,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/map': (context) {
           final args = ModalRoute.of(context)!.settings.arguments;
           if (args is Meet) {
-            return MapScreen(meet: args);
+            return MapScreen(meet: args, searchQuery: '');
           }
           return const Scaffold(body: Center(child: Text('No meet provided.')));
         },
         '/profile': (context) => const ProfilePage(),
-        '/settings': (context) => const SettingsScreen(), // Add SettingsScreen route
+        '/settings': (context) => const SettingsScreen(),
       },
     );
   }

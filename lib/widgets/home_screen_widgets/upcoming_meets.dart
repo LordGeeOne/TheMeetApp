@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
-import 'package:the_meet_app/screens/all_upcoming_meets_screen.dart';
+import 'package:the_meet_app/screens/home_screens/all_upcoming_meets_screen.dart';
 
 class UpcomingMeets extends StatelessWidget {
   final List<Meet> upcomingMeets;

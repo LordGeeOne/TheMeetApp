@@ -79,9 +79,9 @@ class _DotsPainter extends CustomPainter {
         final animatedOpacity = 0.2 + (sin(waveOffset + pi/2) * 0.25);
         
         final animatedPaint = Paint()
-          ..color = isDark 
-            ? Colors.white.withOpacity(0.3 + animatedOpacity) 
-            : Colors.white.withOpacity(0.25 + animatedOpacity);
+          ..color = const Color(0xFF764ba2).withOpacity(isDark 
+            ? 0.3 + animatedOpacity 
+            : 0.25 + animatedOpacity);
         
         canvas.drawCircle(Offset(dx, dy), animatedRadius, animatedPaint);
       }

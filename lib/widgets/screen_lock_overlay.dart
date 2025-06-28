@@ -52,6 +52,10 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
   final bool _isAlertActive = false;
   StreamSubscription? _safeWalkMonitorSubscription;
   
+  // Battery tracking
+  int _batteryLevel = 100;
+  Timer? _batteryUpdateTimer;
+  
   // How far the user needs to drag to unlock (100% of screen width)
   final double _unlockThreshold = 1.0; // 100% of the slider width
     @override
@@ -146,6 +150,14 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
         _showHintTemporarily();
       }
     });
+    
+    // Update battery level initially and then periodically
+    _updateBatteryLevel();
+    _batteryUpdateTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) {
+        _updateBatteryLevel();
+      }
+    });
   }
     @override
   void dispose() {
@@ -163,6 +175,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     // Cancel all timers
     _inactivityTimer?.cancel();
     _hintTimer?.cancel();
+    _batteryUpdateTimer?.cancel();
     
     // Cancel subscriptions
     _safeWalkMonitorSubscription?.cancel();
@@ -221,6 +234,26 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
         });
       }
     });
+  }
+  
+  void _updateBatteryLevel() async {
+    try {
+      // Get battery level from platform channel
+      const platform = MethodChannel('flutter/battery');
+      final int batteryLevel = await platform.invokeMethod('getBatteryLevel');
+      if (mounted) {
+        setState(() {
+          _batteryLevel = batteryLevel;
+        });
+      }
+    } catch (e) {
+      // Fallback to a simulated battery level if platform channel fails
+      if (mounted) {
+        setState(() {
+          _batteryLevel = 85; // Default fallback value
+        });
+      }
+    }
   }
   
   @override
@@ -327,6 +360,9 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.5),
                       fontSize: 12,
+                      fontFamily: 'Montserrat',
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ),
@@ -358,17 +394,22 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
           timeString,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 68,
-            fontWeight: FontWeight.w300,
+            fontSize: 72,
+            fontWeight: FontWeight.w200, // Ultra-light for modern look
+            fontFamily: 'Montserrat',
+            letterSpacing: -2.0, // Tighter letter spacing for modern feel
+            height: 0.9,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Text(
           dateString,
           style: TextStyle(
             color: Colors.white.withOpacity(0.8),
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.w400,
+            fontFamily: 'Montserrat',
+            letterSpacing: 0.5,
           ),
         ),
       ],
@@ -388,8 +429,8 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     return months[month - 1];
   }  Widget _buildSafeWalkStatus() {
     // Enhanced colors and text based on alert status
-    final Color iconColor = _isAlertActive ? Colors.red : Colors.red.withOpacity(0.7);
-    final Color circleColor = _isAlertActive ? Colors.red.withOpacity(0.3) : Colors.red.withOpacity(0.1);
+    final Color iconColor = _isAlertActive ? Colors.red : const Color(0xFF667eea);
+    final Color circleColor = _isAlertActive ? Colors.red.withOpacity(0.2) : const Color(0xFF667eea).withOpacity(0.1);
     final String statusText = _isAlertActive ? "ALERT TRIGGERED!" : "SafeWalk Protection Active";
     final String subtitleText = _isAlertActive ? "Emergency services contacted" : "Panic buttons active";
     
@@ -397,25 +438,35 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     Widget iconContent = Icon(
       _isAlertActive ? Icons.warning_amber_rounded : Icons.shield_outlined,
       color: iconColor,
-      size: 40,
+      size: 36,
     );
     
     // Create animated container for alert visual
     Widget iconContainer = AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: circleColor,
         shape: BoxShape.circle,
+        border: Border.all(
+          color: iconColor.withOpacity(0.3),
+          width: 1,
+        ),
         boxShadow: _isAlertActive 
           ? [
               BoxShadow(
-                color: Colors.red.withOpacity(0.5),
+                color: Colors.red.withOpacity(0.3),
                 blurRadius: 20,
-                spreadRadius: 5,
+                spreadRadius: 2,
               )
             ] 
-          : null,
+          : [
+              BoxShadow(
+                color: const Color(0xFF667eea).withOpacity(0.2),
+                blurRadius: 15,
+                spreadRadius: 1,
+              )
+            ],
       ),
       child: iconContent,
     );
@@ -437,39 +488,48 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
         AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 300),
           style: TextStyle(
-            color: _isAlertActive ? Colors.red : Colors.red.withOpacity(0.9),
-            fontSize: _isAlertActive ? 22 : 16, // Larger text for alert
+            color: _isAlertActive ? Colors.red : const Color(0xFF667eea),
+            fontSize: _isAlertActive ? 18 : 16,
             fontWeight: FontWeight.w600,
+            fontFamily: 'Montserrat',
+            letterSpacing: 0.5,
+            height: 1.2,
           ),
-          child: Text(statusText),
+          child: Text(statusText, textAlign: TextAlign.center),
         ),
         const SizedBox(height: 6),
         // Subtitle text
         AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 300),
           style: TextStyle(
-            color: _isAlertActive ? Colors.white : Colors.white.withOpacity(0.7),
-            fontSize: _isAlertActive ? 16 : 14, // Larger text for alert
-            fontWeight: _isAlertActive ? FontWeight.w500 : FontWeight.w400,
+            color: _isAlertActive ? Colors.white : Colors.white60,
+            fontSize: _isAlertActive ? 14 : 13,
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Montserrat',
+            letterSpacing: 0.3,
+            height: 1.3,
           ),
-          child: Text(subtitleText),
+          child: Text(subtitleText, textAlign: TextAlign.center),
         ),
         // Additional information when alert is active
         if (_isAlertActive)
           Padding(
             padding: const EdgeInsets.only(top: 20),
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.2),
+                color: Colors.red.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.red.withOpacity(0.7), width: 1),
+                border: Border.all(color: Colors.red.withOpacity(0.5), width: 1),
               ),
               child: const Text(
                 "Help is on the way",
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w500,
+                  fontFamily: 'Montserrat',
+                  fontSize: 13,
+                  letterSpacing: 0.2,
                 ),
               ),
             ),
@@ -489,8 +549,10 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
             style: TextStyle(
               color: Colors.white.withOpacity(0.9),
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
+              fontFamily: 'Montserrat',
               letterSpacing: 0.5,
+              height: 1.2,
             ),
           ),
         ),
@@ -502,7 +564,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
             color: Colors.grey.withOpacity(0.2),
             borderRadius: BorderRadius.circular(30),
             border: Border.all(
-              color: Colors.red.withOpacity(0.3),
+              color: const Color(0xFF667eea).withOpacity(0.3),
               width: 1,
             ),
           ),
@@ -518,7 +580,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     width: 4,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.3),
+                      color: const Color(0xFF667eea).withOpacity(0.3),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -533,9 +595,11 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                   child: Text(
                     "Slide →",
                     style: TextStyle(
-                      color: Colors.red.withOpacity(0.7),
+                      color: const Color(0xFF667eea).withOpacity(0.7),
                       fontSize: 14,
                       fontWeight: FontWeight.w400,
+                      fontFamily: 'Montserrat',
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ),
@@ -547,9 +611,18 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                 width: _sliderPosition,
                 decoration: BoxDecoration(
                   color: _sliderPosition / maxSliderDistance >= _unlockThreshold
-                      ? Colors.red.withOpacity(0.2)
-                      : Colors.redAccent.withOpacity(0.2),
+                      ? const Color(0xFF667eea).withOpacity(0.3)
+                      : const Color(0xFF764ba2).withOpacity(0.2),
                   borderRadius: BorderRadius.circular(30),
+                  boxShadow: _sliderPosition > 0 ? [
+                    BoxShadow(
+                      color: (_sliderPosition / maxSliderDistance >= _unlockThreshold
+                          ? const Color(0xFF667eea)
+                          : const Color(0xFF764ba2)).withOpacity(0.3 + (_sliderPosition / maxSliderDistance) * 0.4),
+                      blurRadius: 10 + (_sliderPosition / maxSliderDistance) * 15,
+                      spreadRadius: 0,
+                    ),
+                  ] : null,
                 ),
               ),
               
@@ -620,17 +693,36 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     height: 50,
                     decoration: BoxDecoration(
                       color: _sliderPosition / maxSliderDistance >= _unlockThreshold 
-                          ? Colors.red 
-                          : Colors.redAccent,
+                          ? const Color(0xFF667eea) 
+                          : const Color(0xFF764ba2),
                       shape: BoxShape.circle,
                       boxShadow: [
+                        // Main glow effect that gets brighter as user unlocks
                         BoxShadow(
                           color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                              ? Colors.red 
-                              : Colors.redAccent).withOpacity(0.6),
-                          blurRadius: 8,
-                          spreadRadius: 1,
+                              ? const Color(0xFF667eea) 
+                              : const Color(0xFF764ba2)).withOpacity(0.4 + (_sliderPosition / maxSliderDistance) * 0.6),
+                          blurRadius: 8 + (_sliderPosition / maxSliderDistance) * 20, // Increases as user unlocks
+                          spreadRadius: 1 + (_sliderPosition / maxSliderDistance) * 4, // Spreads as user unlocks
                         ),
+                        // Additional outer glow for enhanced effect
+                        if (_sliderPosition / maxSliderDistance > 0.3)
+                          BoxShadow(
+                            color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
+                                ? const Color(0xFF667eea) 
+                                : const Color(0xFF764ba2)).withOpacity(0.2 + (_sliderPosition / maxSliderDistance) * 0.3),
+                            blurRadius: 20 + (_sliderPosition / maxSliderDistance) * 30,
+                            spreadRadius: 3 + (_sliderPosition / maxSliderDistance) * 6,
+                          ),
+                        // Intense inner glow when near completion
+                        if (_sliderPosition / maxSliderDistance > 0.7)
+                          BoxShadow(
+                            color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
+                                ? const Color(0xFF667eea) 
+                                : const Color(0xFF764ba2)).withOpacity(0.8),
+                            blurRadius: 40,
+                            spreadRadius: 8,
+                          ),
                       ],
                     ),
                     child: Icon(
@@ -659,18 +751,40 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         // Battery icon
-        const Icon(
-          Icons.battery_full,
-          color: Colors.red,
-          size: 16,
+        Container(
+          decoration: BoxDecoration(
+            boxShadow: _batteryLevel < 20 ? [
+              BoxShadow(
+                color: Colors.red.withOpacity(0.5),
+                blurRadius: 8,
+                spreadRadius: 1,
+              ),
+            ] : _batteryLevel > 80 ? [
+              BoxShadow(
+                color: const Color(0xFF667eea).withOpacity(0.3),
+                blurRadius: 6,
+                spreadRadius: 0.5,
+              ),
+            ] : null,
+          ),
+          child: Icon(
+            _batteryLevel < 20 ? Icons.battery_alert : 
+            _batteryLevel < 50 ? Icons.battery_3_bar :
+            _batteryLevel < 80 ? Icons.battery_5_bar : Icons.battery_full,
+            color: _batteryLevel < 20 ? Colors.red : const Color(0xFF667eea),
+            size: 16,
+          ),
         ),
         const SizedBox(width: 8),
         // Battery percentage
         Text(
-          '82%', // Placeholder for actual battery level
+          '$_batteryLevel%',
           style: TextStyle(
             color: Colors.white.withOpacity(0.7),
             fontSize: 14,
+            fontFamily: 'Montserrat',
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0.2,
           ),
         ),
         const SizedBox(width: 16),
@@ -687,6 +801,9 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
           style: TextStyle(
             color: Colors.white.withOpacity(0.7),
             fontSize: 14,
+            fontFamily: 'Montserrat',
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0.2,
           ),
         ),
       ],

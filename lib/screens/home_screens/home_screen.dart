@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
-import 'package:the_meet_app/widgets/home_screen_widgets/art_card.dart';
+import 'package:the_meet_app/widgets/home_screen_widgets/home_art_card.dart';
 import 'package:the_meet_app/widgets/home_screen_widgets/quick_actions.dart';
 import 'package:the_meet_app/widgets/home_screen_widgets/upcoming_meets.dart';
 import 'package:the_meet_app/widgets/home_screen_widgets/happening_near_you.dart';

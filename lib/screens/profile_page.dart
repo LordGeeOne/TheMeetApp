@@ -156,9 +156,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     
     return Scaffold(
       body: AnimatedBackground(
-        isDark: themeProvider.currentTheme == ThemeType.dark ||
-                themeProvider.currentTheme == ThemeType.blackAmoled ||
-                themeProvider.currentTheme == ThemeType.blueDark,
+        isDark: false, // Always light theme
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
