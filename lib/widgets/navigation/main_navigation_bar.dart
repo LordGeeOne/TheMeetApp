@@ -5,7 +5,7 @@ import 'package:the_meet_app/providers/meet_provider.dart';
 // Removed theme_provider import as it's not directly used
 import 'package:the_meet_app/providers/screen_lock_provider.dart';
 import 'package:the_meet_app/screens/home_screens/home_screen.dart';
-import 'package:the_meet_app/screens/messages_screen.dart';
+import 'package:the_meet_app/pages/messages/messages_page.dart';
 import 'package:the_meet_app/pages/explore/explore_page.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/screens/home_screens/notifications_screen.dart';
@@ -29,8 +29,14 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
   // List of content widgets without their own app bars
   late final List<Widget> _contentWidgets = <Widget>[
     _ScreenContent(child: HomeScreen(key: _homeScreenKey)),
-    _ScreenContent(child: ExploreScreen(key: _exploreScreenKey)),
-    _ScreenContent(child: MessagesScreen(key: _messagesScreenKey)),
+    _ScreenContent(child: ExploreScreen(
+      key: _exploreScreenKey,
+      onCollapseStateChanged: () => setState(() {}), // Rebuild when collapse state changes
+    )),
+    _ScreenContent(child: MessagesScreen(
+      key: _messagesScreenKey,
+      onCollapseStateChanged: () => setState(() {}), // Rebuild when collapse state changes
+    )),
     _ScreenContent(child: ProfilePage(key: _profilePageKey)),
   ];
 
@@ -176,45 +182,45 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
             type: bottomNavBarType,
             items: <BottomNavigationBarItem>[
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                icon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.home_outlined, size: navBarIconSize),
                 ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                activeIcon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.home, size: navBarIconSize),
                 ),
                 label: _titles[0],
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                icon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.explore_outlined, size: navBarIconSize),
                 ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                activeIcon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.explore, size: navBarIconSize),
                 ),
                 label: _titles[1],
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                icon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.chat_bubble_outline, size: navBarIconSize),
                 ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                activeIcon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.chat_bubble, size: navBarIconSize),
                 ),
                 label: _titles[2],
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                icon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.person_outline, size: navBarIconSize),
                 ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
+                activeIcon: const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
                   child: Icon(Icons.person, size: navBarIconSize),
                 ),
                 label: _titles[3],
@@ -292,21 +298,35 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
         ];
       case 1: // Explore screen
+        // Check both search visibility and collapse state
         bool isSearchVisible = _exploreScreenKey.currentState?.isSearchVisible ?? false;
+        double collapseValue = _exploreScreenKey.currentState?.artCardCollapseValue ?? 0.0;
+        
+        // If collapsed significantly, override search visibility to show search icon
+        bool showSearchIcon = !isSearchVisible || collapseValue > 0.5;
+        
         return [
           IconButton(
             iconSize: 22,
             color: Colors.white,
             onPressed: () {
-              _exploreScreenKey.currentState?.toggleSearchVisibility();
+              // If collapsed, expand and show search, otherwise toggle search visibility
+              if (collapseValue > 0.5) {
+                _exploreScreenKey.currentState?.artCardCollapseController.reverse();
+                if (!isSearchVisible) {
+                  _exploreScreenKey.currentState?.toggleSearchVisibility();
+                }
+              } else {
+                _exploreScreenKey.currentState?.toggleSearchVisibility();
+              }
               setState(() {});
             },
             icon: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
               child: Icon(
-                isSearchVisible ? Icons.keyboard_arrow_down : Icons.search,
-                key: ValueKey<bool>(isSearchVisible),
+                showSearchIcon ? Icons.search : Icons.keyboard_arrow_down,
+                key: ValueKey<bool>(showSearchIcon),
                 size: 22,
                 color: Colors.white,
               ),
@@ -314,19 +334,39 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
         ];
       case 2: // Messages screen
+        // Check both search visibility and collapse state
+        bool isSearchVisible = _messagesScreenKey.currentState?.searchVisible ?? false;
+        double collapseValue = _messagesScreenKey.currentState?.artCardCollapseValue ?? 0.0;
+        
+        // If collapsed significantly, override search visibility to show search icon
+        bool showSearchIcon = !isSearchVisible || collapseValue > 0.5;
+        
         return [
           IconButton(
-            icon: const Icon(Icons.search, size: 22, color: Colors.white),
+            iconSize: 22,
+            color: Colors.white,
             onPressed: () {
-              // Implement search in messages
-              // This would typically search through messages
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Message search coming soon'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
+              // If collapsed, expand and show search, otherwise toggle search visibility
+              if (collapseValue > 0.5) {
+                _messagesScreenKey.currentState?.artCardCollapseController.reverse();
+                if (!isSearchVisible) {
+                  _messagesScreenKey.currentState?.toggleSearchVisibility();
+                }
+              } else {
+                _messagesScreenKey.currentState?.toggleSearchVisibility();
+              }
+              setState(() {});
             },
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+              child: Icon(
+                showSearchIcon ? Icons.search : Icons.keyboard_arrow_down,
+                key: ValueKey<bool>(showSearchIcon),
+                size: 22,
+                color: Colors.white,
+              ),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.refresh, size: 22, color: Colors.white),

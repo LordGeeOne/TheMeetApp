@@ -127,7 +127,7 @@ class UpcomingMeets extends StatelessWidget {
               // Enhanced image section
               Stack(
                 children: [
-                  Container(
+                  SizedBox(
                     height: 100,
                     width: double.infinity,
                     child: meet.isDefaultImage
@@ -333,7 +333,7 @@ class UpcomingMeets extends StatelessWidget {
   }
 
   Widget _buildEnhancedShimmerCard() {
-    return Container(
+    return SizedBox(
       width: 200,
       child: Card(
         elevation: 0,

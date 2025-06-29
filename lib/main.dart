@@ -15,13 +15,12 @@ import 'package:the_meet_app/screens/explore_screens/map_view_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/screens/settings_screen.dart';
 import 'package:the_meet_app/models/meet.dart';
-import 'package:the_meet_app/widgets/main_navigation_bar.dart';
+import 'package:the_meet_app/widgets/navigation/main_navigation_bar.dart';
 import 'package:the_meet_app/widgets/screen_lock_overlay.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/providers/chat_provider.dart';
 import 'package:the_meet_app/providers/screen_lock_provider.dart';
 import 'package:the_meet_app/config/supabase_config.dart';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:math';
 

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/pages/create_meet/meet_templates_page.dart';
 import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
-import 'package:the_meet_app/widgets/main_navigation_bar.dart';
+import 'package:the_meet_app/widgets/navigation/main_navigation_bar.dart';
 
 class QuickActions extends StatelessWidget {
   final VoidCallback? onSavedPressed;
@@ -78,7 +78,7 @@ class QuickActions extends StatelessWidget {
   ) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: SizedBox(
         width: 75,
         child: Column(
           children: [

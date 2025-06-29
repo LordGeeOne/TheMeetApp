@@ -21,7 +21,7 @@ class MapScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.only(top: 32),
+      padding: const EdgeInsets.only(top: 200), // Increased padding for art card
       child: Container(
         decoration: BoxDecoration(
           color: Colors.grey[100],

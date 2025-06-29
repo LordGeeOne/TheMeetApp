@@ -173,7 +173,7 @@ class _ListViewScreenState extends State<ListViewScreen> {
           return true;
         },
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 32, 20, 100),
+          padding: const EdgeInsets.fromLTRB(20, 200, 20, 100), // Increased top padding for art card
           itemCount: _displayedMeets.length + (_hasMoreItems ? 1 : 0),
           itemBuilder: (context, index) {
             if (index >= _displayedMeets.length) {

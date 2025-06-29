@@ -10,7 +10,7 @@ class ExploreViewSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: 36, // Reduced from 46
       child: Stack(
         children: [

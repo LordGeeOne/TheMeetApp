@@ -7,7 +7,7 @@ import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/screens/meet_map_screen.dart';
 import 'package:the_meet_app/services/service_locator.dart';
-import 'package:the_meet_app/screens/messages_screen.dart';
+import 'package:the_meet_app/pages/messages/messages_page.dart';
 import 'package:the_meet_app/widgets/consistent_app_bar.dart';
 
 class MeetDetailScreen extends StatefulWidget {

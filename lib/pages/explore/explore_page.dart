@@ -6,17 +6,21 @@ import '../../screens/explore_screens/map_view_screen.dart';
 import '../../widgets/explore_screen_widgets/explore_art_card.dart';
 
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  final VoidCallback? onCollapseStateChanged;
+  
+  const ExploreScreen({super.key, this.onCollapseStateChanged});
 
   @override
   State<ExploreScreen> createState() => ExploreScreenState();
 }
 
-class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderStateMixin {
+class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMixin {
   late TabController _tabController;
+  late AnimationController _artCardCollapseController;
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
-  bool isSearchVisible = false; // Initially hidden
+  bool isSearchVisible = false;
+  double _artCardCollapseValue = 0.0; // 0.0 = expanded, 1.0 = collapsed
 
   // Filter options
   String _selectedType = 'All';
@@ -28,6 +32,9 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
   void toggleSearchVisibility() {
     setState(() {
       isSearchVisible = !isSearchVisible;
+      if (isSearchVisible) {
+        _artCardCollapseController.reverse(); // Expand the card
+      }
     });
   }
 
@@ -35,6 +42,24 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _artCardCollapseController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    
+    _artCardCollapseController.addListener(() {
+      setState(() {
+        _artCardCollapseValue = _artCardCollapseController.value;
+      });
+      
+      // If card is significantly collapsed, hide search
+      if (_artCardCollapseValue > 0.5 && isSearchVisible) {
+        isSearchVisible = false;
+      }
+      
+      // Notify parent about collapse state change
+      widget.onCollapseStateChanged?.call();
+    });
     
     // Refresh meet data when the screen loads
     Future.microtask(() {
@@ -46,6 +71,7 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
   @override
   void dispose() {
     _tabController.dispose();
+    _artCardCollapseController.dispose();
     searchController.dispose();
     super.dispose();
   }
@@ -62,6 +88,10 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
       searchQuery = '';
     });
   }
+
+  // Public getters for external access
+  double get artCardCollapseValue => _artCardCollapseValue;
+  AnimationController get artCardCollapseController => _artCardCollapseController;
 
   @override
   Widget build(BuildContext context) {
@@ -81,31 +111,23 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
         // Unfocus search field when tapping outside
         FocusScope.of(context).unfocus();
       },
+      onPanUpdate: (details) {
+        // Handle swipe gestures on the entire screen
+        if (details.delta.dy < -5) { // Swiping up - collapse
+          if (_artCardCollapseValue < 1.0) {
+            _artCardCollapseController.forward();
+          }
+        } else if (details.delta.dy > 5) { // Swiping down - expand
+          if (_artCardCollapseValue > 0.0) {
+            _artCardCollapseController.reverse();
+          }
+        }
+      },
       child: Scaffold(
-        body: Column(
+        body: Stack(
           children: [
-            ExploreArtCard(
-              isSearchVisible: isSearchVisible,
-              searchController: searchController,
-              searchQuery: searchQuery,
-              onSearch: handleSearch,
-              onClearSearch: clearSearch,
-              selectedType: _selectedType,
-              selectedDate: _selectedDate,
-              onTypeSelected: (selected, type) {
-                setState(() {
-                  _selectedType = type;
-                });
-              },
-              onDateSelected: (selected) {
-                setState(() {
-                  _selectedDate = selected ? DateTime.now() : null;
-                });
-              },
-              tabController: _tabController,
-              meetTypes: _meetTypes,
-            ),
-            Expanded(
+            // Tab views that can scroll under the art card
+            Positioned.fill(
               child: TabBarView(
                 controller: _tabController,
                 children: [
@@ -124,6 +146,38 @@ class ExploreScreenState extends State<ExploreScreen> with SingleTickerProviderS
                     selectedDate: _selectedDate,
                   ),
                 ],
+              ),
+            ),
+            // Fixed art card at the top
+            Positioned(
+              top: -120 * _artCardCollapseValue, // Move up when collapsed
+              left: 0,
+              right: 0,
+              child: ExploreArtCard(
+                isSearchVisible: isSearchVisible,
+                searchController: searchController,
+                searchQuery: searchQuery,
+                onSearch: handleSearch,
+                onClearSearch: clearSearch,
+                selectedType: _selectedType,
+                selectedDate: _selectedDate,
+                onTypeSelected: (selected, type) {
+                  setState(() {
+                    _selectedType = type;
+                  });
+                },
+                onDateSelected: (selected) {
+                  setState(() {
+                    _selectedDate = selected ? DateTime.now() : null;
+                  });
+                },
+                tabController: _tabController,
+                meetTypes: _meetTypes,
+                onToggleSearch: toggleSearchVisibility,
+                externalCollapseController: _artCardCollapseController,
+                onCollapse: (value) {
+                  // Handle collapse callback if needed
+                },
               ),
             ),
           ],

@@ -127,7 +127,7 @@ class HappeningNearYou extends StatelessWidget {
               // Enhanced image section
               Stack(
                 children: [
-                  Container(
+                  SizedBox(
                     width: 120,
                     height: 120,
                     child: meet.isDefaultImage

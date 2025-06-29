@@ -6,7 +6,7 @@ enum ThemeType {
 }
 
 class ThemeProvider with ChangeNotifier {
-  ThemeType _currentTheme = ThemeType.light;
+  final ThemeType _currentTheme = ThemeType.light;
   late SharedPreferences _prefs;
   bool _isInitialized = false;
   
