@@ -67,6 +67,31 @@ class DirectMessage {
     required this.unreadCount,
     required this.online,
   });
+  
+  factory DirectMessage.fromSupabase(Map<String, dynamic> data) {
+    return DirectMessage(
+      id: data['id'] ?? '',
+      userId: data['user_id'] ?? '',
+      userName: data['user_name'] ?? '',
+      userPhoto: data['user_photo'] ?? '',
+      lastMessage: data['last_message'] ?? '',
+      lastMessageTime: DateTime.parse(data['last_message_time'] ?? DateTime.now().toIso8601String()),
+      unreadCount: data['unread_count'] ?? 0,
+      online: data['online'] ?? false,
+    );
+  }
+  
+  Map<String, dynamic> toMap() {
+    return {
+      'user_id': userId,
+      'user_name': userName,
+      'user_photo': userPhoto,
+      'last_message': lastMessage,
+      'last_message_time': lastMessageTime.toIso8601String(),
+      'unread_count': unreadCount,
+      'online': online,
+    };
+  }
 }
 
 class Message {
@@ -97,8 +122,8 @@ class Message {
       senderId: data['sender_id'] ?? '',
       senderName: data['sender_name'] ?? '',
       senderPhoto: data['sender_photo'] ?? '',
-      text: data['text'] ?? '',
-      timestamp: DateTime.parse(data['timestamp'] ?? DateTime.now().toIso8601String()),
+      text: data['message'] ?? '', // Using 'message' field from database
+      timestamp: DateTime.parse(data['created_at'] ?? DateTime.now().toIso8601String()), // Using 'created_at' field
       isRead: data['is_read'] ?? false,
     );
   }

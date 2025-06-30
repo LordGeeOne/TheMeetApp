@@ -13,6 +13,7 @@ class LoginForeground extends StatelessWidget {
   final bool obscurePassword;
   final bool confirmPasswordObscure;
   final bool isSignUp;
+  final bool isWarning;
   final VoidCallback onTogglePasswordVisibility;
   final VoidCallback onToggleConfirmPasswordVisibility;
   final VoidCallback onSubmit;
@@ -30,6 +31,7 @@ class LoginForeground extends StatelessWidget {
     required this.obscurePassword,
     required this.confirmPasswordObscure,
     required this.isSignUp,
+    this.isWarning = false,
     required this.onTogglePasswordVisibility,
     required this.onToggleConfirmPasswordVisibility,
     required this.onSubmit,
@@ -319,7 +321,7 @@ class LoginForeground extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: _isEmailConfirmationMessage(errorMessage) 
+                  color: isWarning || _isEmailConfirmationMessage(errorMessage)
                       ? Colors.orange.shade50 
                       : Colors.red.shade50,
                   borderRadius: BorderRadius.circular(8),

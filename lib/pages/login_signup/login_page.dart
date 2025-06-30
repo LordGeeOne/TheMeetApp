@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart' as provider_pkg; // Add prefix to avoid conflict
 import 'package:the_meet_app/providers/auth_provider.dart';
-import 'package:the_meet_app/screens/profile_setup_screen.dart';
 import 'package:the_meet_app/screens/login_screens/login_background.dart';
 import 'package:the_meet_app/screens/login_screens/login_foreground.dart';
 
@@ -23,6 +22,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
   bool _confirmPasswordObscure = true;
   bool _isSignUp = false; // Simple toggle instead of tabs
+  bool _isWarning = false;
 
   @override
   void dispose() {
@@ -73,6 +73,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _isLoading = true;
       _errorMessage = '';
+      _isWarning = false;
     });
     
     try {
@@ -80,36 +81,24 @@ class _LoginPageState extends State<LoginPage> {
       final password = _passwordController.text;
       final name = _nameController.text.trim();
       
-      // Use AuthProvider to handle signup with validation
       final authProvider = provider_pkg.Provider.of<AuthProvider>(context, listen: false);
       final success = await authProvider.signUpWithEmail(email, password, name);
       
       if (success && mounted) {
-        // Check if user needs profile setup
-        if (authProvider.needsProfileSetup) {
-          final setupData = authProvider.profileSetupData;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ProfileSetupScreen(
-                userId: setupData['uid'] ?? '',
-                email: setupData['email'] ?? email,
-                name: setupData['name'] ?? name,
-                userType: setupData['userType'] ?? 'other',
-              ),
-            ),
-          );
-        } else {
-          setState(() {
-            _errorMessage = 'Please check your email and click the confirmation link, then come back and login.';
-            _isSignUp = false; // Switch to sign in mode
-          });
-        }
+        // Switch to login mode and show verification message
+        setState(() {
+          _isSignUp = false;
+          _errorMessage = 'Please check your email and click the confirmation link, then come back and login.';
+          _isWarning = true;
+          // Preserve the email for convenience
+          _passwordController.clear();
+        });
       }
     } catch (error) {
       if (mounted) {
         setState(() {
-          _errorMessage = _parseSupabaseError(error.toString());
+          _errorMessage = 'Please check your email and click the confirmation link, then come back and login.';
+          _isWarning = true;
         });
       }
     } finally {
@@ -155,6 +144,7 @@ class _LoginPageState extends State<LoginPage> {
               setState(() {
                 _isSignUp = !_isSignUp;
                 _errorMessage = '';
+                _isWarning = false;
                 _formKey.currentState?.reset();
               });
             },
@@ -177,6 +167,7 @@ class _LoginPageState extends State<LoginPage> {
               obscurePassword: _obscurePassword,
               confirmPasswordObscure: _confirmPasswordObscure,
               isSignUp: _isSignUp,
+              isWarning: _isWarning,
               onTogglePasswordVisibility: () {
                 setState(() {
                   _obscurePassword = !_obscurePassword;

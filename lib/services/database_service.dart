@@ -40,6 +40,7 @@ class DatabaseService {
     required Map<String, dynamic> requirements,
     Map<String, dynamic>? additionalDetails,
     required String creatorId,
+    String? coverImageUrl,
   }) async {
     if (_configProvider.isDemo) {
       return 'demo-meet-${DateTime.now().millisecondsSinceEpoch}';
@@ -52,6 +53,12 @@ class DatabaseService {
           return null;
         }
         
+        print('Creating meet with data:');
+        print('Type: $type');
+        print('Title: $title');
+        print('Time: ${meetTime.toUtc().toIso8601String()}');
+        print('Creator: ${user.id}');
+        
         // Extract location details
         final String address = location['address'] ?? '';
         final double latitude = location['latitude'] ?? 0.0;
@@ -61,29 +68,63 @@ class DatabaseService {
         final meetData = {
           'title': title,
           'description': description,
+          'type': type,
           'location': address,
           'latitude': latitude,
           'longitude': longitude,
-          'time': meetTime.toIso8601String(),
-          'type': type,
+          'time': meetTime.toUtc().toIso8601String(),
           'max_participants': maxParticipants,
           'creator_id': user.id,
-          'participant_ids': [user.id], // Creator is automatically a participant
-          'image_url': additionalDetails?['imageUrl'] ?? '',
-          'created_at': DateTime.now().toIso8601String(),
+          'participant_ids': [user.id],
+          'status': 'active',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
         };
-        
+
+        print('Inserting meet into database...');
         final response = await _supabase
             .from('meets')
             .insert(meetData)
-            .select()
+            .select('id')
             .single();
+            
+        final meetId = response['id'] as String;
+        print('Meet created with ID: $meetId');
+
+        // Verify the meet exists with retries
+        print('Verifying meet creation...');
+        bool meetExists = false;
+        int retries = 0;
+        const maxRetries = 3;
         
-        print('Meet created successfully with ID: ${response['id']}');
-        return response['id'];
+        while (!meetExists && retries < maxRetries) {
+          try {
+            final verifyResponse = await _supabase
+                .from('meets')
+                .select()
+                .eq('id', meetId)
+                .single();
+                
+            if (verifyResponse != null) {
+              meetExists = true;
+              print('Meet verified successfully');
+            }
+          } catch (e) {
+            print('Retry $retries: Meet not found yet, waiting...');
+            await Future.delayed(const Duration(milliseconds: 500));
+            retries++;
+          }
+        }
+        
+        if (!meetExists) {
+          print('Failed to verify meet creation after $maxRetries attempts');
+          throw Exception('Failed to verify meet creation');
+        }
+        
+        return meetId;
       } catch (e) {
         print('Error creating meet: $e');
-        return null;
+        throw Exception('Failed to create meet: $e');
       }
     }
   }
@@ -213,6 +254,154 @@ class DatabaseService {
       } catch (e) {
         print('Error fetching meet by ID: $e');
         return null;
+      }
+    }
+  }
+
+  // Get SafeWalk meets specifically
+  Future<List<Meet>> getSafeWalkMeets() async {
+    if (_configProvider.isDemo) {
+      return [];
+    } else {
+      try {
+        final response = await _supabase
+            .from('meets')
+            .select()
+            .eq('type', 'SafeWalk')
+            .gt('time', DateTime.now().toIso8601String())
+            .order('time')
+            .limit(10);
+            
+        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+      } catch (e) {
+        print('Error fetching SafeWalk meets: $e');
+        return [];
+      }
+    }
+  }
+
+  // Get active SafeWalks (happening now or soon)
+  Future<List<Meet>> getActiveSafeWalks() async {
+    if (_configProvider.isDemo) {
+      return [];
+    } else {
+      try {
+        final now = DateTime.now();
+        final oneHourFromNow = now.add(const Duration(hours: 1));
+        
+        final response = await _supabase
+            .from('meets')
+            .select()
+            .eq('type', 'SafeWalk')
+            .gte('time', now.toIso8601String())
+            .lte('time', oneHourFromNow.toIso8601String())
+            .order('time');
+            
+        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+      } catch (e) {
+        print('Error fetching active SafeWalks: $e');
+        return [];
+      }
+    }
+  }
+
+  // Update meet status (for SafeWalk monitoring)
+  Future<bool> updateMeetStatus(String meetId, String status) async {
+    if (_configProvider.isDemo) {
+      return true;
+    } else {
+      try {
+        await _supabase
+            .from('meets')
+            .update({
+              'status': status,
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('id', meetId);
+        
+        // Also update SafeWalk logs if it's a SafeWalk
+        final meet = await getMeetById(meetId);
+        if (meet?.type == 'SafeWalk') {
+          await _supabase
+              .from('safewalk_logs')
+              .update({
+                'status': status,
+                'updated_at': DateTime.now().toIso8601String(),
+              })
+              .eq('meet_id', meetId);
+        }
+        
+        return true;
+      } catch (e) {
+        print('Error updating meet status: $e');
+        return false;
+      }
+    }
+  }
+
+  // Get user's SafeWalk history
+  Future<List<Meet>> getUserSafeWalkHistory(String userId) async {
+    if (_configProvider.isDemo) {
+      return [];
+    } else {
+      try {
+        final response = await _supabase
+            .from('meets')
+            .select()
+            .eq('type', 'SafeWalk')
+            .or('creator_id.eq.$userId,participant_ids.cs.["$userId"]')
+            .order('time', ascending: false)
+            .limit(20);
+            
+        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+      } catch (e) {
+        print('Error fetching SafeWalk history: $e');
+        return [];
+      }
+    }
+  }
+
+  // Emergency: Update SafeWalk with panic alert
+  Future<bool> triggerSafeWalkEmergency(String meetId, String userId) async {
+    if (_configProvider.isDemo) {
+      return true;
+    } else {
+      try {
+        // Update meet status
+        await _supabase
+            .from('meets')
+            .update({
+              'status': 'emergency',
+              'emergency_triggered_by': userId,
+              'emergency_time': DateTime.now().toIso8601String(),
+            })
+            .eq('id', meetId);
+        
+        // Log emergency in SafeWalk logs
+        await _supabase
+            .from('safewalk_logs')
+            .update({
+              'status': 'emergency',
+              'emergency_triggered': true,
+              'emergency_time': DateTime.now().toIso8601String(),
+              'emergency_user': userId,
+            })
+            .eq('meet_id', meetId);
+        
+        // Create emergency alert record
+        await _supabase.from('emergency_alerts').insert({
+          'meet_id': meetId,
+          'user_id': userId,
+          'alert_type': 'panic_button',
+          'location_data': {}, // Would contain GPS coordinates in real implementation
+          'timestamp': DateTime.now().toIso8601String(),
+          'status': 'active',
+        });
+        
+        return true;
+      } catch (e) {
+        print('Error triggering SafeWalk emergency: $e');
+        return false;
       }
     }
   }

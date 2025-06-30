@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
@@ -37,9 +38,56 @@ class AuthService {
       
       final user = response.user;
       if (user != null) {
-        // Get complete user data from our users table
-        final userData = await getCurrentUser();
-        return userData;
+        // Check if email is confirmed from auth metadata
+        final isEmailConfirmed = user.emailConfirmedAt != null;
+        if (!isEmailConfirmed) {
+          throw Exception('Email not confirmed. Please check your email and click the confirmation link.');
+        }
+
+        // Try to get existing user details
+        try {
+          final userData = await _supabase
+              .from('user_details')
+              .select()
+              .eq('id', user.id)
+              .maybeSingle();
+
+          if (userData == null) {
+            // Create user details if they don't exist
+            final userToSave = UserModel(
+              uid: user.id,
+              email: user.email ?? '',
+              displayName: user.userMetadata?['name'] ?? '',
+              photoURL: user.userMetadata?['avatar_url'] ?? '',
+            );
+            
+            // Store in user_details
+            await _supabase.from('user_details').insert({
+              'id': user.id,
+              'display_name': userToSave.displayName,
+              'email': userToSave.email,
+              'avatar_url': userToSave.photoURL,
+              'created_at': DateTime.now().toIso8601String(),
+              'last_seen': DateTime.now().toIso8601String(),
+              'preferences': {
+                'user_type': 'other',
+                'is_verified': true
+              }
+            });
+          } else {
+            // Update last seen timestamp
+            await _supabase
+                .from('user_details')
+                .update({'last_seen': DateTime.now().toIso8601String()})
+                .eq('id', user.id);
+          }
+        } catch (e) {
+          print('Error managing user details during login: $e');
+          // Continue with login even if user_details management fails
+        }
+
+        // Return user model with complete data
+        return await getCurrentUser();
       }
       
       return null;
@@ -108,14 +156,44 @@ class AuthService {
     if (user == null) return null;
     
     try {
-      // Try to get additional user data from our users table
+      // Try to get additional user data from our user_details table
       final response = await _supabase
-          .from('users')
+          .from('user_details')
           .select()
           .eq('id', user.id)
           .single();
       
-      return UserModel.fromMap(response, user.id);
+      // Extract preferences
+      Map<String, dynamic> prefs = {};
+      if (response['preferences'] != null) {
+        if (response['preferences'] is String) {
+          prefs = Map<String, dynamic>.from(jsonDecode(response['preferences']));
+        } else {
+          prefs = Map<String, dynamic>.from(response['preferences']);
+        }
+      }
+      
+      return UserModel(
+        uid: user.id,
+        email: user.email ?? '',
+        displayName: response['display_name'] ?? response['full_name'] ?? '',
+        photoURL: response['avatar_url'] ?? '',
+        bio: response['bio'] ?? '',
+        interests: List<String>.from(prefs['interests'] ?? []),
+        school: prefs['school'] ?? '',
+        major: prefs['major'] ?? '',
+        graduationYear: prefs['graduation_year'] ?? '',
+        joinDate: response['created_at'] != null 
+          ? DateTime.parse(response['created_at']) 
+          : DateTime.now(),
+        meetsCreated: prefs['meets_created'] ?? 0,
+        meetsJoined: prefs['meets_joined'] ?? 0,
+        userType: prefs['user_type'] ?? 'other',
+        isVerified: prefs['is_verified'] ?? false,
+        lastLogin: response['last_seen'] != null 
+          ? DateTime.parse(response['last_seen']) 
+          : null,
+      );
     } catch (e) {
       print('Error fetching user data from Supabase: $e');
     }
@@ -124,21 +202,21 @@ class AuthService {
     return _userFromSupabaseUser(user);
   }
 
-  // Save user data to Supabase users table
+  // Save user data to Supabase user_details table
   Future<void> _saveUserToSupabase(User user, {String? customDisplayName}) async {
     try {
       // Check if the user already exists
       final existingUser = await _supabase
-          .from('users')
+          .from('user_details')
           .select()
           .eq('id', user.id)
           .maybeSingle();
       
       if (existingUser != null) {
-        // User already exists, just update login time
+        // User already exists, just update last seen
         await _supabase
-            .from('users')
-            .update({'last_login': DateTime.now().toIso8601String()})
+            .from('user_details')
+            .update({'last_seen': DateTime.now().toIso8601String()})
             .eq('id', user.id);
       } else {
         // New user - determine user type based on email domain
@@ -155,25 +233,28 @@ class AuthService {
         }
         
         // Create basic user data
-        final userData = UserModel(
-          uid: user.id,
-          email: user.email ?? '',
-          displayName: customDisplayName ?? user.userMetadata?['name'] ?? '',
-          photoURL: user.userMetadata?['avatar_url'] ?? '',
-          userType: userType,
-          isVerified: isVerified,
-          joinDate: DateTime.now(),
-        ).toMap();
+        final userData = {
+          'id': user.id,
+          'display_name': customDisplayName ?? user.userMetadata?['name'] ?? '',
+          'full_name': customDisplayName ?? user.userMetadata?['name'] ?? '',
+          'avatar_url': user.userMetadata?['avatar_url'] ?? '',
+          'preferences': {
+            'user_type': userType,
+            'is_verified': isVerified
+          },
+          'created_at': DateTime.now().toIso8601String(),
+          'last_seen': DateTime.now().toIso8601String()
+        };
 
-        print('Creating new user with display name: ${customDisplayName ?? user.userMetadata?['name'] ?? ''}');
+        print('Creating new user details with name: ${customDisplayName ?? user.userMetadata?['name'] ?? ''}');
         print('User data to be inserted: $userData');
 
-        // Store in Supabase
-        await _supabase.from('users').insert(userData);
+        // Store in Supabase user_details table
+        await _supabase.from('user_details').insert(userData);
       }
     } catch (e) {
       print('Supabase write error: $e');
-      throw Exception('Failed to save user data');
+      throw Exception('Failed to save user details: $e');
     }
   }
 
@@ -190,12 +271,51 @@ class AuthService {
   Future<UserModel?> getUserById(String userId) async {
     try {
       final response = await _supabase
-          .from('users')
+          .from('user_details')
           .select()
           .eq('id', userId)
           .single();
       
-      return UserModel.fromMap(response, userId);
+      // Extract preferences
+      Map<String, dynamic> prefs = {};
+      if (response['preferences'] != null) {
+        if (response['preferences'] is String) {
+          prefs = Map<String, dynamic>.from(jsonDecode(response['preferences']));
+        } else {
+          prefs = Map<String, dynamic>.from(response['preferences']);
+        }
+      }
+      
+      // Try to get email from auth user if available
+      String? email;
+      try {
+        final authUser = await _supabase.auth.admin.getUserById(userId);
+        email = authUser.user?.email;
+      } catch (e) {
+        print('Could not fetch auth user email: $e');
+      }
+      
+      return UserModel(
+        uid: userId,
+        email: email ?? '',
+        displayName: response['display_name'] ?? response['full_name'] ?? '',
+        photoURL: response['avatar_url'] ?? '',
+        bio: response['bio'] ?? '',
+        interests: List<String>.from(prefs['interests'] ?? []),
+        school: prefs['school'] ?? '',
+        major: prefs['major'] ?? '',
+        graduationYear: prefs['graduation_year'] ?? '',
+        joinDate: response['created_at'] != null 
+          ? DateTime.parse(response['created_at']) 
+          : DateTime.now(),
+        meetsCreated: prefs['meets_created'] ?? 0,
+        meetsJoined: prefs['meets_joined'] ?? 0,
+        userType: prefs['user_type'] ?? 'other',
+        isVerified: prefs['is_verified'] ?? false,
+        lastLogin: response['last_seen'] != null 
+          ? DateTime.parse(response['last_seen']) 
+          : null,
+      );
     } catch (e) {
       print('Error fetching user by ID: $e');
       return null;
