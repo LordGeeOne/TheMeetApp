@@ -48,11 +48,12 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     
-    // Fetch the complete user data when the page is loaded
-    Future.microtask(() {
-      final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false); // Use prefixed AuthProvider
-      authProvider.refreshUserData();
-    });
+    // Initialize with cached data immediately
+    final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context, listen: false);
+    final user = authProvider.user;
+    if (user != null) {
+      _initializeControllers(user);
+    }
   }
   
   @override
@@ -125,7 +126,6 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
   @override
   Widget build(BuildContext context) {
     final authProvider = flutter_provider.Provider.of<app_auth_provider.AuthProvider>(context);
-    final meetProvider = flutter_provider.Provider.of<MeetProvider>(context);
     final themeProvider = flutter_provider.Provider.of<ThemeProvider>(context);
     final theme = Theme.of(context);
     
@@ -155,140 +155,142 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     }
     
     return Scaffold(
+      extendBodyBehindAppBar: true,
       body: AnimatedBackground(
-        isDark: false, // Always light theme
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(20, 40, 20, 20),
-                decoration: BoxDecoration(
-                  color: themeProvider.cardBackgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 30,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    ModernProfileHeader(
-                      user: user,
-                      themeProvider: themeProvider,
-                      onEditTapped: () => toggleEditMode(),
-                      onImageTapped: _showChangeProfileImageDialog,
-                      isEditing: _isEditing,
-                      isUploadingImage: _isUploadingProfileImage,
-                    ),
-                    const SizedBox(height: 20),
-                    Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_isEditing)
-                            _buildEditableProfileFields(user, themeProvider, theme)
-                          else
-                            _buildReadOnlyProfileInfo(user, themeProvider, theme),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Interests',
-                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 12),
-                          _buildInterestsSection(themeProvider, theme),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Your Meets',
-                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 12),
-                          // Add meets list or tabs
-                          ],
-                      ),
-                    ),
-                  ],
-                ),
+        isDark: false,
+        child: SafeArea(
+          child: Container(
+            width: double.infinity,
+            height: double.infinity,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 20),
+                  ModernProfileHeader(
+                    user: user,
+                    isEditing: _isEditing,
+                    isUploadingImage: _isUploadingProfileImage,
+                    themeProvider: themeProvider,
+                    onEditTapped: () => toggleEditMode(),
+                    onImageTapped: _showChangeProfileImageDialog,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: _isEditing 
+                      ? _buildEditableProfileFields(user, themeProvider, theme)
+                      : _buildReadOnlyProfileInfo(user, themeProvider, theme),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildEditableProfileFields(UserModel user, ThemeProvider themeProvider, ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextFormField(
-          controller: _nameController,
-          textCapitalization: TextCapitalization.words,
-          keyboardType: TextInputType.name,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            labelText: 'Display Name',
-            hintText: 'How you appear to others',
-            prefixIcon: Icon(Icons.person_outline, color: theme.colorScheme.primary.withOpacity(0.7)),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: theme.colorScheme.surface.withOpacity(0.5),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor.withOpacity(0.95),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            spreadRadius: 1,
           ),
-          style: theme.textTheme.bodyLarge,
-          validator: (value) => value!.isEmpty ? 'Name cannot be empty' : null,
-        ),
-        const SizedBox(height: 20),
-        TextFormField(
-          controller: _bioController,
-          decoration: InputDecoration(
-            labelText: 'Bio',
-            hintText: 'Tell us about yourself (max 150 characters)',
-            prefixIcon: Icon(Icons.edit_note_outlined, color: theme.colorScheme.primary.withOpacity(0.7)),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: theme.colorScheme.surface.withOpacity(0.5),
-            alignLabelWithHint: true,
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            keyboardType: TextInputType.name,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: 'Display Name',
+              hintText: 'How you appear to others',
+              prefixIcon: Icon(Icons.person_outline, color: theme.colorScheme.primary.withOpacity(0.7)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: theme.colorScheme.surface.withOpacity(0.5),
+            ),
+            style: theme.textTheme.bodyLarge,
+            validator: (value) => value!.isEmpty ? 'Name cannot be empty' : null,
           ),
-          style: theme.textTheme.bodyLarge,
-          maxLines: 3,
-          maxLength: 150,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          user.email,
-          style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodySmall?.color?.withOpacity(0.7)),
-        ),
-        const SizedBox(height: 20),
-        _buildStatsRow(user, themeProvider, theme, isEditing: true),
-      ],
+          const SizedBox(height: 20),
+          TextFormField(
+            controller: _bioController,
+            decoration: InputDecoration(
+              labelText: 'Bio',
+              hintText: 'Tell us about yourself (max 150 characters)',
+              prefixIcon: Icon(Icons.edit_note_outlined, color: theme.colorScheme.primary.withOpacity(0.7)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: theme.colorScheme.surface.withOpacity(0.5),
+              alignLabelWithHint: true,
+            ),
+            style: theme.textTheme.bodyLarge,
+            maxLines: 3,
+            maxLength: 150,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            user.email,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.textTheme.bodySmall?.color?.withOpacity(0.7)
+            ),
+          ),
+          const SizedBox(height: 20),
+          _buildStatsRow(user, themeProvider, theme, isEditing: true),
+        ],
+      ),
     );
   }
 
   Widget _buildReadOnlyProfileInfo(UserModel user, ThemeProvider themeProvider, ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center, // Center align read-only info
-      children: [
-        // Name is in AppBar, so no need to repeat here unless desired
-        // const SizedBox(height: 8), // Space from AppBar title if it were here
-        Text(
-          user.email,
-          style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodySmall?.color?.withOpacity(0.7)),
-        ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Text(
-            user.bio.isNotEmpty ? user.bio : 'No bio yet.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge?.copyWith(height: 1.5, color: theme.textTheme.bodySmall?.color?.withOpacity(0.9)),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor.withOpacity(0.95),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            spreadRadius: 1,
           ),
-        ),
-        const SizedBox(height: 24),
-        _buildStatsRow(user, themeProvider, theme),
-      ],
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            user.email,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.textTheme.bodySmall?.color?.withOpacity(0.7)
+            ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Text(
+              user.bio.isNotEmpty ? user.bio : 'No bio yet.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                height: 1.5,
+                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.9)
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          _buildStatsRow(user, themeProvider, theme),
+        ],
+      ),
     );
   }
 
@@ -296,7 +298,9 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: isEditing ? Colors.transparent : theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
+        color: isEditing 
+          ? Colors.transparent 
+          : theme.colorScheme.surfaceVariant.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -325,7 +329,8 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
         Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
+            color: theme.textTheme.bodySmall?.color?.withOpacity(0.8),
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],

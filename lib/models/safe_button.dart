@@ -64,20 +64,16 @@ class SafeButton {
   SafeButton copyWith({
     String? id,
     String? name,
-    String? type,
     String? action,
-    DateTime? createdAt,
+    String? type,
     DateTime? lastTriggered,
-    bool? isActive,
   }) {
     return SafeButton(
       id: id ?? this.id,
       name: name ?? this.name,
-      type: type ?? this.type,
       action: action ?? this.action,
-      createdAt: createdAt ?? this.createdAt,
+      type: type ?? this.type,
       lastTriggered: lastTriggered ?? this.lastTriggered,
-      isActive: isActive ?? this.isActive,
     );
   }
 

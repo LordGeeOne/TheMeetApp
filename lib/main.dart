@@ -13,7 +13,7 @@ import 'package:the_meet_app/pages/login_signup/login_page.dart';
 import 'package:the_meet_app/screens/onboarding_screen.dart';
 import 'package:the_meet_app/screens/explore_screens/map_view_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
-import 'package:the_meet_app/screens/settings_screen.dart';
+import 'package:the_meet_app/pages/settings/settings_page.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/widgets/navigation/main_navigation_bar.dart';
 import 'package:the_meet_app/widgets/screen_lock_overlay.dart';
@@ -23,10 +23,15 @@ import 'package:the_meet_app/providers/screen_lock_provider.dart';
 import 'package:the_meet_app/config/supabase_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:math';
+import 'package:the_meet_app/services/user_cache_service.dart';
 
 void main() async {
   // This ensures Flutter is properly initialized before we do anything else
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize SharedPreferences
+  final prefs = await SharedPreferences.getInstance();
+  final userCache = UserCacheService(prefs);
 
   // Show a loading app while Supabase initializes
   runApp(const LoadingApp());
@@ -69,7 +74,7 @@ void main() async {
     provider_pkg.MultiProvider(
       providers: [
         provider_pkg.ChangeNotifierProvider(create: (_) => configProvider),
-        provider_pkg.ChangeNotifierProvider(create: (_) => AuthProvider(configProvider, delayInit: true)),
+        provider_pkg.ChangeNotifierProvider(create: (_) => AuthProvider(configProvider, userCache, delayInit: true)),
         provider_pkg.ChangeNotifierProvider(create: (_) => UserProvider()),
         provider_pkg.ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),
         provider_pkg.ChangeNotifierProvider(create: (_) => ChatProvider()),
@@ -408,14 +413,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     debugPrint('🔄 App resumed - checking for background services');
     
     if (_initialized) {
-      // Stub: Background monitoring would be handled here
-      print('Background monitoring check - stubbed');
-      
-      // Resume button provider if needed
-      if (mounted) {
-        final safeButtonProvider = provider_pkg.Provider.of<SafeButtonProvider>(context, listen: false);
-        safeButtonProvider.resumeListeningIfNeeded();
-      }
+      // App is already initialized
+      return;
     }
   }
 

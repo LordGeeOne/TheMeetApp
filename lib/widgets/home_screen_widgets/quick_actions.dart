@@ -4,6 +4,7 @@ import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/pages/create_meet/meet_templates_page.dart';
 import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/widgets/navigation/main_navigation_bar.dart';
+import 'package:the_meet_app/widgets/pop-up_dialogs/safe_walk_info_card.dart';
 
 class QuickActions extends StatelessWidget {
   final VoidCallback? onSavedPressed;
@@ -149,14 +150,22 @@ class QuickActions extends StatelessWidget {
 
   void _navigateToSafeWalk(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context, listen: false);
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const CreateMeetPage(meetType: 'SafeWalk'),
-        settings: const RouteSettings(name: 'SafeWalk'),
+    
+    showDialog(
+      context: context,
+      builder: (context) => SafeWalkInfoCard(
+        onContinue: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const CreateMeetPage(meetType: 'SafeWalk'),
+              settings: const RouteSettings(name: 'SafeWalk'),
+            ),
+          ).then((value) {
+            meetProvider.refreshMeets();
+          });
+        },
       ),
-    ).then((value) {
-      meetProvider.refreshMeets();
-    });
+    );
   }
 }

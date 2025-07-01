@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
+import '../../widgets/navigation/consistent_app_bar.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -60,57 +61,33 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Count unread notifications
     final unreadCount = _notifications.where((notif) => !notif.isRead).length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), // Style guide background
-      appBar: AppBar(
-        title: const Text(
-          'Notifications',
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.5,
-            color: Colors.white,
-          ),
-        ),
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: ConsistentAppBar(
+        title: 'Notifications',
         centerTitle: false,
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF667eea), // Primary blue
-                Color(0xFF764ba2), // Purple accent
-              ],
-            ),
-          ),
-        ),
-        iconTheme: const IconThemeData(color: Colors.white),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [
-          if (unreadCount > 0)
-            TextButton.icon(
-              icon: const Icon(Icons.done_all, size: 18, color: Colors.white),
-              label: const Text(
-                'Mark all read',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
-                  fontFamily: 'Montserrat',
+        actions: unreadCount > 0
+            ? [
+                TextButton.icon(
+                  icon: const Icon(Icons.done_all, size: 18, color: Colors.white),
+                  label: const Text(
+                    'Mark all read',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                      fontFamily: 'Montserrat',
+                    ),
+                  ),
+                  onPressed: _markAllAsRead,
                 ),
-              ),
-              onPressed: _markAllAsRead,
-            ),
-        ],
+              ]
+            : null,
       ),
       body: _notifications.isEmpty
           ? _buildEmptyState()

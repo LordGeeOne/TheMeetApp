@@ -6,7 +6,6 @@ import 'package:the_meet_app/services/image_upload_service.dart';
 import 'package:the_meet_app/services/map_service.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/utils/snackbar_util.dart';
-import 'package:the_meet_app/models/location_prediction.dart';
 import 'package:the_meet_app/models/location_prediction_list.dart';
 import 'package:the_meet_app/widgets/create_meet_form_widgets/location_picker_field.dart';
 import 'package:the_meet_app/widgets/create_meet_form_widgets/meet_image_picker.dart';

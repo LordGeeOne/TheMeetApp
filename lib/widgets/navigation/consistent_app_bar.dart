@@ -8,6 +8,7 @@ class ConsistentAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? backgroundColor;
   final Color? foregroundColor;
   final double? elevation;
+  final PreferredSizeWidget? bottom;
 
   const ConsistentAppBar({
     super.key,
@@ -18,6 +19,7 @@ class ConsistentAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.elevation,
+    this.bottom,
   });
 
   @override
@@ -26,20 +28,37 @@ class ConsistentAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: Text(
         title,
         style: const TextStyle(
+          fontFamily: 'Montserrat',
           fontSize: 20,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.bold,
+          letterSpacing: -0.5,
+          color: Colors.white,
         ),
       ),
       centerTitle: centerTitle,
-      backgroundColor: backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
-      foregroundColor: foregroundColor ?? Theme.of(context).textTheme.titleLarge?.color,
       elevation: elevation ?? 0,
-      scrolledUnderElevation: 0,
+      backgroundColor: Colors.transparent,
+      iconTheme: const IconThemeData(color: Colors.white),
+      flexibleSpace: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF667eea), // Primary blue
+              Color(0xFF764ba2), // Purple accent
+            ],
+          ),
+        ),
+      ),
       actions: actions,
       leading: leading,
+      bottom: bottom,
     );
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => Size.fromHeight(
+    kToolbarHeight + (bottom?.preferredSize.height ?? 0.0)
+  );
 }

@@ -157,7 +157,7 @@ class CampusLocationService {
   static List<String> getNearbyEmergencyPoints(String locationName) {
     // This would be integrated with actual campus emergency infrastructure
     return [
-      'Emergency Call Box - ${locationName}',
+      'Emergency Call Box - $locationName',
       'Security Patrol Point',
       'Campus Health Centre',
       'Main Security Office',

@@ -46,10 +46,6 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
   DateTime _meetDate = DateTime.now();
   late TimeOfDay _meetTime;
 
-  // Add route validation state
-  Map<String, dynamic>? _routeValidation;
-  bool _showRouteInfo = false;
-
   @override
   void initState() {
     super.initState();
@@ -66,26 +62,6 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
       return 'SafeWalk';
     }
     return 'SafeWalk from $_startLocation to $_endLocation';
-  }
-
-  // Validate and show route information
-  void _validateRoute() {
-    if (_startLocation != null && _endLocation != null) {
-      setState(() {
-        _routeValidation = CampusLocationService.validateSafeWalkRoute(
-          _startLocation!,
-          _endLocation!,
-          DateTime(
-            _meetDate.year,
-            _meetDate.month,
-            _meetDate.day,
-            _meetTime.hour,
-            _meetTime.minute,
-          ),
-        );
-        _showRouteInfo = true;
-      });
-    }
   }
 
   @override
@@ -209,7 +185,7 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                                 SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    'SPU CAMPUS SECURITY SERVICE',
+                                    'CAMPUS SECURITY SERVICE',
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
@@ -226,7 +202,7 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                             ),
                             SizedBox(height: 8),
                             Text(
-                              'EMERGENCY: Press power button 5 times to send a panic alert during your walk.',
+                              'EMERGENCY: Press the set panic buttons to send a panic alert during your walk.',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -270,7 +246,6 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                             setState(() {
                               _startLocation = value;
                             });
-                            _validateRoute();
                           },
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -311,7 +286,6 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                             setState(() {
                               _endLocation = value;
                             });
-                            _validateRoute();
                           },
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -322,82 +296,6 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      
-                      // Route validation information
-                      if (_showRouteInfo && _routeValidation != null)
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.blue.withOpacity(0.3)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.info, color: Colors.blue, size: 20),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    'Route Information',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.blue,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Icon(Icons.access_time, size: 16, color: Colors.grey[600]),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Estimated time: ${_routeValidation!['estimatedDuration']} minutes',
-                                    style: TextStyle(color: Colors.grey[700]),
-                                  ),
-                                ],
-                              ),
-                              if (_routeValidation!['warnings'].isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                ...(_routeValidation!['warnings'] as List<String>).map(
-                                  (warning) => Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(Icons.warning_amber, size: 16, color: Colors.orange),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          warning,
-                                          style: TextStyle(color: Colors.orange[800], fontSize: 13),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if (_routeValidation!['recommendations'].isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                ...(_routeValidation!['recommendations'] as List<String>).map(
-                                  (rec) => Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(Icons.lightbulb_outline, size: 16, color: Colors.green),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          rec,
-                                          style: TextStyle(color: Colors.green[800], fontSize: 13),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
                       
                       // Additional notes
                       Container(
@@ -772,28 +670,6 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
           _isSubmitting = false;
         });
       }
-    }
-  }
-
-  // Modified _logSafeWalkCreation to accept meetData instead of Meet object
-  Future<void> _logSafeWalkCreation(String meetId, Map<String, dynamic> meetData) async {
-    try {
-      await Supabase.instance.client.from('safewalk_logs').insert({
-        'meet_id': meetId,
-        'route': meetData['location'],
-        'start_location': _startLocation,
-        'end_location': _endLocation,
-        'scheduled_time': meetData['time'],
-        'creator_id': meetData['creator_id'],
-        'security_notified': _notifySecurity,
-        'emergency_enabled': _enableEmergencyAlerts,
-        'max_participants': _maxParticipants,
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-        'status': 'scheduled',
-      });
-    } catch (e) {
-      print('Error logging SafeWalk creation: $e');
-      // Don't fail the operation if logging fails
     }
   }
 

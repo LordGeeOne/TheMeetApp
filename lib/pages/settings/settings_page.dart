@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
-import 'package:the_meet_app/screens/safe_module_screen.dart';
+import 'package:the_meet_app/pages/safe_module/safe_module_page.dart';
+import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,10 +25,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-        elevation: 0,
-        centerTitle: true,
+      appBar: const ConsistentAppBar(
+        title: 'Settings',
       ),
       body: Stack(
         children: [

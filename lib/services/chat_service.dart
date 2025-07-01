@@ -33,7 +33,7 @@ class ChatService {
               .eq('id', meet.id)
               .single();
               
-          if (meetData != null && meetData['chat_id'] != null) {
+          if (meetData['chat_id'] != null) {
             chatId = meetData['chat_id'];
             print('Found existing chat: $chatId');
             chatCreated = true;

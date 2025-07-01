@@ -5,10 +5,12 @@ import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/services/auth_service.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:the_meet_app/services/user_cache_service.dart';
 
 class AuthProvider with ChangeNotifier {
   final ConfigProvider _configProvider;
   final AuthService _authService;
+  final UserCacheService _userCache;
   UserModel? _user;
   bool _isLoading = false;
   bool _isInitialized = false;
@@ -29,7 +31,7 @@ class AuthProvider with ChangeNotifier {
   bool get needsProfileSetup => _needsProfileSetup;
   Map<String, dynamic> get profileSetupData => _profileSetupData;
 
-  AuthProvider(this._configProvider, {bool delayInit = false}) : 
+  AuthProvider(this._configProvider, this._userCache, {bool delayInit = false}) : 
     _authService = AuthService(_configProvider) {
     // Don't initialize in constructor if delayInit is true
     if (!delayInit) {
@@ -273,6 +275,8 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
     
     await _authService.signOut();
+    await _userCache.clearCache();
+    _user = null;
     
     _isLoading = false;
     notifyListeners();
@@ -289,6 +293,7 @@ class AuthProvider with ChangeNotifier {
       final updatedUser = await _authService.getCurrentUser();
       if (updatedUser != null) {
         _user = updatedUser;
+        await _userCache.cacheUserData(updatedUser);
       }
       
       _isLoading = false;
@@ -329,6 +334,7 @@ class AuthProvider with ChangeNotifier {
       final result = await _authService.updateUserProfile(updatedUser);
       if (result) {
         _user = updatedUser;
+        await _userCache.cacheUserData(updatedUser);
       }
       
       _isLoading = false;
@@ -370,6 +376,7 @@ class AuthProvider with ChangeNotifier {
       final success = await _authService.deleteAccount(password);
       if (success) {
         _user = null; // Clear user data on successful deletion
+        await _userCache.clearCache();
       }
       _isLoading = false;
       notifyListeners();

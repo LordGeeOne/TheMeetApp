@@ -105,11 +105,9 @@ class DatabaseService {
                 .eq('id', meetId)
                 .single();
                 
-            if (verifyResponse != null) {
-              meetExists = true;
-              print('Meet verified successfully');
-            }
-          } catch (e) {
+            meetExists = true;
+            print('Meet verified successfully');
+                    } catch (e) {
             print('Retry $retries: Meet not found yet, waiting...');
             await Future.delayed(const Duration(milliseconds: 500));
             retries++;

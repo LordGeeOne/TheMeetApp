@@ -188,10 +188,10 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        Expanded(
+                        const Expanded(
                           child: Text(
                             'Customize your Meet',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,

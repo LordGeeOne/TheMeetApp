@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'create_meet_page.dart';
+import '../../widgets/pop-up_dialogs/safe_walk_info_card.dart';
 
 // Style guide constants
 const Color primaryBlue = Color(0xFF667eea);
@@ -252,15 +253,15 @@ class MeetTemplatesPage extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                const Row(
                                   children: [
                                     Icon(
                                       Icons.lightbulb_outline,
                                       color: primaryBlue,
                                       size: 24,
                                     ),
-                                    const SizedBox(width: 8),
-                                    const Text(
+                                    SizedBox(width: 8),
+                                    Text(
                                       'Tips for a Successful Meet',
                                       style: TextStyle(
                                         fontSize: 18,
@@ -481,67 +482,16 @@ class MeetTemplatesPage extends StatelessWidget {
     if (meetType == 'SafeWalk') {
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('SPU SafeWalk Service'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'SPU STUDENTS ONLY',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.red,
-                ),
+        builder: (context) => SafeWalkInfoCard(
+          onContinue: () {
+            // Navigate to create form for further customization
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CreateMeetPage(meetType: meetType),
               ),
-              const SizedBox(height: 12),
-              const Text('SafeWalk service includes:'),
-              const SizedBox(height: 8),
-              const Text('• Campus security notification of your route'),
-              const Text('• Emergency alert by pressing power button 5 times'),
-              const Text('• Real-time location monitoring by security'),
-              const Text('• Priority response to any incidents'),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Icon(Icons.info_outline, size: 16, color: Colors.amber),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Student ID verification required',
-                      style: TextStyle(
-                        fontStyle: FontStyle.italic,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                // Navigate to create form for further customization
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => CreateMeetPage(meetType: meetType),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Continue to SafeWalk'),
-            ),
-          ],
+            );
+          },
         ),
       );
       return;

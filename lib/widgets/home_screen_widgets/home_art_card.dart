@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:the_meet_app/providers/user_provider.dart';
+import 'package:the_meet_app/providers/auth_provider.dart';
 
 class ArtCard extends StatelessWidget {
   final double scrollOffset;
@@ -12,7 +12,8 @@ class ArtCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userProvider = Provider.of<UserProvider>(context);
+    final authProvider = Provider.of<AuthProvider>(context);
+    final user = authProvider.user;
     
     // Maximum scroll distance to complete the animation
     const double maxScrollDistance = 150.0;
@@ -54,7 +55,7 @@ class ArtCard extends StatelessWidget {
             children: [
               // Welcome greeting
               Text(
-                'Hello, ${userProvider.currentUser?.displayName.split(' ')[0] ?? 'there'}!',
+                'Hello, ${user?.displayName.split(' ')[0] ?? 'there'}!',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 28,

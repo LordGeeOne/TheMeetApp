@@ -85,6 +85,46 @@ class UserModel {
     return map;
   }
   
+  Map<String, dynamic> toJson() => {
+    'uid': uid,
+    'email': email,
+    'display_name': displayName,
+    'avatar_url': photoURL,
+    'bio': bio,
+    'interests': interests,
+    'school': school,
+    'major': major,
+    'graduation_year': graduationYear,
+    'join_date': joinDate.toIso8601String(),
+    'meets_created': meetsCreated,
+    'meets_joined': meetsJoined,
+    'user_type': userType,
+    'is_verified': isVerified,
+    'last_login': lastLogin?.toIso8601String(),
+  };
+
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    return UserModel(
+      uid: json['uid'] as String,
+      email: json['email'] as String,
+      displayName: json['display_name'] as String,
+      photoURL: json['avatar_url'] as String? ?? '',
+      bio: json['bio'] as String? ?? '',
+      interests: List<String>.from(json['interests'] as List? ?? []),
+      school: json['school'] as String? ?? '',
+      major: json['major'] as String? ?? '',
+      graduationYear: json['graduation_year'] as String? ?? '',
+      joinDate: DateTime.parse(json['join_date'] as String),
+      meetsCreated: json['meets_created'] as int? ?? 0,
+      meetsJoined: json['meets_joined'] as int? ?? 0,
+      userType: json['user_type'] as String? ?? 'other',
+      isVerified: json['is_verified'] as bool? ?? false,
+      lastLogin: json['last_login'] != null 
+        ? DateTime.parse(json['last_login'] as String)
+        : null,
+    );
+  }
+
   UserModel copyWith({
     String? uid,
     String? email,

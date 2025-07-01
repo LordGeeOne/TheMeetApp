@@ -49,7 +49,7 @@ class SupabaseTest {
         'location': 'Test Location',
         'latitude': 37.7749,
         'longitude': -122.4194,
-        'time': DateTime.now().add(Duration(hours: 1)).toIso8601String(),
+        'time': DateTime.now().add(const Duration(hours: 1)).toIso8601String(),
         'creator_id': '00000000-0000-0000-0000-000000000000', // Sample UUID
         'participant_ids': [],
       };

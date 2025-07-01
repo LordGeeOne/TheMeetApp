@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import '../services/supabase_test.dart';
 
 class SupabaseTestScreen extends StatefulWidget {
+  const SupabaseTestScreen({super.key});
+
   @override
   _SupabaseTestScreenState createState() => _SupabaseTestScreenState();
 }
 
 class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
   bool _isRunning = false;
-  List<String> _logs = [];
+  final List<String> _logs = [];
 
   void _runTests() async {
     setState(() {
@@ -36,11 +38,11 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Supabase Tests'),
+        title: const Text('Supabase Tests'),
         backgroundColor: Theme.of(context).primaryColor,
       ),
       body: Padding(
-        padding: EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -48,10 +50,10 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
               onPressed: _isRunning ? null : _runTests,
               child: Text(_isRunning ? 'Running Tests...' : 'Run Supabase Tests'),
             ),
-            SizedBox(height: 20),
+            const SizedBox(height: 20),
             Expanded(
               child: Container(
-                padding: EdgeInsets.all(12),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.black87,
                   borderRadius: BorderRadius.circular(8),
@@ -60,7 +62,7 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: _logs.map((log) => Padding(
-                      padding: EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         log,
                         style: TextStyle(

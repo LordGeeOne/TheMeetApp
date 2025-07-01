@@ -5,7 +5,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
-import 'package:the_meet_app/widgets/consistent_app_bar.dart';
+import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 import 'package:the_meet_app/widgets/safewalk_monitor.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
