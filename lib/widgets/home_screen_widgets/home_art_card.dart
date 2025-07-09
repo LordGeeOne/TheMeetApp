@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 
 class ArtCard extends StatelessWidget {
   final double scrollOffset;
@@ -36,11 +37,14 @@ class ArtCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-        ),
+        gradient: Provider.of<ThemeProvider>(context)
+                .currentCustomTheme
+                ?.getLinearGradient('Cards', 'Home Card') ??
+            const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+            ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(borderRadius),
           bottomRight: Radius.circular(borderRadius),

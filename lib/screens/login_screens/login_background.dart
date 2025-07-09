@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
+import 'package:provider/provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 
 class LoginBackground extends StatefulWidget {
   final bool isSignUp;
@@ -41,15 +43,11 @@ class _LoginBackgroundState extends State<LoginBackground> with SingleTickerProv
         return CustomPaint(
           painter: _AnimatedDotsPainter(_controller.value),
           child: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF667eea), // Primary blue
-                  Color(0xFF764ba2), // Purple accent
-                ],
-              ),
+            decoration: BoxDecoration(
+              color: Provider.of<ThemeProvider>(context)
+                      .currentCustomTheme
+                      ?.colorCategories['Primary Colors']?['Primary Color'] ??
+                  const Color(0xFFCD1338), // Default to SPU primary color
             ),
             child: Stack(
               children: [

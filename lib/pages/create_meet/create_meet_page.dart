@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:the_meet_app/pages/create_meet/forms/create_meet_form.dart';
 import 'package:the_meet_app/pages/create_meet/forms/safewalk_form.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 
 // Style guide constants
 const Color primaryBlue = Color(0xFF667eea);
@@ -96,6 +98,13 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
       'Other',
     ],
     'Custom': [
+      'Arts & Crafts',
+      'Music & Jamming',
+      'Tech Meetup',
+      'Volunteer Work',
+      'Board Games',
+      'Reading/Book Club',
+      'Outdoor Adventure',
       'Custom (Specify)',
     ],
   };
@@ -127,11 +136,27 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
     final Color typeColor = _getColorForMeetType(widget.meetType);
     final IconData typeIcon = _getIconForMeetType(widget.meetType);
 
+    // Get theme provider for colors
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final customTheme = themeProvider.currentCustomTheme;
+    final scaffoldBackground = customTheme?.colorCategories['Background Colors']?['Scaffold Background'] 
+        ?? Colors.grey.shade50;
+        
+    // Create a custom gradient using the meet type color
+    final meetTypeGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        typeColor,
+        typeColor.withOpacity(0.7),
+      ],
+    );
+    
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: scaffoldBackground,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: primaryGradient,
+        decoration: BoxDecoration(
+          gradient: meetTypeGradient,
         ),
         child: Stack(
           children: [
@@ -240,7 +265,7 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
                         height: 4,
                         margin: const EdgeInsets.only(bottom: 24),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
+                          color: customTheme?.colorCategories['UI Elements']?['Divider'] ?? Colors.grey.shade300,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -325,16 +350,21 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
                               setState(() {
                                 _selectedSubtype = selected ? subtype : '';
                                 _isCustomSubtype = subtype == 'Other' && selected;
+                                
+                                // Clear custom subtype text when changing selection
+                                if (selected && subtype != 'Custom (Specify)' && subtype != 'Other') {
+                                  _customSubtypeController.clear();
+                                }
                               });
                             },
-                            backgroundColor: Colors.grey.shade100,
+                            backgroundColor: customTheme?.colorCategories['Background Colors']?['Input Background'] ?? Colors.grey.shade100,
                             selectedColor: typeColor.withOpacity(0.15),
                             side: BorderSide(
-                              color: isSelected ? typeColor : Colors.grey.shade300,
+                              color: isSelected ? typeColor : customTheme?.colorCategories['UI Elements']?['Divider'] ?? Colors.grey.shade300,
                               width: isSelected ? 2 : 1,
                             ),
                             labelStyle: TextStyle(
-                              color: isSelected ? typeColor : Colors.grey.shade700,
+                              color: isSelected ? typeColor : customTheme?.colorCategories['Text Colors']?['Text Secondary'] ?? Colors.grey.shade700,
                               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                             ),
                             shape: RoundedRectangleBorder(
@@ -345,20 +375,20 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
                       }).toList(),
                     ),
 
-                    // Custom subtype input if "Other" is selected
-                    if (_isCustomSubtype) ...[
+                    // Custom subtype input if "Other" is selected OR if it's a Custom meet and "Custom (Specify)" is selected
+                    if (_isCustomSubtype || (widget.meetType == 'Custom' && _selectedSubtype == 'Custom (Specify)')) ...[
                       const SizedBox(height: 20),
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade50,
+                          color: customTheme?.colorCategories['Form Colors']?['Input Background'] ?? Colors.grey.shade50,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: customTheme?.colorCategories['UI Elements']?['Divider'] ?? Colors.grey.shade200),
                         ),
                         child: TextField(
                           controller: _customSubtypeController,
                           decoration: InputDecoration(
-                            labelText: 'Specify Meet Type',
-                            hintText: 'E.g. Chess Club, Coding Challenge, etc.',
+                            labelText: widget.meetType == 'Custom' ? 'Name Your Custom Meet' : 'Specify Meet Type',
+                            hintText: widget.meetType == 'Custom' ? 'E.g. Photography Meetup, Chess Club, Coding Club' : 'E.g. Chess Club, Coding Challenge, etc.',
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide.none,
@@ -403,17 +433,28 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
                       ),
                       child: ElevatedButton(
                         onPressed: () {
-                          // Get final meet type (use custom if specified)
-                          final finalSubtype = _isCustomSubtype 
-                              ? _customSubtypeController.text.trim().isNotEmpty 
-                                  ? _customSubtypeController.text.trim()
-                                  : 'Other'
-                              : _selectedSubtype;
+                          // Get final meet type based on user selections and input
+                          String finalMeetType;
                           
-                          // Create a formatted meet type combining the main type and subtype
-                          final finalMeetType = widget.meetType == 'Custom' 
-                              ? finalSubtype 
-                              : finalSubtype;
+                          // Handle "Custom" meet type
+                          if (widget.meetType == 'Custom') {
+                            // If "Custom (Specify)" is selected, use the text input (or default if empty)
+                            if (_selectedSubtype == 'Custom (Specify)') {
+                              finalMeetType = _customSubtypeController.text.trim().isNotEmpty 
+                                  ? _customSubtypeController.text.trim()
+                                  : 'Custom Meet';
+                            } else {
+                              // Otherwise use the selected subtype
+                              finalMeetType = _selectedSubtype;
+                            }
+                          } else {
+                            // For other meet types, handle "Other" option with custom input
+                            finalMeetType = _isCustomSubtype
+                                ? _customSubtypeController.text.trim().isNotEmpty 
+                                    ? _customSubtypeController.text.trim()
+                                    : 'Other'
+                                : _selectedSubtype;
+                          }
                           
                           // Navigate to the form with the specific meet type
                           Navigator.push(
@@ -452,13 +493,20 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
   }
   
   Color _getColorForMeetType(String meetType) {
+    // First try to get theme colors
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final customTheme = themeProvider.currentCustomTheme;
+    final primaryColor = customTheme?.colorCategories['Primary Colors']?['Primary Color'];
+    final accentColor = customTheme?.colorCategories['Primary Colors']?['Accent Color'];
+    
+    // Use theme colors for certain types, or fall back to defaults
     switch (meetType) {
       case 'Safety':
-        return Colors.red;
+        return customTheme?.colorCategories['Status Colors']?['Error'] ?? Colors.red;
       case 'Academic':
         return Colors.blue;
       case 'Social':
-        return Colors.purple;
+        return primaryColor ?? Colors.purple;
       case 'Food':
         return Colors.orange;
       case 'Wellness':
@@ -466,9 +514,9 @@ class _CreateMeetPageState extends State<CreateMeetPage> {
       case 'Event':
         return Colors.amber;
       case 'Custom':
-        return Colors.teal;
+        return accentColor ?? Colors.teal;
       case 'SafeWalk':
-        return Colors.redAccent;
+        return customTheme?.colorCategories['Status Colors']?['Error'] ?? Colors.redAccent;
       default:
         return Colors.blueGrey;
     }

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'dart:math' as math;
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
-import '../../widgets/explore_screen_widgets/list_view_card.dart';
+import '../../widgets/meet_cards/meet_card.dart';
 
 class ListViewScreen extends StatefulWidget {
   final String searchQuery;
@@ -173,7 +173,7 @@ class _ListViewScreenState extends State<ListViewScreen> {
           return true;
         },
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 200, 20, 100), // Increased top padding for art card
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 80), // Reduced padding since MeetCard has internal padding
           itemCount: _displayedMeets.length + (_hasMoreItems ? 1 : 0),
           itemBuilder: (context, index) {
             if (index >= _displayedMeets.length) {
@@ -186,7 +186,17 @@ class _ListViewScreenState extends State<ListViewScreen> {
             }
 
             final meet = _displayedMeets[index];
-            return ListViewCard(meet: meet, userId: userId);
+            return MeetCard(
+              meet: meet,
+              userId: userId,
+              isCompact: true,
+              onTap: () {
+                Navigator.of(context).pushNamed(
+                  '/meet-detail',
+                  arguments: meet.id,
+                );
+              },
+            );
           },
         ),
       ),

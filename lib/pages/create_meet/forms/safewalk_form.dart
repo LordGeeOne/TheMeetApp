@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/services/campus_location_service.dart';
 import 'package:the_meet_app/models/meet.dart';
@@ -66,11 +67,27 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final customTheme = themeProvider.currentCustomTheme;
+    final scaffoldBackground = customTheme?.colorCategories['Background Colors']?['Scaffold Background'] 
+        ?? Colors.grey.shade50;
+    
+    // Use SafeWalk-specific red color for the gradient
+    final safeWalkColor = customTheme?.colorCategories['Status Colors']?['Error'] ?? Colors.red;
+    final safeWalkGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        safeWalkColor,
+        safeWalkColor.withOpacity(0.7),
+      ],
+    );
+        
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: scaffoldBackground,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: primaryGradient,
+        decoration: BoxDecoration(
+          gradient: safeWalkGradient,
         ),
         child: Stack(
           children: [
@@ -598,19 +615,13 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
               'longitude': 28.0567,
             },
             maxParticipants: _maxParticipants,
-            requirements: {
-              'securityNotification': _notifySecurity,
-              'emergencyAlertsEnabled': _enableEmergencyAlerts,
-            },
             creatorId: userId,
           );
           
-          if (meetId != null) {
-            // Wait a short time to ensure the meet is available in the database
-            await Future.delayed(const Duration(milliseconds: 500));
-            print('Meet created successfully with ID: $meetId');
-          }
-        } catch (e) {
+          // Wait a short time to ensure the meet is available in the database
+          await Future.delayed(const Duration(milliseconds: 500));
+          print('Meet created successfully with ID: $meetId');
+                } catch (e) {
           print('Retry $retries: Failed to create meet, waiting...');
           await Future.delayed(const Duration(milliseconds: 500));
           retries++;

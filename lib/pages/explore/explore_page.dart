@@ -20,27 +20,22 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   bool isSearchVisible = false;
-  double _artCardCollapseValue = 0.0; // 0.0 = expanded, 1.0 = collapsed
-
-  // Filter options
   String _selectedType = 'All';
   DateTime? _selectedDate;
-  
-  // List of meet types
   final List<String> _meetTypes = ['All', 'Coffee', 'Study', 'Meal', 'Activity', 'Other'];
 
-  void toggleSearchVisibility() {
-    setState(() {
-      isSearchVisible = !isSearchVisible;
-      if (isSearchVisible) {
-        _artCardCollapseController.reverse(); // Expand the card
-      }
-    });
-  }
+  // Public getters for external access
+  double get artCardCollapseValue => _artCardCollapseController.value;
+  AnimationController get artCardCollapseController => _artCardCollapseController;
 
   @override
   void initState() {
     super.initState();
+    _setupControllers();
+    _loadInitialData();
+  }
+
+  void _setupControllers() {
     _tabController = TabController(length: 2, vsync: this);
     _artCardCollapseController = AnimationController(
       duration: const Duration(milliseconds: 300),
@@ -48,20 +43,14 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
     );
     
     _artCardCollapseController.addListener(() {
-      setState(() {
-        _artCardCollapseValue = _artCardCollapseController.value;
-      });
-      
-      // If card is significantly collapsed, hide search
-      if (_artCardCollapseValue > 0.5 && isSearchVisible) {
-        isSearchVisible = false;
+      if (_artCardCollapseController.value > 0.5 && isSearchVisible) {
+        setState(() => isSearchVisible = false);
       }
-      
-      // Notify parent about collapse state change
       widget.onCollapseStateChanged?.call();
     });
-    
-    // Refresh meet data when the screen loads
+  }
+
+  void _loadInitialData() {
     Future.microtask(() {
       final meetProvider = Provider.of<MeetProvider>(context, listen: false);
       meetProvider.refreshMeets();
@@ -76,69 +65,58 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
     super.dispose();
   }
 
-  void handleSearch(String value) {
+  void toggleSearchVisibility() {
     setState(() {
-      searchQuery = value;
+      isSearchVisible = !isSearchVisible;
+      if (isSearchVisible) {
+        _artCardCollapseController.reverse();
+      }
     });
   }
+
+  void _handleSearch(String value) {
+    setState(() => searchQuery = value);
+  }
   
-  void clearSearch() {
+  void _clearSearch() {
     setState(() {
       searchController.clear();
       searchQuery = '';
     });
   }
 
-  // Public getters for external access
-  double get artCardCollapseValue => _artCardCollapseValue;
-  AnimationController get artCardCollapseController => _artCardCollapseController;
+  void _handleScroll(DragUpdateDetails details) {
+    if (details.delta.dy < -5 && _artCardCollapseController.value < 1.0) {
+      _artCardCollapseController.forward();
+    } else if (details.delta.dy > 5 && _artCardCollapseController.value > 0.0) {
+      _artCardCollapseController.reverse();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context);
-    
-    // Combine upcoming and nearby meets, remove duplicates
-    final allMeets = [
-      ...meetProvider.upcomingMeets,
-      ...meetProvider.nearbyMeets
-    ];
     final uniqueMeets = {
-      for (var m in allMeets) m.id: m
+      for (var m in [...meetProvider.upcomingMeets, ...meetProvider.nearbyMeets]) 
+        m.id: m
     }.values.toList();
 
     return GestureDetector(
-      onTap: () {
-        // Unfocus search field when tapping outside
-        FocusScope.of(context).unfocus();
-      },
-      onPanUpdate: (details) {
-        // Handle swipe gestures on the entire screen
-        if (details.delta.dy < -5) { // Swiping up - collapse
-          if (_artCardCollapseValue < 1.0) {
-            _artCardCollapseController.forward();
-          }
-        } else if (details.delta.dy > 5) { // Swiping down - expand
-          if (_artCardCollapseValue > 0.0) {
-            _artCardCollapseController.reverse();
-          }
-        }
-      },
+      onTap: () => FocusScope.of(context).unfocus(),
+      onPanUpdate: _handleScroll,
       child: Scaffold(
         body: Stack(
           children: [
-            // Tab views that can scroll under the art card
             Positioned.fill(
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  // List View
                   ListViewScreen(
                     meets: uniqueMeets,
                     searchQuery: searchQuery,
                     selectedType: _selectedType,
                     selectedDate: _selectedDate,
                   ),
-                  // Map View
                   MapScreen(
                     meets: uniqueMeets,
                     searchQuery: searchQuery,
@@ -148,36 +126,24 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
                 ],
               ),
             ),
-            // Fixed art card at the top
             Positioned(
-              top: -120 * _artCardCollapseValue, // Move up when collapsed
+              top: -120 * _artCardCollapseController.value,
               left: 0,
               right: 0,
               child: ExploreArtCard(
                 isSearchVisible: isSearchVisible,
                 searchController: searchController,
                 searchQuery: searchQuery,
-                onSearch: handleSearch,
-                onClearSearch: clearSearch,
+                onSearch: _handleSearch,
+                onClearSearch: _clearSearch,
                 selectedType: _selectedType,
                 selectedDate: _selectedDate,
-                onTypeSelected: (selected, type) {
-                  setState(() {
-                    _selectedType = type;
-                  });
-                },
-                onDateSelected: (selected) {
-                  setState(() {
-                    _selectedDate = selected ? DateTime.now() : null;
-                  });
-                },
+                onTypeSelected: (selected, type) => setState(() => _selectedType = type),
+                onDateSelected: (selected) => setState(() => _selectedDate = selected ? DateTime.now() : null),
                 tabController: _tabController,
                 meetTypes: _meetTypes,
                 onToggleSearch: toggleSearchVisibility,
                 externalCollapseController: _artCardCollapseController,
-                onCollapse: (value) {
-                  // Handle collapse callback if needed
-                },
               ),
             ),
           ],

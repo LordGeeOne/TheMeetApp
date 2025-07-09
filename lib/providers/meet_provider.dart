@@ -43,9 +43,16 @@ class MeetProvider with ChangeNotifier {
           .gt('time', DateTime.now().toIso8601String())
           .order('time');
       
-      final List<Meet> fetchedMeets = response
-          .map((data) => Meet.fromMap(data, data['id']))
-          .toList();
+      final List<Meet> fetchedMeets = [];
+      for (final data in response) {
+        try {
+          final meet = Meet.fromMap(data, data['id']);
+          fetchedMeets.add(meet);
+        } catch (e) {
+          print('Error parsing meet ${data['id']}: $e');
+          // Skip this meet but continue with others
+        }
+      }
       
       // Process all meets
       _allMeets = fetchedMeets;
@@ -130,7 +137,12 @@ class MeetProvider with ChangeNotifier {
           .eq('id', meetId)
           .single();
       
-      return Meet.fromMap(response, response['id']);
+      try {
+        return Meet.fromMap(response, response['id']);
+      } catch (parseError) {
+        print('Error parsing meet $meetId: $parseError');
+        return null;
+      }
     } catch (e) {
       print('Error fetching meet by ID: $e');
       return null;

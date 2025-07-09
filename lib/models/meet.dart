@@ -31,24 +31,64 @@ class Meet {
 
   // Factory method to create Meet from Map (for Supabase data)
   factory Meet.fromMap(Map<String, dynamic> data, String id) {
-    final timeString = data['time'] as String?;
-    final time = timeString != null ? DateTime.parse(timeString) : DateTime.now();
-    
-    return Meet(
-      id: id,
-      title: data['title'] ?? '',
-      description: data['description'] ?? '',
-      location: data['location'] ?? '',
-      latitude: (data['latitude'] ?? 0).toDouble(),
-      longitude: (data['longitude'] ?? 0).toDouble(),
-      time: time,
-      type: data['type'] ?? 'Custom',
-      maxParticipants: data['max_participants'] ?? 10,
-      creatorId: data['creator_id'] ?? '',
-      participantIds: List<String>.from(data['participant_ids'] ?? []),
-      imageUrl: data['image_url'] ?? '',
-      chatId: data['chat_id'] ?? '', // Added chatId retrieval
-    );
+    try {
+      final timeString = data['time'] as String?;
+      final time = timeString != null ? DateTime.parse(timeString) : DateTime.now();
+      
+      // Safely parse participant_ids as List<String>
+      List<String> participantIds = [];
+      try {
+        final participantIdsData = data['participant_ids'];
+        if (participantIdsData is List) {
+          participantIds = participantIdsData.cast<String>();
+        } else if (participantIdsData is String) {
+          // Handle case where it might be a JSON string
+          print('Warning: participant_ids is a string, attempting to parse: $participantIdsData');
+          participantIds = [];
+        } else if (participantIdsData != null) {
+          print('Warning: participant_ids is not a list: $participantIdsData (type: ${participantIdsData.runtimeType})');
+          participantIds = [];
+        }
+      } catch (e) {
+        print('Error parsing participant_ids for meet $id: $e');
+        participantIds = [];
+      }
+      
+      return Meet(
+        id: id,
+        title: data['title']?.toString() ?? '',
+        description: data['description']?.toString() ?? '',
+        location: data['location']?.toString() ?? '',
+        latitude: (data['latitude'] ?? 0).toDouble(),
+        longitude: (data['longitude'] ?? 0).toDouble(),
+        time: time,
+        type: data['type']?.toString() ?? 'Custom',
+        maxParticipants: data['max_participants'] ?? 10,
+        creatorId: data['creator_id']?.toString() ?? '',
+        participantIds: participantIds,
+        imageUrl: data['image_url']?.toString() ?? '',
+        chatId: data['chat_id']?.toString() ?? '', // Added chatId retrieval
+      );
+    } catch (e) {
+      print('Error creating Meet from data: $e');
+      print('Data: $data');
+      // Return a fallback Meet object
+      return Meet(
+        id: id,
+        title: 'Error loading meet',
+        description: 'This meet had parsing errors',
+        location: 'Unknown',
+        latitude: 0.0,
+        longitude: 0.0,
+        time: DateTime.now(),
+        type: 'Custom',
+        maxParticipants: 10,
+        creatorId: '',
+        participantIds: [],
+        imageUrl: '',
+        chatId: '',
+      );
+    }
   }
   
   // Factory method for backward compatibility (can be removed later)

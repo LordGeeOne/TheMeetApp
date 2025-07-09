@@ -131,18 +131,6 @@ class AuthProvider with ChangeNotifier {
       final user = await _authService.signInWithEmail(email, password);
       
       _isLoading = false;
-      
-      if (user != null) {
-        // Check if user is verified
-        final userData = await _authService.getCurrentUser();
-        final isVerified = userData?.isVerified ?? false;
-        
-        if (!isVerified) {
-          // User is not verified, navigate to pending verification screen
-          throw Exception('Account not verified. Please complete verification process.');
-        }
-      }
-      
       notifyListeners();
       return user != null;
     } catch (e) {
@@ -242,14 +230,6 @@ class AuthProvider with ChangeNotifier {
           };
         } else {
           _needsProfileSetup = false;
-          
-          // Existing user, check verification status for non-SPU users
-          final isVerified = user.isVerified;
-          
-          if (!isVerified && userType != 'spu') {
-            // Non-SPU user needs verification
-            throw Exception('Account not verified. Please complete verification process.');
-          }
         }
       }
       

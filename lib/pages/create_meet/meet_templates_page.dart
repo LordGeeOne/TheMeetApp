@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'create_meet_page.dart';
 import '../../widgets/pop-up_dialogs/safe_walk_info_card.dart';
+import '../../providers/theme_provider.dart';
 
 // Style guide constants
 const Color primaryBlue = Color(0xFF667eea);
@@ -35,11 +37,27 @@ class MeetTemplatesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final customTheme = themeProvider.currentCustomTheme;
+    final scaffoldBackground = customTheme?.colorCategories['Background Colors']?['Scaffold Background'] 
+        ?? Colors.grey.shade50;
+    
+    // Use primary colors from theme for template page
+    final primaryColor = customTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
+    final accentColor = customTheme?.colorCategories['Primary Colors']?['Accent Color'] ?? const Color(0xFF764ba2);
+    
+    // Create a template-specific gradient using theme primary colors
+    final templateGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [primaryColor, accentColor],
+    );
+        
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: scaffoldBackground,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: primaryGradient,
+        decoration: BoxDecoration(
+          gradient: templateGradient,
         ),
         child: Stack(
           children: [
@@ -195,7 +213,7 @@ class MeetTemplatesPage extends StatelessWidget {
                             title: 'Social Meet',
                             description: 'For coffee chats, casual hangouts, networking, or making new friends',
                             icon: Icons.people,
-                            color: Colors.purple,
+                            color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? Colors.purple,
                             onTap: () => _navigateToCreateMeet(context, 'Social'),
                           ),
                           
@@ -235,7 +253,7 @@ class MeetTemplatesPage extends StatelessWidget {
                             title: 'Custom Meet',
                             description: 'Start from scratch and create a completely custom meet for any purpose',
                             icon: Icons.add_circle_outline,
-                            color: Colors.teal,
+                            color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Accent Color'] ?? Colors.teal,
                             onTap: () => _navigateToCreateMeet(context, 'Custom'),
                           ),
                           
@@ -445,18 +463,25 @@ class MeetTemplatesPage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: primaryBlue.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: primaryBlue,
-            ),
+          Builder(
+            builder: (context) {
+              final themeProvider = Provider.of<ThemeProvider>(context);
+              final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? primaryBlue;
+              
+              return Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: primaryColor,
+                ),
+              );
+            },
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/screen_lock_provider.dart';
+import '../providers/theme_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -46,6 +47,25 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
   bool _showUnlockHint = false;
   Timer? _hintTimer;
   
+  // Cache theme colors to avoid context issues
+  Color? _cachedPrimaryColor;
+  Color? _cachedAccentColor;
+  
+  // Get colors from theme provider with caching
+  Color _getPrimaryColor(BuildContext context) {
+    _cachedPrimaryColor ??= Provider.of<ThemeProvider>(context, listen: false)
+        .currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] 
+        ?? const Color(0xFF764ba2);
+    return _cachedPrimaryColor!;
+  }
+  
+  Color _getAccentColor(BuildContext context) {
+    _cachedAccentColor ??= Provider.of<ThemeProvider>(context, listen: false)
+        .currentCustomTheme?.colorCategories['Primary Colors']?['Accent Color'] 
+        ?? const Color(0xFF667eea);
+    return _cachedAccentColor!;
+  }
+  
   // Alert animation controllers
   late AnimationController _pulseAnimationController;
   late Animation<double> _pulseAnimation;
@@ -61,6 +81,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     @override
   void initState() {
     super.initState();
+    _resetColorCache();
       // Enable wakelock to keep screen on
     WakelockPlus.enable();
     
@@ -254,6 +275,18 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
         });
       }
     }
+  }
+  
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resetColorCache();
+  }
+  
+  // Reset the color cache when theme changes
+  void _resetColorCache() {
+    _cachedPrimaryColor = null;
+    _cachedAccentColor = null;
   }
   
   @override
@@ -611,14 +644,14 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                 width: _sliderPosition,
                 decoration: BoxDecoration(
                   color: _sliderPosition / maxSliderDistance >= _unlockThreshold
-                      ? const Color(0xFF667eea).withOpacity(0.3)
-                      : const Color(0xFF764ba2).withOpacity(0.2),
+                      ? _getAccentColor(context).withOpacity(0.3)
+                      : _getPrimaryColor(context).withOpacity(0.2),
                   borderRadius: BorderRadius.circular(30),
                   boxShadow: _sliderPosition > 0 ? [
                     BoxShadow(
                       color: (_sliderPosition / maxSliderDistance >= _unlockThreshold
-                          ? const Color(0xFF667eea)
-                          : const Color(0xFF764ba2)).withOpacity(0.3 + (_sliderPosition / maxSliderDistance) * 0.4),
+                          ? _getAccentColor(context)
+                          : _getPrimaryColor(context)).withOpacity(0.3 + (_sliderPosition / maxSliderDistance) * 0.4),
                       blurRadius: 10 + (_sliderPosition / maxSliderDistance) * 15,
                       spreadRadius: 0,
                     ),
@@ -693,15 +726,15 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     height: 50,
                     decoration: BoxDecoration(
                       color: _sliderPosition / maxSliderDistance >= _unlockThreshold 
-                          ? const Color(0xFF667eea) 
-                          : const Color(0xFF764ba2),
+                          ? _getAccentColor(context) 
+                          : _getPrimaryColor(context),
                       shape: BoxShape.circle,
                       boxShadow: [
                         // Main glow effect that gets brighter as user unlocks
                         BoxShadow(
                           color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                              ? const Color(0xFF667eea) 
-                              : const Color(0xFF764ba2)).withOpacity(0.4 + (_sliderPosition / maxSliderDistance) * 0.6),
+                              ? _getAccentColor(context) 
+                              : _getPrimaryColor(context)).withOpacity(0.4 + (_sliderPosition / maxSliderDistance) * 0.6),
                           blurRadius: 8 + (_sliderPosition / maxSliderDistance) * 20, // Increases as user unlocks
                           spreadRadius: 1 + (_sliderPosition / maxSliderDistance) * 4, // Spreads as user unlocks
                         ),
@@ -709,8 +742,8 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                         if (_sliderPosition / maxSliderDistance > 0.3)
                           BoxShadow(
                             color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                                ? const Color(0xFF667eea) 
-                                : const Color(0xFF764ba2)).withOpacity(0.2 + (_sliderPosition / maxSliderDistance) * 0.3),
+                                ? _getAccentColor(context) 
+                                : _getPrimaryColor(context)).withOpacity(0.2 + (_sliderPosition / maxSliderDistance) * 0.3),
                             blurRadius: 20 + (_sliderPosition / maxSliderDistance) * 30,
                             spreadRadius: 3 + (_sliderPosition / maxSliderDistance) * 6,
                           ),
@@ -718,8 +751,8 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                         if (_sliderPosition / maxSliderDistance > 0.7)
                           BoxShadow(
                             color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                                ? const Color(0xFF667eea) 
-                                : const Color(0xFF764ba2)).withOpacity(0.8),
+                                ? _getAccentColor(context) 
+                                : _getPrimaryColor(context)).withOpacity(0.8),
                             blurRadius: 40,
                             spreadRadius: 8,
                           ),

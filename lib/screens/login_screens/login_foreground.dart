@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/widgets/password_strength_indicator.dart';
 import 'package:the_meet_app/utils/password_validator.dart';
 
@@ -144,7 +146,11 @@ class LoginForeground extends StatelessWidget {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF667eea), width: 2),
+                          borderSide: BorderSide(
+                            color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                              const Color(0xFF667eea), 
+                            width: 2
+                          ),
                         ),
                         filled: true,
                         fillColor: Colors.grey.shade50,
@@ -187,7 +193,11 @@ class LoginForeground extends StatelessWidget {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF667eea), width: 2),
+                        borderSide: BorderSide(
+                          color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                            const Color(0xFF667eea), 
+                          width: 2
+                        ),
                       ),
                       filled: true,
                       fillColor: Colors.grey.shade50,
@@ -242,7 +252,11 @@ class LoginForeground extends StatelessWidget {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF667eea), width: 2),
+                          borderSide: BorderSide(
+                            color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                              const Color(0xFF667eea), 
+                            width: 2
+                          ),
                         ),
                         filled: true,
                         fillColor: Colors.grey.shade50,
@@ -302,7 +316,11 @@ class LoginForeground extends StatelessWidget {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF667eea), width: 2),
+                            borderSide: BorderSide(
+                              color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                                const Color(0xFF667eea), 
+                              width: 2
+                            ),
                           ),
                           filled: true,
                           fillColor: Colors.grey.shade50,
@@ -363,18 +381,22 @@ class LoginForeground extends StatelessWidget {
               width: double.infinity,
               height: 52,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Color(0xFF667eea), // Primary blue
-                    Color(0xFF764ba2), // Purple accent
-                  ],
-                ),
+                gradient: Provider.of<ThemeProvider>(context)
+                      .currentCustomTheme
+                      ?.getLinearGradient('Cards', 'Home Card') ??
+                  const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xFF667eea), // Primary blue
+                      Color(0xFF764ba2), // Purple accent
+                    ],
+                  ),
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF667eea).withOpacity(0.3),
+                    color: (Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                      const Color(0xFF667eea)).withOpacity(0.3),
                     blurRadius: 15,
                     offset: const Offset(0, 4),
                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/pages/create_meet/meet_templates_page.dart';
 import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/widgets/navigation/main_navigation_bar.dart';
@@ -16,7 +17,8 @@ class QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryBlue = Color(0xFF667eea);
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
     
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
@@ -46,7 +48,7 @@ class QuickActions extends StatelessWidget {
                 context,
                 Icons.explore_rounded,
                 'Discover',
-                primaryBlue,
+                primaryColor,
                 () => _navigateToDiscover(context),
               ),
               _buildEnhancedQuickActionButton(

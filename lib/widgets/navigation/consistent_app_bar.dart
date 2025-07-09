@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 
 class ConsistentAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -40,15 +42,18 @@ class ConsistentAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: Colors.transparent,
       iconTheme: const IconThemeData(color: Colors.white),
       flexibleSpace: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF667eea), // Primary blue
-              Color(0xFF764ba2), // Purple accent
-            ],
-          ),
+        decoration: BoxDecoration(
+          gradient: Provider.of<ThemeProvider>(context, listen: true)
+                  .currentCustomTheme
+                  ?.getLinearGradient('Cards', 'Home Card') ??
+              const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF667eea), // Primary blue
+                  Color(0xFF764ba2), // Purple accent
+                ],
+              ),
         ),
       ),
       actions: actions,

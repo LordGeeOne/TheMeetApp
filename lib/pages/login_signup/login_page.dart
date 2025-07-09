@@ -126,8 +126,6 @@ class _LoginPageState extends State<LoginPage> {
       return 'Please check your email and click the confirmation link, then come back and login';
     } else if (error.contains('signup is disabled')) {
       return 'Account registration is currently disabled';
-    } else if (error.contains('Account not verified')) {
-      return 'Please complete the verification process for your account';
     }
     return error.replaceAll('Exception: ', '').replaceAll('AuthException: ', '');
   }

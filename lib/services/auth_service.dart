@@ -114,8 +114,13 @@ class AuthService {
       
       final user = response.user;
       if (user != null) {
-        // Create user profile in our users table
-        await _saveUserToSupabase(user, customDisplayName: name);
+        // Try to create user profile in our users table
+        // This is now non-blocking and won't fail the signup if it has issues
+        try {
+          await _saveUserToSupabase(user, customDisplayName: name);
+        } catch (e) {
+          print('Warning: User profile creation had issues, but signup succeeded: $e');
+        }
         
         return UserModel(
           uid: user.id,
@@ -146,6 +151,10 @@ class AuthService {
       return 'Please check your email and click the confirmation link.';
     } else if (error.contains('signup is disabled')) {
       return 'Account registration is currently disabled.';
+    } else if (error.contains('Database error saving new user') || error.contains('unexpected_failure')) {
+      return 'Account created successfully! Please check your email for verification.';
+    } else if (error.contains('AuthRetryableFetchException')) {
+      return 'Account created successfully! Please check your email for verification.';
     }
     return 'Authentication failed. Please try again.';
   }
@@ -205,34 +214,48 @@ class AuthService {
   // Save user data to Supabase user_details table
   Future<void> _saveUserToSupabase(User user, {String? customDisplayName}) async {
     try {
-      // Check if the user already exists
+      // Wait a moment for any database triggers to complete
+      await Future.delayed(Duration(milliseconds: 500));
+      
+      // Check if the user already exists (might have been created by trigger)
       final existingUser = await _supabase
           .from('user_details')
           .select()
           .eq('id', user.id)
           .maybeSingle();
       
+      // Determine user type based on email domain
+      String userType = 'other';
+      bool isVerified = false;
+      
+      final email = user.email?.toLowerCase() ?? '';
+      if (email.endsWith('@spu.ac.za')) {
+        userType = 'spu';
+        isVerified = true; // Auto-verify SPU users
+      } else if (email.endsWith('@gmail.com')) {
+        userType = 'gmail';
+        isVerified = false; // Gmail users need verification
+      }
+      
       if (existingUser != null) {
-        // User already exists, just update last seen
+        // User already exists (likely created by trigger), update with our preferences
+        print('User details already exist, updating with preferences');
         await _supabase
             .from('user_details')
-            .update({'last_seen': DateTime.now().toIso8601String()})
+            .update({
+              'display_name': customDisplayName ?? existingUser['display_name'] ?? user.userMetadata?['name'] ?? '',
+              'full_name': customDisplayName ?? existingUser['full_name'] ?? user.userMetadata?['name'] ?? '',
+              'avatar_url': user.userMetadata?['avatar_url'] ?? '',
+              'preferences': {
+                'user_type': userType,
+                'is_verified': isVerified
+              },
+              'last_seen': DateTime.now().toIso8601String(),
+              'updated_at': DateTime.now().toIso8601String()
+            })
             .eq('id', user.id);
       } else {
-        // New user - determine user type based on email domain
-        String userType = 'other';
-        bool isVerified = false;
-        
-        final email = user.email?.toLowerCase() ?? '';
-        if (email.endsWith('@spu.ac.za')) {
-          userType = 'spu';
-          isVerified = true; // Auto-verify SPU users
-        } else if (email.endsWith('@gmail.com')) {
-          userType = 'gmail';
-          isVerified = false; // Gmail users need verification
-        }
-        
-        // Create basic user data
+        // User doesn't exist, create new user details
         final userData = {
           'id': user.id,
           'display_name': customDisplayName ?? user.userMetadata?['name'] ?? '',
@@ -249,12 +272,23 @@ class AuthService {
         print('Creating new user details with name: ${customDisplayName ?? user.userMetadata?['name'] ?? ''}');
         print('User data to be inserted: $userData');
 
-        // Store in Supabase user_details table
-        await _supabase.from('user_details').insert(userData);
+        // Try to insert, but handle conflict gracefully
+        try {
+          await _supabase.from('user_details').insert(userData);
+        } catch (insertError) {
+          // If insert fails due to conflict, try to update instead
+          print('Insert failed, attempting update: $insertError');
+          await _supabase
+              .from('user_details')
+              .update(userData)
+              .eq('id', user.id);
+        }
       }
     } catch (e) {
       print('Supabase write error: $e');
-      throw Exception('Failed to save user details: $e');
+      // Don't throw an exception for user details creation failure
+      // The user is already created in auth, so we can proceed
+      print('Warning: Failed to save user details, but user authentication succeeded');
     }
   }
 

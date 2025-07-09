@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
+import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 
 class AllUpcomingMeetsScreen extends StatelessWidget {
   final List<Meet> upcomingMeets;
@@ -15,32 +16,9 @@ class AllUpcomingMeetsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA), // Style guide background
-      appBar: AppBar(
-        title: const Text(
-          'All Upcoming Meets',
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.5,
-            color: Colors.white,
-          ),
-        ),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF667eea), // Primary blue
-                Color(0xFF764ba2), // Purple accent
-              ],
-            ),
-          ),
-        ),
-        iconTheme: const IconThemeData(color: Colors.white),
+      appBar: ConsistentAppBar(
+        title: 'All Upcoming Meets',
+        centerTitle: false,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),

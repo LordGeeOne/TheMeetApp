@@ -39,7 +39,7 @@ class UserProvider with ChangeNotifier {
     
     try {
       final response = await _supabase
-          .from('users')
+          .from('user_details')
           .select()
           .eq('id', userId)
           .single();
@@ -75,9 +75,16 @@ class UserProvider with ChangeNotifier {
           .select()
           .eq('creator_id', _currentUser!.uid);
       
-      _createdMeets = createdMeetsResponse
-          .map((data) => Meet.fromMap(data, data['id']))
-          .toList();
+      _createdMeets = [];
+      for (final data in createdMeetsResponse) {
+        try {
+          final meet = Meet.fromMap(data, data['id']);
+          _createdMeets.add(meet);
+        } catch (e) {
+          print('Error parsing created meet ${data['id']}: $e');
+          // Skip this meet but continue with others
+        }
+      }
       
       // Load participating meets
       final participatingMeetsResponse = await _supabase
@@ -85,10 +92,18 @@ class UserProvider with ChangeNotifier {
           .select()
           .contains('participant_ids', [_currentUser!.uid]);
       
-      _participatingMeets = participatingMeetsResponse
-          .where((data) => data['creator_id'] != _currentUser!.uid) // Exclude created meets
-          .map((data) => Meet.fromMap(data, data['id']))
-          .toList();
+      _participatingMeets = [];
+      for (final data in participatingMeetsResponse) {
+        try {
+          if (data['creator_id'] != _currentUser!.uid) { // Exclude created meets
+            final meet = Meet.fromMap(data, data['id']);
+            _participatingMeets.add(meet);
+          }
+        } catch (e) {
+          print('Error parsing participating meet ${data['id']}: $e');
+          // Skip this meet but continue with others
+        }
+      }
     } catch (e) {
       print('Error loading user meets: $e');
     } finally {
@@ -104,7 +119,7 @@ class UserProvider with ChangeNotifier {
     
     try {
       await _supabase
-          .from('users')
+          .from('user_details')
           .update(updatedUser.toMap())
           .eq('id', updatedUser.uid);
       

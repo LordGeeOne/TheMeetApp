@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:the_meet_app/models/meet_form_data.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/services/database_service.dart';
 import 'package:the_meet_app/services/image_upload_service.dart';
 import 'package:the_meet_app/services/map_service.dart';
@@ -59,15 +61,71 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
     super.dispose();
   }
 
-  // Helper methods for UI
+  // Helper method to get color for meet type
   Color _getMeetTypeColor() {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final customTheme = themeProvider.currentCustomTheme;
+    final primaryColor = customTheme?.colorCategories['Primary Colors']?['Primary Color'];
+    final accentColor = customTheme?.colorCategories['Primary Colors']?['Accent Color'];
+    
+    // Use type-specific colors or theme colors
     switch (widget.meetType.toLowerCase()) {
-      case 'coffee': return Colors.brown.shade600;
-      case 'study': return Colors.indigo;
-      case 'meal': return Colors.orange.shade700;
-      case 'activity': return Colors.green.shade600;
-      case 'custom': return Colors.purple;
-      default: return const Color(0xFF667eea);
+      case 'study':
+      case 'academic':
+      case 'study group':
+      case 'research discussion':
+      case 'tutoring session':
+      case 'project collaboration':
+      case 'book club':
+      case 'academic networking':
+        return Colors.blue;
+        
+      case 'social':
+      case 'coffee chat':
+      case 'new friend meetup':
+      case 'game night':
+      case 'networking':
+      case 'language exchange':
+        return primaryColor ?? Colors.purple;
+        
+      case 'food':
+      case 'meal sharing':
+      case 'coffee/drinks':
+      case 'restaurant exploration':
+      case 'potluck':
+      case 'food tasting':
+        return Colors.orange;
+        
+      case 'wellness':
+      case 'group workout':
+      case 'hiking/walking':
+      case 'sports activity':
+      case 'meditation session':
+      case 'yoga/pilates':
+        return Colors.green;
+        
+      case 'event':
+      case 'concert/performance':
+      case 'sporting event':
+      case 'campus event':
+      case 'party/celebration':
+      case 'cultural event':
+      case 'workshop/seminar':
+        return Colors.amber;
+        
+      case 'safewalk':
+      case 'evening walk':
+      case 'late night return':
+      case 'campus escort':
+      case 'group walk':
+        return customTheme?.colorCategories['Status Colors']?['Error'] ?? Colors.red;
+        
+      case 'custom':
+      case 'custom (specify)':
+        return accentColor ?? Colors.teal;
+        
+      default:
+        return primaryColor ?? const Color(0xFF667eea);
     }
   }
 
@@ -197,10 +255,28 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final customTheme = themeProvider.currentCustomTheme;
+    final scaffoldBackground = customTheme?.colorCategories['Background Colors']?['Scaffold Background'] 
+        ?? Colors.grey.shade50;
+    
+    // Get type-specific color
+    final typeColor = _getMeetTypeColor();
+    
+    // Create type-specific gradient
+    final typeGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        typeColor,
+        typeColor.withOpacity(0.7),
+      ],
+    );
+        
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: scaffoldBackground,
       body: Container(
-        decoration: const BoxDecoration(gradient: primaryGradient),
+        decoration: BoxDecoration(gradient: typeGradient),
         child: Column(
           children: [
             // App Bar
@@ -565,8 +641,6 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
         meetTime: _formData.meetDateTime,
         location: _formData.toLocationMap(),
         maxParticipants: _formData.maxParticipants,
-        requirements: {},
-        additionalDetails: _formData.toAdditionalDetails(widget.meetType),
         creatorId: supabaseUser.id,
         coverImageUrl: imageUrl
       );

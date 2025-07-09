@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/theme_provider.dart';
 
 class TimedAnimation extends StatefulWidget {
   final bool isActive;
@@ -20,10 +22,37 @@ class _TimedAnimationState extends State<TimedAnimation> with TickerProviderStat
   late final Animation<double> _gradientAnimation;
   final List<_AnimatedCircle> circles = [];
   bool isAnimating = false;
+  
+  // Cache theme colors to avoid context issues during animation
+  Color? _cachedPrimaryColor;
+  Color? _cachedAccentColor;
+  
+  // Get colors from theme provider with caching
+  Color _getPrimaryColor(BuildContext context) {
+    _cachedPrimaryColor ??= Provider.of<ThemeProvider>(context, listen: false)
+        .currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] 
+        ?? const Color(0xFF764ba2);
+    return _cachedPrimaryColor!;
+  }
+  
+  Color _getAccentColor(BuildContext context) {
+    _cachedAccentColor ??= Provider.of<ThemeProvider>(context, listen: false)
+        .currentCustomTheme?.colorCategories['Primary Colors']?['Accent Color'] 
+        ?? const Color(0xFF667eea);
+    return _cachedAccentColor!;
+  }
+  
+  // Reset the color cache when theme changes
+  void _resetColorCache() {
+    _cachedPrimaryColor = null;
+    _cachedAccentColor = null;
+  }
 
   @override
   void initState() {
     super.initState();
+    _resetColorCache();
+    
     _fadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
@@ -43,6 +72,12 @@ class _TimedAnimationState extends State<TimedAnimation> with TickerProviderStat
     if (widget.isActive) {
       _startAnimation();
     }
+  }
+  
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resetColorCache();
   }
 
   void _startAnimation() {
@@ -145,8 +180,8 @@ class _TimedAnimationState extends State<TimedAnimation> with TickerProviderStat
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              const Color(0xFF667eea).withOpacity(_gradientAnimation.value),
-              const Color(0xFF764ba2).withOpacity(_gradientAnimation.value),
+              _getAccentColor(context).withOpacity(_gradientAnimation.value),
+              _getPrimaryColor(context).withOpacity(_gradientAnimation.value),
             ],
           ),
         ),

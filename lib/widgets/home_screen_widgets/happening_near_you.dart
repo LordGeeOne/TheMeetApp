@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 
 class HappeningNearYou extends StatelessWidget {
@@ -62,6 +63,9 @@ class HappeningNearYou extends StatelessWidget {
     String actionText,
     VoidCallback onAction,
   ) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
+    
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Row(
@@ -79,7 +83,7 @@ class HappeningNearYou extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              backgroundColor: const Color(0xFF667eea).withOpacity(0.1),
+              backgroundColor: primaryColor.withOpacity(0.1),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -87,8 +91,8 @@ class HappeningNearYou extends StatelessWidget {
             ),
             child: Text(
               actionText,
-              style: const TextStyle(
-                color: Color(0xFF667eea),
+              style: TextStyle(
+                color: primaryColor,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

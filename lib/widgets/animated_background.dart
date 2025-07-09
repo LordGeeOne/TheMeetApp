@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 
 class AnimatedBackground extends StatefulWidget {
   final bool isDark;
@@ -31,6 +33,10 @@ class _AnimatedBackgroundState extends State<AnimatedBackground> with SingleTick
 
   @override
   Widget build(BuildContext context) {
+    // Get theme color from provider only once per build
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF764ba2);
+    
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -38,6 +44,7 @@ class _AnimatedBackgroundState extends State<AnimatedBackground> with SingleTick
           painter: _DotsPainter(
             animationValue: _controller.value,
             isDark: widget.isDark,
+            primaryColor: primaryColor,
           ),
           child: child,
         );
@@ -50,14 +57,21 @@ class _AnimatedBackgroundState extends State<AnimatedBackground> with SingleTick
 class _DotsPainter extends CustomPainter {
   final double animationValue;
   final bool isDark;
+  final Color primaryColor;
 
-  _DotsPainter({required this.animationValue, required this.isDark});
+  _DotsPainter({
+    required this.animationValue, 
+    required this.isDark, 
+    required this.primaryColor
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     const dotRadius = 3.0;
     const stepX = 30.0;
     const stepY = 30.0;
+    
+    // The primary color is passed directly to the painter
 
     // Create a more sophisticated animation pattern
     for (double x = 0; x < size.width; x += stepX) {
@@ -78,8 +92,9 @@ class _DotsPainter extends CustomPainter {
         final animatedRadius = dotRadius + sin(waveOffset) * 1.0;
         final animatedOpacity = 0.2 + (sin(waveOffset + pi/2) * 0.25);
         
+        // Use only primary color for all dots
         final animatedPaint = Paint()
-          ..color = const Color(0xFF764ba2).withOpacity(isDark 
+          ..color = primaryColor.withOpacity(isDark 
             ? 0.3 + animatedOpacity 
             : 0.25 + animatedOpacity);
         

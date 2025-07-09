@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
-import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/pages/safe_module/safe_module_page.dart';
 import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
+import 'package:the_meet_app/pages/settings/theme_selector_page.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -21,7 +21,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final themeProvider = Provider.of<ThemeProvider>(context);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -61,12 +60,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 8),
               _buildSectionTitle(context, 'Appearance'),
               _buildSettingCard(
-                child: ListTile(
-                  leading: Icon(Icons.palette_outlined, 
-                    color: theme.colorScheme.primary),
-                  title: const Text('Theme'),
-                  subtitle: Text(themeProvider.getThemeName(themeProvider.currentTheme)),
-                  onTap: () => _showThemeSelectionDialog(context, themeProvider),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.palette_outlined,
+                        color: theme.colorScheme.primary),
+                      title: const Text('Theme'),
+                      subtitle: const Text('Change university theme'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ThemeSelectorPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
               _buildSectionTitle(context, 'Notifications'),
@@ -235,165 +246,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showThemeSelectionDialog(BuildContext context, ThemeProvider themeProvider) {
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: const Text('Select Theme'),
-          content: SizedBox( 
-            width: double.maxFinite,
-            child: GridView.builder(
-              shrinkWrap: true,
-              itemCount: ThemeType.values.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, 
-                childAspectRatio: 0.9, // Adjusted for a more card-like appearance
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemBuilder: (BuildContext context, int index) {
-                final theme = ThemeType.values[index];
-                return _buildCreativeThemeCard(dialogContext, theme, themeProvider);
-              },
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Cancel'),
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
 
-  Widget _buildCreativeThemeCard(BuildContext context, ThemeType themeType, ThemeProvider themeProvider) {
-    final isSelected = themeProvider.currentTheme == themeType;
-    final themeData = themeProvider.getThemeDataByType(themeType);
-    final String themeName = themeProvider.getThemeName(themeType);
-
-    return InkWell(
-      onTap: () {
-        themeProvider.setTheme(themeType);
-        Navigator.of(context).pop(); 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Theme changed to $themeName'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      },
-      borderRadius: BorderRadius.circular(12), // Match container's border radius
-      child: Container(
-        decoration: BoxDecoration(
-          color: themeData.cardColor, // Use cardColor for the base of the mini-preview
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? themeData.colorScheme.primary : themeData.dividerColor.withOpacity(0.5),
-            width: isSelected ? 2.5 : 1.5,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: themeData.colorScheme.primary.withOpacity(0.4),
-                    blurRadius: 6,
-                    offset: const Offset(0, 3),
-                  )
-                ]
-              : [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
-                ],
-        ),
-        child: ClipRRect( // Clip the contents to the rounded border
-          borderRadius: BorderRadius.circular(11), // Slightly less than container to avoid border clipping issues
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Mini AppBar representation
-              Container(
-                height: 30,
-                color: themeData.colorScheme.primary,
-                child: Center(
-                  child: Text(
-                    themeName.split(' ').first, // Show first word of theme name on app bar
-                    style: TextStyle(
-                      color: themeData.colorScheme.onPrimary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-              // Mini Body representation
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  color: themeData.scaffoldBackgroundColor,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Example content representation
-                      Container(
-                        height: 15,
-                        width: 50,
-                        decoration: BoxDecoration(
-                          color: themeData.colorScheme.secondary.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                       Container(
-                        height: 8,
-                        width: 40,
-                        decoration: BoxDecoration(
-                          color: themeData.textTheme.bodyLarge?.color?.withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Theme Name and Selection Indicator
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                color: themeData.cardColor, // Match base card color
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (isSelected)
-                      Icon(Icons.check_circle, color: themeData.colorScheme.primary, size: 14),
-                    if (isSelected)
-                      const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        themeName,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: themeData.textTheme.bodySmall?.color,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 11,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );  }
 
   void _showSignOutConfirmation(BuildContext context, AuthProvider authProvider) {
     showDialog(

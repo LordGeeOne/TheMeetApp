@@ -234,11 +234,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         photoURL: photoURL ?? '',
       );
       
-      // Update user profile in Firebase
+      // Update user profile
       final success = await authProvider.updateProfileForNewUser(
         updatedUser: updatedUser,
         userType: widget.userType,
-        isVerified: widget.userType == 'spu', // Auto-verify SPU users
+        isVerified: true, // All users are automatically verified
       );
       
       if (success && mounted) {
@@ -491,9 +491,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         ),
                       )
                     : Text(
-                        widget.userType == 'spu' 
-                            ? 'COMPLETE SETUP' 
-                            : 'CONTINUE TO VERIFICATION',
+                        'COMPLETE SETUP',
                         style: const TextStyle(fontSize: 16),
                       ),
               ),

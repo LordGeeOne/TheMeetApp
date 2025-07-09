@@ -157,7 +157,8 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.light,
-        primaryColor: const Color(0xFF667eea),
+        // Use a neutral color that won't clash with eventual theme
+        primaryColor: const Color(0xFF3f51b5),
       ),
       home: Scaffold(
         body: AnimatedBuilder(
@@ -166,15 +167,10 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
             return CustomPaint(
               painter: _LoadingDotsPainter(_dotsController.value),
               child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF667eea), // Primary blue
-                      Color(0xFF764ba2), // Purple accent
-                    ],
-                  ),
+                decoration: BoxDecoration(
+                  // Use a simple primary color background since ThemeProvider isn't available yet
+                  // This will be replaced quickly by the actual app with themed colors
+                  color: const Color(0xFF3f51b5), // Using a neutral indigo that will be quickly replaced
                 ),
                 child: Stack(
                   children: [
@@ -296,7 +292,7 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                                             child: const Icon(
                                               Icons.groups,
                                               size: 14,
-                                              color: Color(0xFF667eea),
+                                              color: Color(0xFF3f51b5),
                                             ),
                                           ),
                                         ],
@@ -466,13 +462,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         builder: (context, authProvider, _) {
           // Show loading while checking first time status or initializing
           if (_checkingFirstTime || !_initialized) {
+            // Get theme colors if available, otherwise fallback to a simple color
+            final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                                  Theme.of(context).primaryColor;
+            
             return Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                ),
+              decoration: BoxDecoration(
+                color: primaryColor,
               ),
               child: const Scaffold(
                 backgroundColor: Colors.transparent,
@@ -493,6 +489,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                       CircularProgressIndicator(
                         color: Colors.white,
                         strokeWidth: 2,
+                        // Make sure the progress indicator uses a color that's visible on the background
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     ],
                   ),

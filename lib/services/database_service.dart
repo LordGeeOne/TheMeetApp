@@ -20,8 +20,18 @@ class DatabaseService {
             .gt('time', DateTime.now().toIso8601String())
             .order('time')
             .limit(20);
-            
-        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+        
+        final List<Meet> meets = [];
+        for (final data in response) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            meets.add(meet);
+          } catch (e) {
+            print('Error parsing meet ${data['id']}: $e');
+            // Skip this meet but continue with others
+          }
+        }
+        return meets;
       } catch (e) {
         print('Error fetching available meets: $e');
         return [];
@@ -37,8 +47,6 @@ class DatabaseService {
     required DateTime meetTime,
     required Map<String, dynamic> location,
     required int maxParticipants,
-    required Map<String, dynamic> requirements,
-    Map<String, dynamic>? additionalDetails,
     required String creatorId,
     String? coverImageUrl,
   }) async {
@@ -58,14 +66,15 @@ class DatabaseService {
         print('Title: $title');
         print('Time: ${meetTime.toUtc().toIso8601String()}');
         print('Creator: ${user.id}');
+        print('Participant IDs: [${user.id}]');
         
         // Extract location details
         final String address = location['address'] ?? '';
         final double latitude = location['latitude'] ?? 0.0;
         final double longitude = location['longitude'] ?? 0.0;
         
-        // Create meet data
-        final meetData = {
+        // Create meet data with proper JSON formatting
+        final meetData = <String, dynamic>{
           'title': title,
           'description': description,
           'type': type,
@@ -75,11 +84,16 @@ class DatabaseService {
           'time': meetTime.toUtc().toIso8601String(),
           'max_participants': maxParticipants,
           'creator_id': user.id,
-          'participant_ids': [user.id],
+          'participant_ids': <String>[user.id], // Ensure this is a proper List<String>
           'status': 'active',
           'created_at': DateTime.now().toUtc().toIso8601String(),
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         };
+
+        // Add image URL if provided
+        if (coverImageUrl != null) {
+          meetData['image_url'] = coverImageUrl;
+        }
 
         print('Inserting meet into database...');
         final response = await _supabase
@@ -99,7 +113,7 @@ class DatabaseService {
         
         while (!meetExists && retries < maxRetries) {
           try {
-            final verifyResponse = await _supabase
+            await _supabase
                 .from('meets')
                 .select()
                 .eq('id', meetId)
@@ -140,7 +154,15 @@ class DatabaseService {
             .eq('id', meetId)
             .single();
             
-        List<String> participantIds = List<String>.from(response['participant_ids'] ?? []);
+        // Ensure participant_ids is properly parsed as List<String>
+        final dynamic participantIdsData = response['participant_ids'];
+        List<String> participantIds = [];
+        
+        if (participantIdsData is List) {
+          participantIds = participantIdsData.cast<String>();
+        } else if (participantIdsData != null) {
+          print('Warning: participant_ids is not a list: $participantIdsData');
+        }
         
         if (!participantIds.contains(userId)) {
           participantIds.add(userId);
@@ -172,7 +194,16 @@ class DatabaseService {
             .eq('id', meetId)
             .single();
             
-        List<String> participantIds = List<String>.from(response['participant_ids'] ?? []);
+        // Ensure participant_ids is properly parsed as List<String>
+        final dynamic participantIdsData = response['participant_ids'];
+        List<String> participantIds = [];
+        
+        if (participantIdsData is List) {
+          participantIds = participantIdsData.cast<String>();
+        } else if (participantIdsData != null) {
+          print('Warning: participant_ids is not a list: $participantIdsData');
+        }
+        
         participantIds.remove(userId);
         
         await _supabase
@@ -209,8 +240,25 @@ class DatabaseService {
             .gt('time', DateTime.now().toIso8601String())
             .order('time');
             
-        final created = createdResponse.map((data) => Meet.fromMap(data, data['id'])).toList();
-        final participating = participatingResponse.map((data) => Meet.fromMap(data, data['id'])).toList();
+        final List<Meet> created = [];
+        for (final data in createdResponse) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            created.add(meet);
+          } catch (e) {
+            print('Error parsing created meet ${data['id']}: $e');
+          }
+        }
+        
+        final List<Meet> participating = [];
+        for (final data in participatingResponse) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            participating.add(meet);
+          } catch (e) {
+            print('Error parsing participating meet ${data['id']}: $e');
+          }
+        }
         
         return {'created': created, 'participating': participating};
       } catch (e) {
@@ -219,15 +267,7 @@ class DatabaseService {
       }
     }
   }
-  
-  // Helper method to check if a collection exists
-  Future<bool> _collectionExists(String collectionPath) async {
-    final query = await _supabase
-        .from(collectionPath)
-        .select()
-        .limit(1);
-    return query.isNotEmpty;
-  }
+
 
   Future<void> updateMeetImage(String meetId, String imageUrl) async {
     await _supabase
@@ -247,8 +287,13 @@ class DatabaseService {
             .select()
             .eq('id', meetId)
             .single();
-            
-        return Meet.fromMap(response, response['id']);
+        
+        try {
+          return Meet.fromMap(response, response['id']);
+        } catch (parseError) {
+          print('Error parsing meet $meetId: $parseError');
+          return null;
+        }
       } catch (e) {
         print('Error fetching meet by ID: $e');
         return null;
@@ -269,8 +314,17 @@ class DatabaseService {
             .gt('time', DateTime.now().toIso8601String())
             .order('time')
             .limit(10);
-            
-        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+        
+        final List<Meet> meets = [];
+        for (final data in response) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            meets.add(meet);
+          } catch (e) {
+            print('Error parsing SafeWalk meet ${data['id']}: $e');
+          }
+        }
+        return meets;
       } catch (e) {
         print('Error fetching SafeWalk meets: $e');
         return [];
@@ -294,8 +348,17 @@ class DatabaseService {
             .gte('time', now.toIso8601String())
             .lte('time', oneHourFromNow.toIso8601String())
             .order('time');
-            
-        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+        
+        final List<Meet> meets = [];
+        for (final data in response) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            meets.add(meet);
+          } catch (e) {
+            print('Error parsing active SafeWalk meet ${data['id']}: $e');
+          }
+        }
+        return meets;
       } catch (e) {
         print('Error fetching active SafeWalks: $e');
         return [];
@@ -350,8 +413,17 @@ class DatabaseService {
             .or('creator_id.eq.$userId,participant_ids.cs.["$userId"]')
             .order('time', ascending: false)
             .limit(20);
-            
-        return response.map((data) => Meet.fromMap(data, data['id'])).toList();
+        
+        final List<Meet> meets = [];
+        for (final data in response) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            meets.add(meet);
+          } catch (e) {
+            print('Error parsing SafeWalk history meet ${data['id']}: $e');
+          }
+        }
+        return meets;
       } catch (e) {
         print('Error fetching SafeWalk history: $e');
         return [];
@@ -387,11 +459,11 @@ class DatabaseService {
             .eq('meet_id', meetId);
         
         // Create emergency alert record
-        await _supabase.from('emergency_alerts').insert({
+        await _supabase.from('emergency_alerts').insert(<String, dynamic>{
           'meet_id': meetId,
           'user_id': userId,
           'alert_type': 'panic_button',
-          'location_data': {}, // Would contain GPS coordinates in real implementation
+          'location_data': <String, dynamic>{}, // Empty map for location data
           'timestamp': DateTime.now().toIso8601String(),
           'status': 'active',
         });

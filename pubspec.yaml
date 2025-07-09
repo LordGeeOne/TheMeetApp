@@ -42,6 +42,9 @@ dependencies:
   flutter_local_notifications: ^17.2.3
   # Keep screen on for panic button feature
   wakelock_plus: ^1.1.4
+  # Calendar integration
+  add_2_calendar: ^3.0.1
+  flutter_colorpicker: ^1.0.3
 
 dev_dependencies:
   flutter_test:

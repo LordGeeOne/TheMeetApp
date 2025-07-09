@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import 'package:the_meet_app/screens/home_screens/all_upcoming_meets_screen.dart';
 
@@ -60,6 +62,9 @@ class UpcomingMeets extends StatelessWidget {
     String actionText,
     VoidCallback onAction,
   ) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
+    
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Row(
@@ -77,7 +82,7 @@ class UpcomingMeets extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              backgroundColor: const Color(0xFF667eea).withOpacity(0.1),
+              backgroundColor: primaryColor.withOpacity(0.1),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -85,8 +90,8 @@ class UpcomingMeets extends StatelessWidget {
             ),
             child: Text(
               actionText,
-              style: const TextStyle(
-                color: Color(0xFF667eea),
+              style: TextStyle(
+                color: primaryColor,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

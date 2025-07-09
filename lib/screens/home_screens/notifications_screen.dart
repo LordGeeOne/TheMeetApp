@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/screens/meet_detail_screen.dart';
 import '../../widgets/navigation/consistent_app_bar.dart';
 
@@ -110,25 +112,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildUnreadBanner(int unreadCount) {
+    // Get theme colors
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
+    final accentColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Accent Color'] ?? const Color(0xFF764ba2);
+    
     return Container(
       margin: const EdgeInsets.all(24.0),
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF667eea).withOpacity(0.1),
-            const Color(0xFF764ba2).withOpacity(0.05),
+            primaryColor.withOpacity(0.1),
+            accentColor.withOpacity(0.05),
           ],
         ),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF667eea).withOpacity(0.2)),
+        border: Border.all(color: primaryColor.withOpacity(0.2)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: const BoxDecoration(
-              color: Color(0xFF667eea),
+            decoration: BoxDecoration(
+              color: primaryColor,
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -145,8 +152,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           Expanded(
             child: Text(
               'You have $unreadCount unread notification${unreadCount == 1 ? '' : 's'}',
-              style: const TextStyle(
-                color: Color(0xFF667eea),
+              style: TextStyle(
+                color: primaryColor,
                 fontWeight: FontWeight.w600,
                 fontFamily: 'Montserrat',
               ),
@@ -299,7 +306,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               border: Border.all(
                 color: notification.isRead 
                     ? Colors.grey.shade100 
-                    : const Color(0xFF667eea).withOpacity(0.3),
+                    : Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color']?.withOpacity(0.3) ?? 
+                      const Color(0xFF667eea).withOpacity(0.3),
                 width: notification.isRead ? 1 : 2,
               ),
               boxShadow: [
@@ -362,8 +370,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 Container(
                                   width: 6,
                                   height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF667eea),
+                                  decoration: BoxDecoration(
+                                    color: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                                      const Color(0xFF667eea),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -435,7 +444,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           style: TextStyle(fontFamily: 'Montserrat'),
         ),
         duration: const Duration(seconds: 2),
-        backgroundColor: const Color(0xFF667eea),
+        backgroundColor: Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
