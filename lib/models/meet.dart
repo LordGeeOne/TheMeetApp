@@ -32,26 +32,42 @@ class Meet {
   // Factory method to create Meet from Map (for Supabase data)
   factory Meet.fromMap(Map<String, dynamic> data, String id) {
     try {
-      final timeString = data['time'] as String?;
+      // Try both 'meet_time' (database column) and 'time' (legacy)
+      final timeString = (data['meet_time'] ?? data['time']) as String?;
       final time = timeString != null ? DateTime.parse(timeString) : DateTime.now();
       
       // Safely parse participant_ids as List<String>
       List<String> participantIds = [];
       try {
+        // First try to get from participant_ids column (legacy)
         final participantIdsData = data['participant_ids'];
         if (participantIdsData is List) {
           participantIds = participantIdsData.cast<String>();
-        } else if (participantIdsData is String) {
-          // Handle case where it might be a JSON string
-          print('Warning: participant_ids is a string, attempting to parse: $participantIdsData');
-          participantIds = [];
-        } else if (participantIdsData != null) {
-          print('Warning: participant_ids is not a list: $participantIdsData (type: ${participantIdsData.runtimeType})');
-          participantIds = [];
+        } else {
+          // If no participant_ids column, try to extract from meet_participants join
+          final meetParticipants = data['meet_participants'];
+          if (meetParticipants is List) {
+            for (final participant in meetParticipants) {
+              if (participant is Map<String, dynamic> && 
+                  participant['status'] == 'active' &&
+                  participant['user_id'] != null) {
+                participantIds.add(participant['user_id'].toString());
+              }
+            }
+          }
+          // Always include creator in participant list if not already included
+          final creatorId = data['creator_id']?.toString();
+          if (creatorId != null && !participantIds.contains(creatorId)) {
+            participantIds.add(creatorId);
+          }
         }
       } catch (e) {
-        print('Error parsing participant_ids for meet $id: $e');
-        participantIds = [];
+        print('Error parsing participant data for meet $id: $e');
+        // Fallback: just include creator
+        final creatorId = data['creator_id']?.toString();
+        if (creatorId != null) {
+          participantIds = [creatorId];
+        }
       }
       
       return Meet(
@@ -137,7 +153,7 @@ class Meet {
       'location': location,
       'latitude': latitude,
       'longitude': longitude,
-      'time': time.toIso8601String(),
+      'meet_time': time.toIso8601String(),
       'type': type,
       'max_participants': maxParticipants,
       'creator_id': creatorId,

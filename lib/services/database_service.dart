@@ -17,8 +17,8 @@ class DatabaseService {
         final response = await _supabase
             .from('meets')
             .select()
-            .gt('time', DateTime.now().toIso8601String())
-            .order('time')
+            .gt('meet_time', DateTime.now().toIso8601String())
+            .order('meet_time')
             .limit(20);
         
         final List<Meet> meets = [];
@@ -52,92 +52,76 @@ class DatabaseService {
   }) async {
     if (_configProvider.isDemo) {
       return 'demo-meet-${DateTime.now().millisecondsSinceEpoch}';
-    } else {
-      try {
-        // Check if user is authenticated
-        final user = _supabase.auth.currentUser;
-        if (user == null) {
-          print('User not authenticated. Cannot create meet.');
-          return null;
-        }
-        
-        print('Creating meet with data:');
-        print('Type: $type');
-        print('Title: $title');
-        print('Time: ${meetTime.toUtc().toIso8601String()}');
-        print('Creator: ${user.id}');
-        print('Participant IDs: [${user.id}]');
-        
-        // Extract location details
-        final String address = location['address'] ?? '';
-        final double latitude = location['latitude'] ?? 0.0;
-        final double longitude = location['longitude'] ?? 0.0;
-        
-        // Create meet data with proper JSON formatting
-        final meetData = <String, dynamic>{
-          'title': title,
-          'description': description,
-          'type': type,
-          'location': address,
-          'latitude': latitude,
-          'longitude': longitude,
-          'time': meetTime.toUtc().toIso8601String(),
-          'max_participants': maxParticipants,
-          'creator_id': user.id,
-          'participant_ids': <String>[user.id], // Ensure this is a proper List<String>
-          'status': 'active',
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        };
+    }
 
-        // Add image URL if provided
-        if (coverImageUrl != null) {
-          meetData['image_url'] = coverImageUrl;
-        }
-
-        print('Inserting meet into database...');
-        final response = await _supabase
-            .from('meets')
-            .insert(meetData)
-            .select('id')
-            .single();
-            
-        final meetId = response['id'] as String;
-        print('Meet created with ID: $meetId');
-
-        // Verify the meet exists with retries
-        print('Verifying meet creation...');
-        bool meetExists = false;
-        int retries = 0;
-        const maxRetries = 3;
-        
-        while (!meetExists && retries < maxRetries) {
-          try {
-            await _supabase
-                .from('meets')
-                .select()
-                .eq('id', meetId)
-                .single();
-                
-            meetExists = true;
-            print('Meet verified successfully');
-                    } catch (e) {
-            print('Retry $retries: Meet not found yet, waiting...');
-            await Future.delayed(const Duration(milliseconds: 500));
-            retries++;
-          }
-        }
-        
-        if (!meetExists) {
-          print('Failed to verify meet creation after $maxRetries attempts');
-          throw Exception('Failed to verify meet creation');
-        }
-        
-        return meetId;
-      } catch (e) {
-        print('Error creating meet: $e');
-        throw Exception('Failed to create meet: $e');
+    try {
+      // Validate user authentication
+      final user = _supabase.auth.currentUser;
+      if (user == null) {
+        throw Exception('User must be authenticated to create a meet');
       }
+
+      // Extract and validate location details
+      final Map<String, dynamic> meetData = {
+        'type': type,
+        'title': title,
+        'description': description,
+        'meet_time': meetTime.toUtc().toIso8601String(),
+        'max_participants': maxParticipants,
+        'creator_id': user.id,
+        'status': 'active',
+        'location': location['address'] ?? '',
+        'latitude': location['latitude'] ?? 0.0,
+        'longitude': location['longitude'] ?? 0.0,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String()
+      };
+
+      // Add optional fields if provided
+      if (coverImageUrl != null) {
+        meetData['image_url'] = coverImageUrl;
+      }
+
+      // Begin a transaction
+      // Insert meet into database
+      final response = await _supabase
+          .from('meets')
+          .insert(meetData)
+          .select()
+          .single();
+
+      final meetId = response['id'] as String;
+
+      // Add creator as first participant
+      await _supabase
+          .from('meet_participants')
+          .insert({
+            'meet_id': meetId,
+            'user_id': user.id,
+            'status': 'active',
+            'joined_at': DateTime.now().toUtc().toIso8601String()
+          });
+
+      // For SafeWalk type, create additional safewalk_logs entry
+      if (type.toLowerCase() == 'safewalk') {
+        await _supabase.from('safewalk_logs').insert({
+          'meet_id': meetId,
+          'route': location['address'] ?? '',
+          'start_location': location['startLocation'] ?? '',
+          'end_location': location['endLocation'] ?? '',
+          'scheduled_time': meetTime.toUtc().toIso8601String(),
+          'creator_id': user.id,
+          'security_notified': false,
+          'emergency_enabled': true,
+          'max_participants': maxParticipants,
+          'status': 'scheduled'
+        });
+      }
+
+      return meetId;
+    } catch (e) {
+      print('Error creating meet: $e');
+      throw Exception('Failed to create meet: $e');
     }
   }
 
@@ -147,30 +131,32 @@ class DatabaseService {
       return true;
     } else {
       try {
-        // First get the current meet to access participant_ids
-        final response = await _supabase
-            .from('meets')
-            .select('participant_ids')
-            .eq('id', meetId)
-            .single();
-            
-        // Ensure participant_ids is properly parsed as List<String>
-        final dynamic participantIdsData = response['participant_ids'];
-        List<String> participantIds = [];
-        
-        if (participantIdsData is List) {
-          participantIds = participantIdsData.cast<String>();
-        } else if (participantIdsData != null) {
-          print('Warning: participant_ids is not a list: $participantIdsData');
-        }
-        
-        if (!participantIds.contains(userId)) {
-          participantIds.add(userId);
-          
+        // Check if user is already in the meet
+        final existing = await _supabase
+            .from('meet_participants')
+            .select()
+            .eq('meet_id', meetId)
+            .eq('user_id', userId)
+            .maybeSingle();
+
+        if (existing != null) {
+          if (existing['status'] == 'left') {
+            await _supabase
+                .from('meet_participants')
+                .update({'status': 'active', 'joined_at': DateTime.now().toUtc().toIso8601String()})
+                .eq('meet_id', meetId)
+                .eq('user_id', userId);
+          }
+        } else {
+          // Add new participant
           await _supabase
-              .from('meets')
-              .update({'participant_ids': participantIds})
-              .eq('id', meetId);
+              .from('meet_participants')
+              .insert({
+                'meet_id': meetId,
+                'user_id': userId,
+                'status': 'active',
+                'joined_at': DateTime.now().toUtc().toIso8601String()
+              });
         }
         
         return true;
@@ -187,29 +173,25 @@ class DatabaseService {
       return true;
     } else {
       try {
-        // First get the current meet to access participant_ids
-        final response = await _supabase
+        // Check if user is the creator
+        final meetResponse = await _supabase
             .from('meets')
-            .select('participant_ids')
+            .select('creator_id')
             .eq('id', meetId)
             .single();
-            
-        // Ensure participant_ids is properly parsed as List<String>
-        final dynamic participantIdsData = response['participant_ids'];
-        List<String> participantIds = [];
-        
-        if (participantIdsData is List) {
-          participantIds = participantIdsData.cast<String>();
-        } else if (participantIdsData != null) {
-          print('Warning: participant_ids is not a list: $participantIdsData');
+
+        if (meetResponse['creator_id'] == userId) {
+          // If creator leaves, delete the meet
+          // This should be handled by a separate delete method
+          return false; // For now, don't allow creator to leave
         }
-        
-        participantIds.remove(userId);
-        
+
+        // Update participant status to 'left'
         await _supabase
-            .from('meets')
-            .update({'participant_ids': participantIds})
-            .eq('id', meetId);
+            .from('meet_participants')
+            .update({'status': 'left'})
+            .eq('meet_id', meetId)
+            .eq('user_id', userId);
             
         return true;
       } catch (e) {
@@ -225,20 +207,29 @@ class DatabaseService {
       return {'created': [], 'participating': []};
     } else {
       try {
+        // Get created meets
         final createdResponse = await _supabase
             .from('meets')
             .select()
             .eq('creator_id', userId)
-            .gt('time', DateTime.now().toIso8601String())
-            .order('time');
+            .gt('meet_time', DateTime.now().toIso8601String())
+            .order('meet_time');
             
+        // Get participating meets using meet_participants table
         final participatingResponse = await _supabase
             .from('meets')
-            .select()
-            .contains('participant_ids', [userId])
+            .select('''
+              *,
+              meet_participants!inner (
+                user_id,
+                status
+              )
+            ''')
+            .eq('meet_participants.user_id', userId)
+            .eq('meet_participants.status', 'active')
             .neq('creator_id', userId) // Exclude meets the user created
-            .gt('time', DateTime.now().toIso8601String())
-            .order('time');
+            .gt('meet_time', DateTime.now().toIso8601String())
+            .order('meet_time');
             
         final List<Meet> created = [];
         for (final data in createdResponse) {
@@ -267,7 +258,6 @@ class DatabaseService {
       }
     }
   }
-
 
   Future<void> updateMeetImage(String meetId, String imageUrl) async {
     await _supabase
@@ -311,8 +301,8 @@ class DatabaseService {
             .from('meets')
             .select()
             .eq('type', 'SafeWalk')
-            .gt('time', DateTime.now().toIso8601String())
-            .order('time')
+            .gt('meet_time', DateTime.now().toIso8601String())
+            .order('meet_time')
             .limit(10);
         
         final List<Meet> meets = [];
@@ -345,9 +335,9 @@ class DatabaseService {
             .from('meets')
             .select()
             .eq('type', 'SafeWalk')
-            .gte('time', now.toIso8601String())
-            .lte('time', oneHourFromNow.toIso8601String())
-            .order('time');
+            .gte('meet_time', now.toIso8601String())
+            .lte('meet_time', oneHourFromNow.toIso8601String())
+            .order('meet_time');
         
         final List<Meet> meets = [];
         for (final data in response) {
@@ -406,24 +396,54 @@ class DatabaseService {
       return [];
     } else {
       try {
-        final response = await _supabase
+        // Get SafeWalks where user is creator
+        final createdResponse = await _supabase
             .from('meets')
             .select()
             .eq('type', 'SafeWalk')
-            .or('creator_id.eq.$userId,participant_ids.cs.["$userId"]')
-            .order('time', ascending: false)
-            .limit(20);
+            .eq('creator_id', userId)
+            .order('meet_time', ascending: false);
+            
+        // Get SafeWalks where user is participant
+        final participatingResponse = await _supabase
+            .from('meets')
+            .select('''
+              *,
+              meet_participants!inner (
+                user_id,
+                status
+              )
+            ''')
+            .eq('type', 'SafeWalk')
+            .eq('meet_participants.user_id', userId)
+            .neq('creator_id', userId)
+            .order('meet_time', ascending: false);
         
         final List<Meet> meets = [];
-        for (final data in response) {
+        
+        // Add created SafeWalks
+        for (final data in createdResponse) {
           try {
             final meet = Meet.fromMap(data, data['id']);
             meets.add(meet);
           } catch (e) {
-            print('Error parsing SafeWalk history meet ${data['id']}: $e');
+            print('Error parsing created SafeWalk ${data['id']}: $e');
           }
         }
-        return meets;
+        
+        // Add participating SafeWalks
+        for (final data in participatingResponse) {
+          try {
+            final meet = Meet.fromMap(data, data['id']);
+            meets.add(meet);
+          } catch (e) {
+            print('Error parsing participating SafeWalk ${data['id']}: $e');
+          }
+        }
+        
+        // Sort by time (most recent first) and limit
+        meets.sort((a, b) => b.time.compareTo(a.time));
+        return meets.take(20).toList();
       } catch (e) {
         print('Error fetching SafeWalk history: $e');
         return [];

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
@@ -86,9 +87,21 @@ class HomeScreenState extends State<HomeScreen> {
     final authProvider = Provider.of<AuthProvider>(context);
     final userId = authProvider.user?.uid ?? '';
     
-    final upcomingMeets = userProvider.participatingMeets.isNotEmpty 
-        ? userProvider.participatingMeets 
-        : meetProvider.upcomingMeets.where((meet) => meet.isParticipant(userId)).toList();
+    // Combine created and participating meets for "Your Upcoming Meets"
+    final userCreatedMeets = userProvider.createdMeets.where((meet) => meet.time.isAfter(DateTime.now())).toList();
+    final userParticipatingMeets = userProvider.participatingMeets.where((meet) => meet.time.isAfter(DateTime.now())).toList();
+    
+    final upcomingMeets = (userCreatedMeets.isNotEmpty || userParticipatingMeets.isNotEmpty)
+        ? [...userCreatedMeets, ...userParticipatingMeets]
+        : meetProvider.upcomingMeets.where((meet) => meet.isParticipant(userId) || meet.isCreator(userId)).toList();
+    
+    // Sort by time (soonest first) and remove duplicates
+    final uniqueUpcomingMeets = <String, Meet>{};
+    for (final meet in upcomingMeets) {
+      uniqueUpcomingMeets[meet.id] = meet;
+    }
+    final sortedUpcomingMeets = uniqueUpcomingMeets.values.toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
     
     // Get theme provider to access custom colors
     final themeProvider = Provider.of<ThemeProvider>(context);
@@ -109,7 +122,7 @@ class HomeScreenState extends State<HomeScreen> {
                 QuickActions(onSavedPressed: _showSavedMeetsDialog),
                 const SizedBox(height: 40),
                 UpcomingMeets(
-                  upcomingMeets: upcomingMeets,
+                  upcomingMeets: sortedUpcomingMeets,
                   isLoading: meetProvider.isLoading || userProvider.isLoading,
                   showShimmer: false,
                 ),

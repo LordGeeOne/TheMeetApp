@@ -3,12 +3,15 @@ import 'package:the_meet_app/services/auth_service.dart';
 import 'package:the_meet_app/services/database_service.dart';
 import 'package:the_meet_app/services/chat_service.dart';
 import 'package:the_meet_app/services/security_service.dart';
+import 'package:the_meet_app/services/chat_cache_service.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 AuthService get authService => ServiceLocator.authService;
 DatabaseService get databaseService => ServiceLocator.databaseService;
 ChatService get chatService => ServiceLocator.chatService;
 SecurityService get securityService => ServiceLocator.securityService;
+ChatCacheService get chatCacheService => ServiceLocator.chatCacheService;
 
 /// Service Locator pattern implementation to manage and provide access to services
 class ServiceLocator {
@@ -16,13 +19,17 @@ class ServiceLocator {
   static late DatabaseService databaseService;
   static late ChatService chatService;
   static late SecurityService securityService;
+  static late ChatCacheService chatCacheService;
   
   /// Initialize all services with the provided config
-  static void setup(ConfigProvider configProvider) {
+  static Future<void> setup(ConfigProvider configProvider) async {
+    final prefs = await SharedPreferences.getInstance();
+    
     authService = AuthService(configProvider);
     databaseService = DatabaseService(configProvider);
     chatService = ChatService(configProvider);
     securityService = SecurityService(configProvider);
+    chatCacheService = ChatCacheService(prefs);
   }
 
   /// Get a service by type
@@ -31,6 +38,7 @@ class ServiceLocator {
     if (T == DatabaseService) return databaseService as T;
     if (T == ChatService) return chatService as T;
     if (T == SecurityService) return securityService as T;
+    if (T == ChatCacheService) return chatCacheService as T;
     throw Exception('Service of type $T not found');
   }
 }

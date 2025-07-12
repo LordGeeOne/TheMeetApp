@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 
 class CustomTheme {
@@ -120,8 +119,6 @@ class CustomTheme {
         onSecondary: colorCategories['Text Colors']?['Text Light'] ?? Colors.white,
         error: colorCategories['Status Colors']?['Error'] ?? Colors.red,
         onError: colorCategories['Text Colors']?['Text Light'] ?? Colors.white,
-        background: colorCategories['Background Colors']?['Background'] ?? Colors.white,
-        onBackground: colorCategories['Text Colors']?['Text Primary'] ?? Colors.black,
         surface: colorCategories['Background Colors']?['Surface'] ?? Colors.white,
         onSurface: colorCategories['Text Colors']?['Text Primary'] ?? Colors.black,
       ),

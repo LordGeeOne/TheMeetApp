@@ -13,7 +13,9 @@ class MeetProvider with ChangeNotifier {
   List<Meet> _upcomingMeets = [];
   List<Meet> _nearbyMeets = [];
   List<Meet> _allMeets = [];
+  List<Meet> _allMeetsFromDatabase = []; // All meets including past ones for explore
   bool _isLoading = false;
+  bool _isLoadingAllMeets = false; // Loading state for all meets fetch
   
   // Map to track meet availability notifications
   final Map<String, List<String>> _notificationRequests = {};
@@ -22,7 +24,9 @@ class MeetProvider with ChangeNotifier {
   List<Meet> get upcomingMeets => _upcomingMeets;
   List<Meet> get nearbyMeets => _nearbyMeets;
   List<Meet> get allMeets => _allMeets;
+  List<Meet> get allMeetsFromDatabase => _allMeetsFromDatabase;
   bool get isLoading => _isLoading;
+  bool get isLoadingAllMeets => _isLoadingAllMeets;
   
   // Get all meets, both upcoming and past
   Future<void> refreshMeets() async {
@@ -40,8 +44,8 @@ class MeetProvider with ChangeNotifier {
       final response = await _supabase
           .from('meets')
           .select()
-          .gt('time', DateTime.now().toIso8601String())
-          .order('time');
+          .gt('meet_time', DateTime.now().toIso8601String())
+          .order('meet_time');
       
       final List<Meet> fetchedMeets = [];
       for (final data in response) {
@@ -272,46 +276,36 @@ class MeetProvider with ChangeNotifier {
   // Join a meet
   Future<bool> joinMeet(String meetId, String userId) async {
     try {
-      // Get current meet data
-      final response = await _supabase
-          .from('meets')
-          .select('participant_ids, left_users')
-          .eq('id', meetId)
-          .single();
-      
-      List<String> participantIds = List<String>.from(response['participant_ids'] ?? []);
-      List<String> leftUsers = List<String>.from(response['left_users'] ?? []);
-      
-      // Remove from left users if present and add to participants
-      leftUsers.remove(userId);
-      if (!participantIds.contains(userId)) {
-        participantIds.add(userId);
+      // Check if user is already in the meet
+      final existing = await _supabase
+          .from('meet_participants')
+          .select()
+          .eq('meet_id', meetId)
+          .eq('user_id', userId)
+          .maybeSingle();
+
+      if (existing != null) {
+        if (existing['status'] == 'left') {
+          await _supabase
+              .from('meet_participants')
+              .update({'status': 'active', 'joined_at': DateTime.now().toUtc().toIso8601String()})
+              .eq('meet_id', meetId)
+              .eq('user_id', userId);
+        }
+      } else {
+        // Add new participant
+        await _supabase
+            .from('meet_participants')
+            .insert({
+              'meet_id': meetId,
+              'user_id': userId,
+              'status': 'active',
+              'joined_at': DateTime.now().toUtc().toIso8601String()
+            });
       }
-      
-      await _supabase
-          .from('meets')
-          .update({
-            'left_users': leftUsers,
-            'participant_ids': participantIds,
-          })
-          .eq('id', meetId);
-      
-      // Update local lists
-      final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meetId);
-      if (upcomingIndex >= 0) {
-        final updatedMeet = _upcomingMeets[upcomingIndex].copyWith(
-          participantIds: participantIds,
-        );
-        _upcomingMeets[upcomingIndex] = updatedMeet;
-      }
-      
-      final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meetId);
-      if (nearbyIndex >= 0) {
-        final updatedMeet = _nearbyMeets[nearbyIndex].copyWith(
-          participantIds: participantIds,
-        );
-        _nearbyMeets[nearbyIndex] = updatedMeet;
-      }
+
+      // Update local lists - refresh the meet data
+      await refreshMeets();
       
       notifyListeners();
       return true;
@@ -362,37 +356,15 @@ class MeetProvider with ChangeNotifier {
         // If the user is the creator, delete the meet
         return await deleteMeet(meetId);
       } else {
-        // If not the creator, just remove from participants
-        final response = await _supabase
-            .from('meets')
-            .select('participant_ids')
-            .eq('id', meetId)
-            .single();
-        
-        List<String> participantIds = List<String>.from(response['participant_ids'] ?? []);
-        participantIds.remove(userId);
-        
+        // If not the creator, update participant status to 'left'
         await _supabase
-            .from('meets')
-            .update({'participant_ids': participantIds})
-            .eq('id', meetId);
-        
-        // Update local lists
-        final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meetId);
-        if (upcomingIndex >= 0) {
-          final updatedMeet = _upcomingMeets[upcomingIndex].copyWith(
-            participantIds: participantIds,
-          );
-          _upcomingMeets[upcomingIndex] = updatedMeet;
-        }
-        
-        final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meetId);
-        if (nearbyIndex >= 0) {
-          final updatedMeet = _nearbyMeets[nearbyIndex].copyWith(
-            participantIds: participantIds,
-          );
-          _nearbyMeets[nearbyIndex] = updatedMeet;
-        }
+            .from('meet_participants')
+            .update({'status': 'left'})
+            .eq('meet_id', meetId)
+            .eq('user_id', userId);
+
+        // Update local lists - refresh the meet data
+        await refreshMeets();
         
         notifyListeners();
         return true;
@@ -400,6 +372,40 @@ class MeetProvider with ChangeNotifier {
     } catch (e) {
       print('Error leaving meet: $e');
       return false;
+    }
+  }
+
+  // Get all meets from database (including past ones) for explore functionality
+  Future<void> fetchAllMeetsFromDatabase() async {
+    _isLoadingAllMeets = true;
+    notifyListeners();
+    
+    try {
+      // Get all meets from Supabase without time filter
+      final response = await _supabase
+          .from('meets')
+          .select()
+          .order('meet_time', ascending: false); // Show newest first
+      
+      final List<Meet> allMeets = [];
+      for (final data in response) {
+        try {
+          final meet = Meet.fromMap(data, data['id']);
+          allMeets.add(meet);
+        } catch (e) {
+          print('Error parsing meet ${data['id']}: $e');
+          // Skip this meet but continue with others
+        }
+      }
+      
+      _allMeetsFromDatabase = allMeets;
+      _isLoadingAllMeets = false;
+      notifyListeners();
+    } catch (e) {
+      print('Error fetching all meets: $e');
+      _allMeetsFromDatabase = [];
+      _isLoadingAllMeets = false;
+      notifyListeners();
     }
   }
 }

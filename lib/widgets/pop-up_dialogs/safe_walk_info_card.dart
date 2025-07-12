@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:the_meet_app/pages/create_meet/create_meet_page.dart';
 import 'package:the_meet_app/pages/safe_module/safe_module_page.dart';
 
 class SafeWalkInfoCard extends StatelessWidget {

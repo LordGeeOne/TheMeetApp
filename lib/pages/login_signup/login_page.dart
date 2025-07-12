@@ -111,23 +111,32 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   String _parseSupabaseError(String error) {
-    // Clean up common Supabase error messages
-    if (error.contains('Invalid login credentials')) {
-      return 'Invalid email or password';
-    } else if (error.contains('User already registered')) {
-      return 'An account with this email already exists';
-    } else if (error.contains('Password requirements not met')) {
-      return error.replaceAll('Exception: ', '').replaceAll('Password requirements not met: ', 'Password requirements not met:\n');
-    } else if (error.contains('Password should be at least')) {
-      return 'Password must be at least 6 characters long';
-    } else if (error.contains('Invalid email')) {
-      return 'Please enter a valid email address';
-    } else if (error.contains('Email not confirmed')) {
-      return 'Please check your email and click the confirmation link, then come back and login';
-    } else if (error.contains('signup is disabled')) {
-      return 'Account registration is currently disabled';
+    // Detailed error handling with specific messages
+    final message = error.toLowerCase();
+    
+    if (message.contains('email not confirmed')) {
+      return 'Your email is not confirmed yet. Please check your inbox and spam folder for the confirmation link, then try logging in again.';
+    } else if (message.contains('invalid login credentials')) {
+      return 'Invalid email or password. Please check your credentials and try again.';
+    } else if (message.contains('user already registered')) {
+      return 'This email is already registered. Please login instead.';
+    } else if (message.contains('database error granting user')) {
+      return 'Login failed. Please try again. If the problem persists, your account might need to be re-verified.';
+    } else if (message.contains('invalid email')) {
+      return 'Please enter a valid email address.';
+    } else if (message.contains('password')) {
+      if (message.contains('should be at least')) {
+        return 'Password must be at least 6 characters long.';
+      }
+      return 'Password must contain at least 8 characters, including a number and a special character.';
+    } else if (message.contains('unexpected_failure')) {
+      return 'Login failed due to a database error. Please try again in a few moments.';
+    } else if (message.contains('500')) {
+      return 'Server error occurred. Please try again. If the problem persists, try clearing your browser cache or using a private/incognito window.';
     }
-    return error.replaceAll('Exception: ', '').replaceAll('AuthException: ', '');
+    
+    // Return the actual error for debugging but cleaned up
+    return 'Error: ${error.replaceAll('Exception: ', '').replaceAll('AuthException: ', '')}.';
   }
 
   @override

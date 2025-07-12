@@ -18,15 +18,15 @@ class SafeModuleScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Stack(
+      body: const Stack(
         children: [
           // Main Content
-          const Positioned.fill(
+          Positioned.fill(
             child: ModuleSetupScreen(),
           ),
           
           // Button Manager Card overlaid at the top
-          const Positioned(
+          Positioned(
             top: 0,
             left: 0,
             right: 0,

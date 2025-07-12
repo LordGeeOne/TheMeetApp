@@ -22,17 +22,41 @@ class Chat {
   });
   
   factory Chat.fromSupabase(Map<String, dynamic> data) {
+    // Extract participant IDs from chat_participants join data if available
+    List<String> participantIds = [];
+    if (data['chat_participants'] is List) {
+      participantIds = (data['chat_participants'] as List)
+          .map((participant) => participant['user_id'].toString())
+          .toList();
+    } else if (data['participant_ids'] is List) {
+      // Fallback for legacy data
+      participantIds = List<String>.from(data['participant_ids']);
+    }
+
+    // Extract meet information from the meets join data if available
+    String meetTitle = data['name'] ?? data['meet_title'] ?? '';
+    String meetType = data['type'] ?? data['meet_type'] ?? '';
+    
+    if (data['meets'] is Map<String, dynamic>) {
+      final meetData = data['meets'] as Map<String, dynamic>;
+      meetTitle = meetData['title'] ?? meetTitle;
+      meetType = meetData['type'] ?? meetType;
+    }
+
     return Chat(
       id: data['id'] ?? '',
       meetId: data['meet_id'] ?? '',
-      meetTitle: data['meet_title'] ?? '',
-      meetType: data['meet_type'] ?? '',
+      meetTitle: meetTitle,
+      meetType: meetType,
       lastMessage: data['last_message'] ?? '',
       lastMessageTime: DateTime.parse(data['last_message_time'] ?? DateTime.now().toIso8601String()),
       unreadCount: data['unread_count'] ?? 0,
-      participantIds: List<String>.from(data['participant_ids'] ?? []),
+      participantIds: participantIds,
     );
   }
+
+  // Add fromMap as alias for consistency
+  factory Chat.fromMap(Map<String, dynamic> data) => Chat.fromSupabase(data);
   
   Map<String, dynamic> toMap() {
     return {

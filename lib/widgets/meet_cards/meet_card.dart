@@ -92,7 +92,7 @@ class MeetCard extends StatelessWidget {
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
-        side: BorderSide(color: AppColors.borderDefault, width: 0.5),
+        side: const BorderSide(color: AppColors.borderDefault, width: 0.5),
       ),
       shadowColor: Colors.black.withOpacity(0.1),
       child: InkWell(
@@ -105,7 +105,7 @@ class MeetCard extends StatelessWidget {
             
             // Content
             Padding(
-              padding: EdgeInsets.all(AppDimensions.spaceLg),
+              padding: const EdgeInsets.all(AppDimensions.spaceLg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -118,17 +118,17 @@ class MeetCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  SizedBox(height: AppDimensions.spaceSm),
+                  const SizedBox(height: AppDimensions.spaceSm),
                   
                   // Location
                   Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.location_on, 
                         size: AppDimensions.iconSmall, 
                         color: AppColors.formIconColor
                       ),
-                      SizedBox(width: AppDimensions.spaceXs),
+                      const SizedBox(width: AppDimensions.spaceXs),
                       Expanded(
                         child: Text(
                           meet.location,
@@ -144,25 +144,25 @@ class MeetCard extends StatelessWidget {
                   // Date and Time details for additional context
                   Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.calendar_today,
                         size: AppDimensions.iconSmall,
                         color: AppColors.formIconColor,
                       ),
-                      SizedBox(width: AppDimensions.spaceXs),
+                      const SizedBox(width: AppDimensions.spaceXs),
                       Text(
                         meet.getFormattedDate(),
                         style: AppTextStyles.bodySecondary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Spacer(),
-                      Icon(
+                      const Spacer(),
+                      const Icon(
                         Icons.access_time,
                         size: AppDimensions.iconSmall,
                         color: AppColors.primaryBlue,
                       ),
-                      SizedBox(width: AppDimensions.spaceXs),
+                      const SizedBox(width: AppDimensions.spaceXs),
                       Text(
                         "Starts in: ${_getTimeRemaining(meet.time)}",
                         style: AppTextStyles.bodySecondary.copyWith(
@@ -197,7 +197,7 @@ class MeetCard extends StatelessWidget {
           left: 0,
           right: 0,
           child: Container(
-            padding: EdgeInsets.symmetric(
+            padding: const EdgeInsets.symmetric(
               horizontal: AppDimensions.spaceMd, 
               vertical: AppDimensions.spaceSm
             ),

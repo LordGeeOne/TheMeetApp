@@ -159,7 +159,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
       body: AnimatedBackground(
         isDark: false,
         child: SafeArea(
-          child: Container(
+          child: SizedBox(
             width: double.infinity,
             height: double.infinity,
             child: SingleChildScrollView(
@@ -300,7 +300,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
       decoration: BoxDecoration(
         color: isEditing 
           ? Colors.transparent 
-          : theme.colorScheme.surfaceVariant.withOpacity(0.5),
+          : theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

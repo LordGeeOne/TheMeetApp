@@ -215,7 +215,7 @@ class AuthService {
   Future<void> _saveUserToSupabase(User user, {String? customDisplayName}) async {
     try {
       // Wait a moment for any database triggers to complete
-      await Future.delayed(Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 500));
       
       // Check if the user already exists (might have been created by trigger)
       final existingUser = await _supabase

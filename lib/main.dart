@@ -56,7 +56,7 @@ void main() async {
   await configProvider.initialize();
   
   // Initialize ServiceLocator with the config provider
-  ServiceLocator.setup(configProvider);
+  await ServiceLocator.setup(configProvider);
 
   // Preload theme before app starts to avoid theme flicker
   final themeProvider = await ThemeProvider.preloadTheme();
@@ -167,10 +167,10 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
             return CustomPaint(
               painter: _LoadingDotsPainter(_dotsController.value),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   // Use a simple primary color background since ThemeProvider isn't available yet
                   // This will be replaced quickly by the actual app with themed colors
-                  color: const Color(0xFF3f51b5), // Using a neutral indigo that will be quickly replaced
+                  color: Color(0xFF3f51b5), // Using a neutral indigo that will be quickly replaced
                 ),
                 child: Stack(
                   children: [

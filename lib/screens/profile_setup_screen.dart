@@ -490,9 +490,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                           strokeWidth: 2,
                         ),
                       )
-                    : Text(
+                    : const Text(
                         'COMPLETE SETUP',
-                        style: const TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: 16),
                       ),
               ),
             ],

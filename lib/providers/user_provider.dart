@@ -86,19 +86,25 @@ class UserProvider with ChangeNotifier {
         }
       }
       
-      // Load participating meets
+      // Load participating meets using meet_participants table
       final participatingMeetsResponse = await _supabase
           .from('meets')
-          .select()
-          .contains('participant_ids', [_currentUser!.uid]);
+          .select('''
+            *,
+            meet_participants!inner (
+              user_id,
+              status
+            )
+          ''')
+          .eq('meet_participants.user_id', _currentUser!.uid)
+          .eq('meet_participants.status', 'active')
+          .neq('creator_id', _currentUser!.uid); // Exclude created meets
       
       _participatingMeets = [];
       for (final data in participatingMeetsResponse) {
         try {
-          if (data['creator_id'] != _currentUser!.uid) { // Exclude created meets
-            final meet = Meet.fromMap(data, data['id']);
-            _participatingMeets.add(meet);
-          }
+          final meet = Meet.fromMap(data, data['id']);
+          _participatingMeets.add(meet);
         } catch (e) {
           print('Error parsing participating meet ${data['id']}: $e');
           // Skip this meet but continue with others

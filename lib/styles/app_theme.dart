@@ -70,7 +70,6 @@ class AppTheme {
         primary: primaryColor,
         secondary: accentColor,
         surface: surfaceColor,
-        background: backgroundColor,
         error: error,
       ),
       appBarTheme: const AppBarTheme(

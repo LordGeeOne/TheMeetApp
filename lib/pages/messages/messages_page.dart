@@ -34,6 +34,8 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
   final List<String> _messageFilters = ['All', 'Unread', 'Meet Chats', 'Direct Messages', 'Recent'];
   List<Chat> _meetChats = [];
   List<DirectMessage> _directMessages = [];
+  late Stream<List<Chat>> _meetChatsStream;
+  late Stream<List<DirectMessage>> _directMessagesStream;
 
   @override
   void initState() {
@@ -65,6 +67,13 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
   }
 
   void _loadInitialData() async {
+    final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1';
+    
+    // Set up real-time streams
+    _meetChatsStream = chatService.getMeetChatsStream(userId);
+    _directMessagesStream = chatService.getDirectMessagesStream(userId);
+    
+    // Load initial cached data quickly
     await _loadMessages();
     _checkForInitialMeetChat();
   }
@@ -176,8 +185,9 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
     }
   }
 
-  List<Chat> get filteredMeetChats {
-    List<Chat> chats = _meetChats;
+  List<Chat> get filteredMeetChats => _getFilteredMeetChats(_meetChats);
+
+  List<Chat> _getFilteredMeetChats(List<Chat> chats) {
     if (searchQuery.isNotEmpty) {
       chats = chats.where((chat) =>
         chat.meetTitle.toLowerCase().contains(searchQuery.toLowerCase()) ||
@@ -196,8 +206,9 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
     return chats;
   }
 
-  List<DirectMessage> get filteredDirectMessages {
-    List<DirectMessage> messages = _directMessages;
+  List<DirectMessage> get filteredDirectMessages => _getFilteredDirectMessages(_directMessages);
+
+  List<DirectMessage> _getFilteredDirectMessages(List<DirectMessage> messages) {
     if (searchQuery.isNotEmpty) {
       messages = messages.where((dm) =>
         dm.userName.toLowerCase().contains(searchQuery.toLowerCase()) ||
@@ -236,9 +247,16 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
   }
 
   Future<void> refreshMessages() async {
-    await _loadMessages();
+    await Future.wait([
+      chatService.refreshMeetChats(Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1'),
+      chatService.refreshDirectMessages(Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1'),
+    ]);
     
     if (mounted) {
+      setState(() {
+        // This will trigger a rebuild with fresh data
+      });
+      
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Messages refreshed'),
@@ -262,15 +280,57 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  MeetChatsScreen(
-                    meetChats: filteredMeetChats,
-                    userId: userId,
-                    onRefresh: _loadMessages,
+                  // Meet Chats with real-time updates
+                  StreamBuilder<List<Chat>>(
+                    stream: _meetChatsStream,
+                    builder: (context, snapshot) {
+                      List<Chat> meetChats = [];
+                      
+                      if (snapshot.hasData) {
+                        meetChats = snapshot.data!;
+                        // Update local cache for filtering
+                        _meetChats = meetChats;
+                      } else if (snapshot.hasError) {
+                        print('Meet chats stream error: ${snapshot.error}');
+                        // Fall back to cached data
+                        meetChats = _meetChats;
+                      } else {
+                        // Loading state - use cached data if available
+                        meetChats = _meetChats;
+                      }
+                      
+                      return MeetChatsScreen(
+                        meetChats: _getFilteredMeetChats(meetChats),
+                        userId: userId,
+                        onRefresh: _loadMessages,
+                      );
+                    },
                   ),
-                  DirectMessagesScreen(
-                    directMessages: filteredDirectMessages,
-                    userId: userId,
-                    onRefresh: _loadMessages,
+                  // Direct Messages with real-time updates
+                  StreamBuilder<List<DirectMessage>>(
+                    stream: _directMessagesStream,
+                    builder: (context, snapshot) {
+                      List<DirectMessage> directMessages = [];
+                      
+                      if (snapshot.hasData) {
+                        directMessages = snapshot.data!;
+                        // Update local cache for filtering
+                        _directMessages = directMessages;
+                      } else if (snapshot.hasError) {
+                        print('Direct messages stream error: ${snapshot.error}');
+                        // Fall back to cached data
+                        directMessages = _directMessages;
+                      } else {
+                        // Loading state - use cached data if available
+                        directMessages = _directMessages;
+                      }
+                      
+                      return DirectMessagesScreen(
+                        directMessages: _getFilteredDirectMessages(directMessages),
+                        userId: userId,
+                        onRefresh: _loadMessages,
+                      );
+                    },
                   ),
                 ],
               ),
