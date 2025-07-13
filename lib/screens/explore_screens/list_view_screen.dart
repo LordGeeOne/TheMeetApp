@@ -164,42 +164,51 @@ class _ListViewScreenState extends State<ListViewScreen> {
 
     return Container(
       color: Colors.white,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: (ScrollNotification scrollInfo) {
-          if (!_isLoadingMore &&
-              _hasMoreItems &&
-              scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
+      child: RefreshIndicator(
+        onRefresh: () async {
+          setState(() {
+            _resetPagination();
             _loadMoreMeets();
-          }
-          return true;
+          });
         },
-        child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(0, 16, 0, 80), // Reduced padding since MeetCard has internal padding
-          itemCount: _displayedMeets.length + (_hasMoreItems ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index >= _displayedMeets.length) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(),
-                ),
-              );
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (ScrollNotification scrollInfo) {
+            if (!_isLoadingMore &&
+                _hasMoreItems &&
+                scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
+              _loadMoreMeets();
             }
-
-            final meet = _displayedMeets[index];
-            return MeetCard(
-              meet: meet,
-              userId: userId,
-              isCompact: true,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => MeetDetailScreen(meetId: meet.id),
+            return false; // Allow parent to handle scroll
+          },
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: _displayedMeets.length + (_hasMoreItems ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index >= _displayedMeets.length) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(),
                   ),
                 );
-              },
-            );
-          },
+              }
+
+              final meet = _displayedMeets[index];
+              return MeetCard(
+                meet: meet,
+                userId: userId,
+                isCompact: true,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => MeetDetailScreen(meetId: meet.id),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );

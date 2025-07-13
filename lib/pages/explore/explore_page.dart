@@ -24,10 +24,6 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
   DateTime? _selectedDate;
   final List<String> _meetTypes = ['All', 'Coffee', 'Study', 'Meal', 'Activity', 'Other'];
 
-  // Public getters for external access
-  double get artCardCollapseValue => _artCardCollapseController.value;
-  AnimationController get artCardCollapseController => _artCardCollapseController;
-
   @override
   void initState() {
     super.initState();
@@ -51,30 +47,17 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
   }
 
   void _loadInitialData() {
-    Future.microtask(() async {
-      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
-      // Fetch all meets from database for explore page
-      await meetProvider.fetchAllMeetsFromDatabase();
-      // Also refresh regular meets for other parts of the app
-      meetProvider.refreshMeets();
-    });
+    final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+    meetProvider.fetchAllMeetsFromDatabase();
+    meetProvider.refreshMeets();
   }
-  
+
   @override
   void dispose() {
     _tabController.dispose();
     _artCardCollapseController.dispose();
     searchController.dispose();
     super.dispose();
-  }
-
-  void toggleSearchVisibility() {
-    setState(() {
-      isSearchVisible = !isSearchVisible;
-      if (isSearchVisible) {
-        _artCardCollapseController.reverse();
-      }
-    });
   }
 
   void _handleSearch(String value) {
@@ -88,74 +71,117 @@ class ExploreScreenState extends State<ExploreScreen> with TickerProviderStateMi
     });
   }
 
-  void _handleScroll(DragUpdateDetails details) {
-    if (details.delta.dy < -5 && _artCardCollapseController.value < 1.0) {
-      _artCardCollapseController.forward();
-    } else if (details.delta.dy > 5 && _artCardCollapseController.value > 0.0) {
-      _artCardCollapseController.reverse();
+  void toggleSearchVisibility() {
+    setState(() {
+      isSearchVisible = !isSearchVisible;
+      if (isSearchVisible) {
+        _artCardCollapseController.reverse();
+      }
+    });
+  }
+
+  void _handleScroll(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification) {
+      // Handle drag scrolling
+      if (notification.dragDetails != null) {
+        if (notification.dragDetails!.delta.dy < -2) {
+          // Scrolling up - collapse
+          _artCardCollapseController.animateTo(1.0, 
+            duration: const Duration(milliseconds: 200), 
+            curve: Curves.easeOut);
+        } else if (notification.dragDetails!.delta.dy > 2 && notification.metrics.pixels <= 0) {
+          // Scrolling down at top - expand
+          _artCardCollapseController.animateTo(0.0, 
+            duration: const Duration(milliseconds: 200), 
+            curve: Curves.easeOut);
+        }
+      } else {
+        // Handle momentum scrolling
+        if (notification.metrics.pixels <= 0 && notification.metrics.outOfRange) {
+          // Over-scroll at top - expand
+          _artCardCollapseController.animateTo(0.0, 
+            duration: const Duration(milliseconds: 200), 
+            curve: Curves.easeOut);
+        }
+      }
     }
   }
+
+  // Public getters for external access
+  double get artCardCollapseValue => _artCardCollapseController.value;
+  AnimationController get artCardCollapseController => _artCardCollapseController;
 
   @override
   Widget build(BuildContext context) {
     final meetProvider = Provider.of<MeetProvider>(context);
-    // Use all meets from database for explore page
     final meets = meetProvider.allMeetsFromDatabase;
     final isLoadingAllMeets = meetProvider.isLoadingAllMeets;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
-      onPanUpdate: _handleScroll,
       child: Scaffold(
+        backgroundColor: Colors.white,
         body: Stack(
           children: [
-            // Show loading indicator while fetching all meets
-            if (isLoadingAllMeets)
-              const Center(
-                child: CircularProgressIndicator(),
-              )
-            else
-              Positioned.fill(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    ListViewScreen(
-                      meets: meets,
-                      searchQuery: searchQuery,
-                      selectedType: _selectedType,
-                      selectedDate: _selectedDate,
+            // Main content
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _artCardCollapseController,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, 80 * (1.0 - _artCardCollapseController.value)),
+                  child: Container(
+                    color: Colors.white,
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        if (isLoadingAllMeets)
+                          const Center(child: CircularProgressIndicator())
+                        else
+                          NotificationListener<ScrollNotification>(
+                            onNotification: (notification) {
+                              _handleScroll(notification);
+                              return false;
+                            },
+                            child: ListViewScreen(
+                              meets: meets,
+                              searchQuery: searchQuery,
+                              selectedType: _selectedType,
+                              selectedDate: _selectedDate,
+                            ),
+                          ),
+                        MapScreen(
+                          meets: meets,
+                          searchQuery: searchQuery,
+                          selectedType: _selectedType,
+                          selectedDate: _selectedDate,
+                        ),
+                      ],
                     ),
-                    MapScreen(
-                      meets: meets,
-                      searchQuery: searchQuery,
-                      selectedType: _selectedType,
-                      selectedDate: _selectedDate,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            // Show art card only when not loading
-            if (!isLoadingAllMeets)
-              Positioned(
-                top: -120 * _artCardCollapseController.value,
-                left: 0,
-                right: 0,
-                child: ExploreArtCard(
-                  isSearchVisible: isSearchVisible,
-                  searchController: searchController,
-                  searchQuery: searchQuery,
-                  onSearch: _handleSearch,
-                  onClearSearch: _clearSearch,
-                  selectedType: _selectedType,
-                  selectedDate: _selectedDate,
-                  onTypeSelected: (selected, type) => setState(() => _selectedType = type),
-                  onDateSelected: (selected) => setState(() => _selectedDate = selected ? DateTime.now() : null),
-                  tabController: _tabController,
-                  meetTypes: _meetTypes,
-                  onToggleSearch: toggleSearchVisibility,
-                  externalCollapseController: _artCardCollapseController,
-                ),
+            ),
+            // Art card on top
+            Positioned(
+              top: -120 * _artCardCollapseController.value,
+              left: 0,
+              right: 0,
+              child: ExploreArtCard(
+                isSearchVisible: isSearchVisible,
+                searchController: searchController,
+                searchQuery: searchQuery,
+                onSearch: _handleSearch,
+                onClearSearch: _clearSearch,
+                selectedType: _selectedType,
+                selectedDate: _selectedDate,
+                onTypeSelected: (selected, type) => setState(() => _selectedType = type),
+                onDateSelected: (selected) => setState(() => _selectedDate = selected ? DateTime.now() : null),
+                tabController: _tabController,
+                meetTypes: _meetTypes,
+                onToggleSearch: toggleSearchVisibility,
+                externalCollapseController: _artCardCollapseController,
               ),
+            ),
           ],
         ),
       ),

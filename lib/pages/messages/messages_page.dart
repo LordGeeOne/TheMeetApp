@@ -177,11 +177,40 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
     });
   }
 
-  void _handleScroll(DragUpdateDetails details) {
-    if (details.delta.dy < -5 && _artCardCollapseController.value < 1.0) {
-      _artCardCollapseController.forward();
-    } else if (details.delta.dy > 5 && _artCardCollapseController.value > 0.0) {
-      _artCardCollapseController.reverse();
+  void _handleScroll(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification) {
+      // Check if we're at the top of the list
+      bool isAtTop = notification.metrics.pixels <= 0;
+      
+      if (notification.dragDetails != null) {
+        // Handle drag scrolling
+        if (notification.dragDetails!.delta.dy < -2) {
+          // Scrolling up - collapse
+          _artCardCollapseController.animateTo(1.0, 
+            duration: const Duration(milliseconds: 200), 
+            curve: Curves.easeOut);
+        } else if (notification.dragDetails!.delta.dy > 2 && isAtTop) {
+          // Scrolling down at top - expand
+          _artCardCollapseController.animateTo(0.0, 
+            duration: const Duration(milliseconds: 200), 
+            curve: Curves.easeOut);
+        }
+      } else {
+        // Handle momentum scrolling
+        if (isAtTop && notification.metrics.outOfRange) {
+          // Over-scroll at top - expand
+          _artCardCollapseController.animateTo(0.0, 
+            duration: const Duration(milliseconds: 200), 
+            curve: Curves.easeOut);
+        }
+      }
+    } else if (notification is ScrollEndNotification) {
+      // When scroll ends at top, ensure art card is expanded
+      if (notification.metrics.pixels <= 0) {
+        _artCardCollapseController.animateTo(0.0, 
+          duration: const Duration(milliseconds: 200), 
+          curve: Curves.easeOut);
+      }
     }
   }
 
@@ -272,67 +301,79 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
-      onPanUpdate: _handleScroll,
       child: Scaffold(
         body: Stack(
           children: [
             Positioned.fill(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  // Meet Chats with real-time updates
-                  StreamBuilder<List<Chat>>(
-                    stream: _meetChatsStream,
-                    builder: (context, snapshot) {
-                      List<Chat> meetChats = [];
-                      
-                      if (snapshot.hasData) {
-                        meetChats = snapshot.data!;
-                        // Update local cache for filtering
-                        _meetChats = meetChats;
-                      } else if (snapshot.hasError) {
-                        print('Meet chats stream error: ${snapshot.error}');
-                        // Fall back to cached data
-                        meetChats = _meetChats;
-                      } else {
-                        // Loading state - use cached data if available
-                        meetChats = _meetChats;
-                      }
-                      
-                      return MeetChatsScreen(
-                        meetChats: _getFilteredMeetChats(meetChats),
-                        userId: userId,
-                        onRefresh: _loadMessages,
-                      );
-                    },
+              child: AnimatedBuilder(
+                animation: _artCardCollapseController,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, 80 * (1.0 - _artCardCollapseController.value)),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      // Meet Chats with real-time updates
+                      StreamBuilder<List<Chat>>(
+                        stream: _meetChatsStream,
+                        builder: (context, snapshot) {
+                          List<Chat> meetChats = [];
+                          
+                          if (snapshot.hasData) {
+                            meetChats = snapshot.data!;
+                            // Update local cache for filtering
+                            _meetChats = meetChats;
+                          } else if (snapshot.hasError) {
+                            print('Meet chats stream error: ${snapshot.error}');
+                            meetChats = _meetChats;
+                          } else {
+                            meetChats = _meetChats;
+                          }
+                          
+                          return NotificationListener<ScrollNotification>(
+                            onNotification: (notification) {
+                              _handleScroll(notification);
+                              return false;
+                            },
+                            child: MeetChatsScreen(
+                              meetChats: _getFilteredMeetChats(meetChats),
+                              userId: userId,
+                              onRefresh: _loadMessages,
+                            ),
+                          );
+                        },
+                      ),
+                      // Direct Messages with real-time updates
+                      StreamBuilder<List<DirectMessage>>(
+                        stream: _directMessagesStream,
+                        builder: (context, snapshot) {
+                          List<DirectMessage> directMessages = [];
+                          
+                          if (snapshot.hasData) {
+                            directMessages = snapshot.data!;
+                            _directMessages = directMessages;
+                          } else if (snapshot.hasError) {
+                            print('Direct messages stream error: ${snapshot.error}');
+                            directMessages = _directMessages;
+                          } else {
+                            directMessages = _directMessages;
+                          }
+                          
+                          return NotificationListener<ScrollNotification>(
+                            onNotification: (notification) {
+                              _handleScroll(notification);
+                              return false;
+                            },
+                            child: DirectMessagesScreen(
+                              directMessages: _getFilteredDirectMessages(directMessages),
+                              userId: userId,
+                              onRefresh: _loadMessages,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  // Direct Messages with real-time updates
-                  StreamBuilder<List<DirectMessage>>(
-                    stream: _directMessagesStream,
-                    builder: (context, snapshot) {
-                      List<DirectMessage> directMessages = [];
-                      
-                      if (snapshot.hasData) {
-                        directMessages = snapshot.data!;
-                        // Update local cache for filtering
-                        _directMessages = directMessages;
-                      } else if (snapshot.hasError) {
-                        print('Direct messages stream error: ${snapshot.error}');
-                        // Fall back to cached data
-                        directMessages = _directMessages;
-                      } else {
-                        // Loading state - use cached data if available
-                        directMessages = _directMessages;
-                      }
-                      
-                      return DirectMessagesScreen(
-                        directMessages: _getFilteredDirectMessages(directMessages),
-                        userId: userId,
-                        onRefresh: _loadMessages,
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
             Positioned(

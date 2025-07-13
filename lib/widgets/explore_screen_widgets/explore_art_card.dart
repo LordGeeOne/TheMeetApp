@@ -15,7 +15,6 @@ class ExploreArtCard extends StatelessWidget {
   final TabController tabController;
   final List<String> meetTypes;
   final VoidCallback onToggleSearch;
-  final Function(double)? onCollapse;
   final AnimationController? externalCollapseController;
 
   const ExploreArtCard({
@@ -32,67 +31,76 @@ class ExploreArtCard extends StatelessWidget {
     required this.tabController,
     required this.meetTypes,
     required this.onToggleSearch,
-    this.onCollapse,
     this.externalCollapseController,
   });
 
-  Widget _buildFilterChip({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF667eea) : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: Colors.white.withOpacity(0.3),
-            width: 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white.withOpacity(0.7),
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilters() {
-    return Column(
-      children: [
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(left: 4),
-          child: Row(
-            children: [
-              ...meetTypes.map((type) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: _buildFilterChip(
-                  label: type,
-                  isSelected: selectedType == type,
-                  onTap: () => onTypeSelected(selectedType != type, type),
+  Widget _buildFilterChips(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          ...meetTypes.map((type) => Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.3),
+                  width: 1,
                 ),
-              )),
-              _buildFilterChip(
-                label: selectedDate == null 
+                color: selectedType == type 
+                  ? Colors.white.withOpacity(0.2)
+                  : Colors.white.withOpacity(0.1),
+              ),
+              child: InkWell(
+                onTap: () => onTypeSelected(true, type),
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Text(
+                    type,
+                    style: TextStyle(
+                      color: selectedType == type ? Colors.white : Colors.white.withOpacity(0.7),
+                      fontSize: 14,
+                      fontWeight: selectedType == type ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.3),
+                width: 1,
+              ),
+              color: selectedDate != null
+                ? Colors.white.withOpacity(0.2)
+                : Colors.white.withOpacity(0.1),
+            ),
+            child: InkWell(
+              onTap: () => onDateSelected(selectedDate == null),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Text(
+                  selectedDate == null 
                     ? 'Date' 
                     : '${selectedDate!.day}/${selectedDate!.month}',
-                isSelected: selectedDate != null,
-                onTap: () => onDateSelected(selectedDate == null),
+                  style: TextStyle(
+                    color: selectedDate != null ? Colors.white : Colors.white.withOpacity(0.7),
+                    fontSize: 14,
+                    fontWeight: selectedDate != null ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
               ),
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -117,10 +125,9 @@ class ExploreArtCard extends StatelessWidget {
       onSearch: onSearch,
       onClearSearch: onClearSearch,
       onToggleSearch: onToggleSearch,
-      onCollapse: onCollapse,
       externalCollapseController: externalCollapseController,
       searchHint: 'Search meets...',
-      buildFilters: _buildFilters,
+      buildFilters: () => _buildFilterChips(context),
       buildViewSwitcher: _buildViewSwitcher,
     );
   }

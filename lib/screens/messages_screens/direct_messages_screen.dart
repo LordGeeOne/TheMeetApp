@@ -87,6 +87,8 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
         widget.onRefresh();
       },
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 0, bottom: 80),
         itemCount: widget.directMessages.length,
         itemBuilder: (context, index) {
           final message = widget.directMessages[index];

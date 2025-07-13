@@ -100,6 +100,8 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
         widget.onRefresh();
       },
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 0, bottom: 80),
         itemCount: widget.meetChats.length,
         itemBuilder: (context, index) {
           final chat = widget.meetChats[index];

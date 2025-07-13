@@ -44,8 +44,10 @@ class MessagesArtCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF667eea) : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected 
+            ? Colors.white.withOpacity(0.2)
+            : Colors.white.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: Colors.white.withOpacity(0.3),
             width: 1,
@@ -64,24 +66,19 @@ class MessagesArtCard extends StatelessWidget {
   }
 
   Widget _buildFilters() {
-    return Column(
-      children: [
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(left: 4),
-          child: Row(
-            children: messageFilters.map((filter) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _buildFilterChip(
-                label: filter,
-                isSelected: selectedFilter == filter,
-                onTap: () => onFilterSelected(filter),
-              ),
-            )).toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: messageFilters.map((filter) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _buildFilterChip(
+            label: filter,
+            isSelected: selectedFilter == filter,
+            onTap: () => onFilterSelected(filter),
           ),
-        ),
-      ],
+        )).toList(),
+      ),
     );
   }
 

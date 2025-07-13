@@ -180,11 +180,10 @@ class BaseArtCardState extends State<BaseArtCard> with TickerProviderStateMixin 
         opacity: 1.0 - (_collapseValue * 0.95),
         duration: const Duration(milliseconds: 300),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            12, 
-            20 * (1 - _collapseValue * 0.8),
-            12, 
-            8 * (1 - _collapseValue * 0.9)
+          padding: EdgeInsets.only(
+            left: 12,
+            right: 12,
+            top: 20 * (1 - _collapseValue * 0.8),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,12 +191,12 @@ class BaseArtCardState extends State<BaseArtCard> with TickerProviderStateMixin 
             children: [
               if (widget.isSearchVisible && _collapseValue < 0.8) 
                 _buildSearchBar(),
-              
               if (_isFiltersExpanded && _collapseValue < 0.6) 
                 widget.buildFilters(),
-              
-              if (_collapseValue < 0.5) 
+              if (_collapseValue < 0.5) ...[
                 widget.buildViewSwitcher(),
+                const SizedBox(height: 8),
+              ],
             ],
           ),
         ),
