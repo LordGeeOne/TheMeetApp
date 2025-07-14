@@ -1,4 +1,5 @@
-// Global accessors
+library service_locator;
+
 import 'package:the_meet_app/services/auth_service.dart';
 import 'package:the_meet_app/services/database_service.dart';
 import 'package:the_meet_app/services/chat_service.dart';
@@ -7,6 +8,7 @@ import 'package:the_meet_app/services/chat_cache_service.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// Global accessors as getters
 AuthService get authService => ServiceLocator.authService;
 DatabaseService get databaseService => ServiceLocator.databaseService;
 ChatService get chatService => ServiceLocator.chatService;
@@ -23,13 +25,21 @@ class ServiceLocator {
   
   /// Initialize all services with the provided config
   static Future<void> setup(ConfigProvider configProvider) async {
-    final prefs = await SharedPreferences.getInstance();
-    
-    authService = AuthService(configProvider);
-    databaseService = DatabaseService(configProvider);
-    chatService = ChatService(configProvider);
-    securityService = SecurityService(configProvider);
-    chatCacheService = ChatCacheService(prefs);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Initialize services in order of dependencies
+      authService = AuthService(configProvider);
+      databaseService = DatabaseService(configProvider);
+      chatService = ChatService(configProvider);
+      securityService = SecurityService(configProvider);
+      chatCacheService = ChatCacheService(prefs);
+      
+      print('ServiceLocator: All services initialized successfully');
+    } catch (e) {
+      print('ServiceLocator: Error during initialization: $e');
+      rethrow;
+    }
   }
 
   /// Get a service by type

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../models/meet.dart';
-import '../../screens/meet_detail_screen.dart';
+import '../../pages/meet_details/meet_details_page.dart';
 
 class ListViewCard extends StatelessWidget {
   final Meet meet;

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
-import 'package:the_meet_app/screens/meet_detail_screen.dart';
+import 'package:the_meet_app/pages/meet_details/meet_details_page.dart';
 
 class HappeningNearYou extends StatelessWidget {
   final List<Meet> nearbyMeets;

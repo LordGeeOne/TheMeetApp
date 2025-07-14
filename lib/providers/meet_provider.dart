@@ -1,14 +1,31 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
+import 'package:the_meet_app/services/database_service.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 
 class MeetProvider with ChangeNotifier {
   final SupabaseClient _supabase = Supabase.instance.client;
   final ConfigProvider _configProvider;
+  late final DatabaseService _databaseService;
   
-  MeetProvider({required ConfigProvider configProvider}) : _configProvider = configProvider;
+  MeetProvider({required ConfigProvider configProvider}) 
+    : _configProvider = configProvider {
+    _databaseService = DatabaseService(configProvider);
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      // Force an immediate check for overdue meets when the provider initializes
+      await _databaseService.getAllMeets();  // This will trigger overdue check
+      startOverdueCheck();  // Start periodic checks for overdue meets
+    } catch (e) {
+      print('Error during MeetProvider initialization: $e');
+    }
+  }
   
   List<Meet> _upcomingMeets = [];
   List<Meet> _nearbyMeets = [];
@@ -40,26 +57,8 @@ class MeetProvider with ChangeNotifier {
         throw Exception('User not authenticated');
       }
       
-      // Get all meets from Supabase
-      final response = await _supabase
-          .from('meets')
-          .select()
-          .gt('meet_time', DateTime.now().toIso8601String())
-          .order('meet_time');
-      
-      final List<Meet> fetchedMeets = [];
-      for (final data in response) {
-        try {
-          final meet = Meet.fromMap(data, data['id']);
-          fetchedMeets.add(meet);
-        } catch (e) {
-          print('Error parsing meet ${data['id']}: $e');
-          // Skip this meet but continue with others
-        }
-      }
-      
-      // Process all meets
-      _allMeets = fetchedMeets;
+      // Get all meets
+      _allMeets = await _databaseService.getAvailableMeets();
       
       // Filter upcoming meets (today and future)
       final now = DateTime.now();
@@ -135,18 +134,7 @@ class MeetProvider with ChangeNotifier {
   // Fetch a single meet by ID
   Future<Meet?> fetchMeetById(String meetId) async {
     try {
-      final response = await _supabase
-          .from('meets')
-          .select()
-          .eq('id', meetId)
-          .single();
-      
-      try {
-        return Meet.fromMap(response, response['id']);
-      } catch (parseError) {
-        print('Error parsing meet $meetId: $parseError');
-        return null;
-      }
+      return await _databaseService.getMeetById(meetId);
     } catch (e) {
       print('Error fetching meet by ID: $e');
       return null;
@@ -156,26 +144,20 @@ class MeetProvider with ChangeNotifier {
   // Create a new meet
   Future<String?> createMeet(Meet meet) async {
     try {
-      // Initialize with empty arrays for left users and notification requests
-      final meetMap = meet.toMap();
-      meetMap['leftUsers'] = [];
-      meetMap['notificationRequests'] = [];
+      final String? meetId = await _databaseService.createMeet(meet);
       
-      final response = await _supabase
-          .from('meets')
-          .insert(meetMap)
-          .select('id')
-          .single();
-      
-      final newMeet = meet.copyWith(id: response['id']);
-      
-      if (meet.time.isAfter(DateTime.now())) {
-        _upcomingMeets.add(newMeet);
-        _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
+      if (meetId != null) {
+        final newMeet = meet.copyWith(id: meetId);
+        
+        if (meet.time.isAfter(DateTime.now())) {
+          _upcomingMeets.add(newMeet);
+          _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
+        }
+        
+        notifyListeners();
       }
       
-      notifyListeners();
-      return response['id'];
+      return meetId;
     } catch (e) {
       print('Error creating meet: $e');
       return null;
@@ -185,25 +167,25 @@ class MeetProvider with ChangeNotifier {
   // Update an existing meet
   Future<bool> updateMeet(Meet meet) async {
     try {
-      await _supabase
-          .from('meets')
-          .update(meet.toMap())
-          .eq('id', meet.id);
+      final success = await _databaseService.updateMeet(meet);
       
-      // Update local lists
-      final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meet.id);
-      if (upcomingIndex >= 0) {
-        _upcomingMeets[upcomingIndex] = meet;
-        _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
+      if (success) {
+        // Update local lists
+        final upcomingIndex = _upcomingMeets.indexWhere((m) => m.id == meet.id);
+        if (upcomingIndex >= 0) {
+          _upcomingMeets[upcomingIndex] = meet;
+          _upcomingMeets.sort((a, b) => a.time.compareTo(b.time));
+        }
+        
+        final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meet.id);
+        if (nearbyIndex >= 0) {
+          _nearbyMeets[nearbyIndex] = meet;
+        }
+        
+        notifyListeners();
       }
       
-      final nearbyIndex = _nearbyMeets.indexWhere((m) => m.id == meet.id);
-      if (nearbyIndex >= 0) {
-        _nearbyMeets[nearbyIndex] = meet;
-      }
-      
-      notifyListeners();
-      return true;
+      return success;
     } catch (e) {
       print('Error updating meet: $e');
       return false;
@@ -276,39 +258,15 @@ class MeetProvider with ChangeNotifier {
   // Join a meet
   Future<bool> joinMeet(String meetId, String userId) async {
     try {
-      // Check if user is already in the meet
-      final existing = await _supabase
-          .from('meet_participants')
-          .select()
-          .eq('meet_id', meetId)
-          .eq('user_id', userId)
-          .maybeSingle();
+      final success = await _databaseService.joinMeet(meetId, userId);
 
-      if (existing != null) {
-        if (existing['status'] == 'left') {
-          await _supabase
-              .from('meet_participants')
-              .update({'status': 'active', 'joined_at': DateTime.now().toUtc().toIso8601String()})
-              .eq('meet_id', meetId)
-              .eq('user_id', userId);
-        }
-      } else {
-        // Add new participant
-        await _supabase
-            .from('meet_participants')
-            .insert({
-              'meet_id': meetId,
-              'user_id': userId,
-              'status': 'active',
-              'joined_at': DateTime.now().toUtc().toIso8601String()
-            });
+      if (success) {
+        // Update local lists
+        await refreshMeets();
+        notifyListeners();
       }
-
-      // Update local lists - refresh the meet data
-      await refreshMeets();
       
-      notifyListeners();
-      return true;
+      return success;
     } catch (e) {
       print('Error joining meet: $e');
       return false;
@@ -345,30 +303,15 @@ class MeetProvider with ChangeNotifier {
   // Leave a meet
   Future<bool> leaveMeet(String meetId, String userId) async {
     try {
-      // Get the current meet to check if the user is the creator
-      final meetResponse = await _supabase
-          .from('meets')
-          .select('creator_id')
-          .eq('id', meetId)
-          .single();
-      
-      if (meetResponse['creator_id'] == userId) {
-        // If the user is the creator, delete the meet
-        return await deleteMeet(meetId);
-      } else {
-        // If not the creator, update participant status to 'left'
-        await _supabase
-            .from('meet_participants')
-            .update({'status': 'left'})
-            .eq('meet_id', meetId)
-            .eq('user_id', userId);
+      final success = await _databaseService.leaveMeet(meetId, userId);
 
-        // Update local lists - refresh the meet data
+      if (success) {
+        // Update local lists
         await refreshMeets();
-        
         notifyListeners();
-        return true;
       }
+      
+      return success;
     } catch (e) {
       print('Error leaving meet: $e');
       return false;
@@ -381,24 +324,8 @@ class MeetProvider with ChangeNotifier {
     notifyListeners();
     
     try {
-      // Get all meets from Supabase without time filter
-      final response = await _supabase
-          .from('meets')
-          .select()
-          .order('meet_time', ascending: false); // Show newest first
-      
-      final List<Meet> allMeets = [];
-      for (final data in response) {
-        try {
-          final meet = Meet.fromMap(data, data['id']);
-          allMeets.add(meet);
-        } catch (e) {
-          print('Error parsing meet ${data['id']}: $e');
-          // Skip this meet but continue with others
-        }
-      }
-      
-      _allMeetsFromDatabase = allMeets;
+      // Get all meets from database without time filter
+      _allMeetsFromDatabase = await _databaseService.getAllMeets();
       _isLoadingAllMeets = false;
       notifyListeners();
     } catch (e) {
@@ -407,5 +334,24 @@ class MeetProvider with ChangeNotifier {
       _isLoadingAllMeets = false;
       notifyListeners();
     }
+  }
+
+  Timer? _overdueCheckTimer;
+
+  @override
+  void dispose() {
+    _overdueCheckTimer?.cancel();
+    super.dispose();
+  }
+
+  // Start checking for overdue meets periodically
+  void startOverdueCheck() {
+    // Cancel any existing timer
+    _overdueCheckTimer?.cancel();
+    
+    // Check every 5 minutes
+    _overdueCheckTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      refreshMeets();  // This will trigger the overdue check in DatabaseService
+    });
   }
 }

@@ -588,6 +588,16 @@ CREATE POLICY "Users can update their emergency alerts" ON emergency_alerts
         )
     );
 
+-- System can mark meets as inactive based on time
+CREATE POLICY "System can mark meets as inactive" ON meets
+FOR UPDATE USING (
+    status = 'active' AND 
+    meet_time < (NOW() - INTERVAL '31 minutes')
+)
+WITH CHECK (
+    status = 'inactive'
+);
+
 -- Function to ensure user details exist
 CREATE OR REPLACE FUNCTION ensure_user_details_exist()
 RETURNS trigger AS $$
@@ -604,7 +614,7 @@ BEGIN
         LOWER(current_setting('request.jwt.claims')::json->>'email'),
         COALESCE(
             current_setting('request.jwt.claims')::json->>'name',
-            split_part(LOWER(current_setting('request.jwt.claims')::json->>'email'), '@', 1)
+            split_part(LOWER(current_setting('request.jwt_claims')::json->>'email'), '@', 1)
         ),
         NOW(),
         NOW()

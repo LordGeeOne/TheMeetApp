@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import 'dart:math' as math;
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
-import 'package:the_meet_app/screens/meet_detail_screen.dart';
+import 'package:the_meet_app/providers/meet_provider.dart';
+import 'package:the_meet_app/pages/meet_details/meet_details_page.dart';
 import '../../widgets/meet_cards/meet_card.dart';
 
 class ListViewScreen extends StatefulWidget {
@@ -25,7 +26,6 @@ class ListViewScreen extends StatefulWidget {
 }
 
 class _ListViewScreenState extends State<ListViewScreen> {
-  // Pagination variables
   final int _itemsPerPage = 10;
   int _currentPage = 0;
   bool _isLoadingMore = false;
@@ -58,6 +58,9 @@ class _ListViewScreenState extends State<ListViewScreen> {
     });
     
     final filteredMeets = _getFilteredMeets();
+    
+
+    
     final start = _currentPage * _itemsPerPage;
     final end = start + _itemsPerPage;
     
@@ -130,6 +133,25 @@ class _ListViewScreenState extends State<ListViewScreen> {
     }).toList();
   }
 
+  void _onMeetTapped(BuildContext context, Meet meet) async {
+    // First navigate to the details page
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MeetDetailScreen(meetId: meet.id),
+      ),
+    );
+
+    // After returning from details page, refresh the meets list
+    if (mounted) {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      await meetProvider.refreshMeets();
+      await meetProvider.fetchAllMeetsFromDatabase();
+      _resetPagination();
+      _loadMoreMeets();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -195,17 +217,11 @@ class _ListViewScreenState extends State<ListViewScreen> {
               }
 
               final meet = _displayedMeets[index];
+              final authProvider = Provider.of<AuthProvider>(context);
               return MeetCard(
                 meet: meet,
-                userId: userId,
-                isCompact: true,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => MeetDetailScreen(meetId: meet.id),
-                    ),
-                  );
-                },
+                userId: authProvider.user?.uid,
+                onTap: () => _onMeetTapped(context, meet),
               );
             },
           ),

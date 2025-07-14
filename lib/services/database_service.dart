@@ -8,30 +8,73 @@ class DatabaseService {
   
   DatabaseService(this._configProvider);
 
+  // Common helper for meet queries with participants
+  String get _meetWithParticipantsQuery => '''
+    *,
+    meet_participants!inner (
+      user_id,
+      status
+    )
+  ''';
+
+  // Common helper to process meet data with participants
+  Map<String, dynamic> _processMeetParticipants(Map<String, dynamic> data) {
+    final List<Map<String, dynamic>> participants = 
+        List<Map<String, dynamic>>.from(data['meet_participants'] ?? []);
+    
+    // Ensure creator is included in participants
+    if (!participants.any((p) => p['user_id'] == data['creator_id'])) {
+      participants.add({
+        'user_id': data['creator_id'],
+        'status': 'active'
+      });
+    }
+    
+    data['meet_participants'] = participants;
+    return data;
+  }
+
+  // Common helper to parse meet data
+  Meet? _parseMeetData(Map<String, dynamic> data) {
+    try {
+      final processedData = _processMeetParticipants(data);
+      return Meet.fromMap(processedData, processedData['id']);
+    } catch (e) {
+      print('Error parsing meet ${data['id']}: $e');
+      return null;
+    }
+  }
+
+  // Common helper to process multiple meets
+  List<Meet> _processMeetList(List<Map<String, dynamic>> response) {
+    return response
+        .map(_parseMeetData)
+        .where((meet) => meet != null)
+        .cast<Meet>()
+        .toList();
+  }
+
   // Get all available meets
   Future<List<Meet>> getAvailableMeets() async {
     if (_configProvider.isDemo) {
       return [];
     } else {
       try {
-        final response = await _supabase
-            .from('meets')
-            .select()
-            .gt('meet_time', DateTime.now().toIso8601String())
-            .order('meet_time')
-            .limit(20);
+        print('Fetching available meets...'); // Debug print
         
-        final List<Meet> meets = [];
-        for (final data in response) {
-          try {
-            final meet = Meet.fromMap(data, data['id']);
-            meets.add(meet);
-          } catch (e) {
-            print('Error parsing meet ${data['id']}: $e');
-            // Skip this meet but continue with others
-          }
-        }
-        return meets;
+        // Check and update any overdue meets
+        await _checkAndUpdateOverdueMeets();
+        
+        // Now get only active and upcoming meets
+        final activeResponse = await _supabase
+            .from('meets')
+            .select(_meetWithParticipantsQuery)
+            .eq('status', 'active')  // Only get active meets
+            .eq('meet_participants.status', 'active')  // Only get active participants
+            .gt('meet_time', DateTime.now().toIso8601String())  // Only future meets
+            .order('meet_time');
+            
+        return _processMeetList(activeResponse);
       } catch (e) {
         print('Error fetching available meets: $e');
         return [];
@@ -39,17 +82,35 @@ class DatabaseService {
     }
   }
 
+  // Get all meets without a time filter
+  Future<List<Meet>> getAllMeets() async {
+    if (_configProvider.isDemo) {
+      return [];
+    } else {
+      try {
+        print('Fetching all meets...'); // Debug print
+        
+        // Check and update any overdue meets
+        await _checkAndUpdateOverdueMeets();
+        
+        // Now get only active meets
+        final activeResponse = await _supabase
+            .from('meets')
+            .select(_meetWithParticipantsQuery)
+            .eq('status', 'active')  // Only get active meets
+            .eq('meet_participants.status', 'active')  // Only get active participants
+            .order('meet_time', ascending: false); // Show newest first
+            
+        return _processMeetList(activeResponse);
+      } catch (e) {
+        print('Error fetching all meets: $e');
+        return [];
+      }
+    }
+  }
+
   // Create a new meet
-  Future<String?> createMeet({
-    required String type,
-    required String title,
-    required String description,
-    required DateTime meetTime,
-    required Map<String, dynamic> location,
-    required int maxParticipants,
-    required String creatorId,
-    String? coverImageUrl,
-  }) async {
+  Future<String?> createMeet(Meet meet) async {
     if (_configProvider.isDemo) {
       return 'demo-meet-${DateTime.now().millisecondsSinceEpoch}';
     }
@@ -61,26 +122,14 @@ class DatabaseService {
         throw Exception('User must be authenticated to create a meet');
       }
 
-      // Extract and validate location details
-      final Map<String, dynamic> meetData = {
-        'type': type,
-        'title': title,
-        'description': description,
-        'meet_time': meetTime.toUtc().toIso8601String(),
-        'max_participants': maxParticipants,
-        'creator_id': user.id,
-        'status': 'active',
-        'location': location['address'] ?? '',
-        'latitude': location['latitude'] ?? 0.0,
-        'longitude': location['longitude'] ?? 0.0,
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-        'updated_at': DateTime.now().toUtc().toIso8601String()
-      };
-
-      // Add optional fields if provided
-      if (coverImageUrl != null) {
-        meetData['image_url'] = coverImageUrl;
-      }
+      // Extract meet data
+      final Map<String, dynamic> meetData = meet.toMap();
+      
+      // Add/update required fields
+      meetData['creator_id'] = user.id;
+      meetData['status'] = 'active';
+      meetData['created_at'] = DateTime.now().toUtc().toIso8601String();
+      meetData['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
       // Begin a transaction
       // Insert meet into database
@@ -103,17 +152,17 @@ class DatabaseService {
           });
 
       // For SafeWalk type, create additional safewalk_logs entry
-      if (type.toLowerCase() == 'safewalk') {
+      if (meet.type.toLowerCase() == 'safewalk') {
         await _supabase.from('safewalk_logs').insert({
           'meet_id': meetId,
-          'route': location['address'] ?? '',
-          'start_location': location['startLocation'] ?? '',
-          'end_location': location['endLocation'] ?? '',
-          'scheduled_time': meetTime.toUtc().toIso8601String(),
+          'route': meet.location,
+          'start_location': meet.location, // Using location as start for now
+          'end_location': '', // No end location in current model
+          'scheduled_time': meet.time.toUtc().toIso8601String(),
           'creator_id': user.id,
           'security_notified': false,
           'emergency_enabled': true,
-          'max_participants': maxParticipants,
+          'max_participants': meet.maxParticipants,
           'status': 'scheduled'
         });
       }
@@ -271,15 +320,25 @@ class DatabaseService {
     if (_configProvider.isDemo) {
       return null; // Demo mode returns null
     } else {
-      try {
-        final response = await _supabase
-            .from('meets')
-            .select()
-            .eq('id', meetId)
-            .single();
+      try {            // Check and update any overdue meets first
+            await _checkAndUpdateOverdueMeets();
+            
+            // Then get the meet details
+            final response = await _supabase
+                .from('meets')
+                .select('''
+                  *,
+                  meet_participants (
+                    user_id,
+                    status
+                  )
+                ''')
+                .eq('id', meetId)
+                .single();
         
         try {
-          return Meet.fromMap(response, response['id']);
+          final meet = Meet.fromMap(response, response['id']);
+          return meet;
         } catch (parseError) {
           print('Error parsing meet $meetId: $parseError');
           return null;
@@ -493,6 +552,62 @@ class DatabaseService {
         print('Error triggering SafeWalk emergency: $e');
         return false;
       }
+    }
+  }
+
+  // Update an existing meet
+  Future<bool> updateMeet(Meet meet) async {
+    if (_configProvider.isDemo) {
+      return true;
+    } else {
+      try {
+        // Update the meet data
+        await _supabase
+            .from('meets')
+            .update(meet.toMap())
+            .eq('id', meet.id);
+
+        return true;
+      } catch (e) {
+        print('Error updating meet: $e');
+        return false;
+      }
+    }
+  }
+
+
+
+  // Check and update overdue meets
+  Future<void> _checkAndUpdateOverdueMeets() async {
+    if (_configProvider.isDemo) return;
+
+    try {
+      // Get all active meets that are overdue by more than 31 minutes
+      final cutoffTime = DateTime.now().toUtc().subtract(const Duration(minutes: 31));
+      final overdueMeets = await _supabase
+          .from('meets')
+          .select('id')
+          .eq('status', 'active')
+          .lt('meet_time', cutoffTime.toIso8601String());
+
+      if (overdueMeets.isNotEmpty) {
+        try {
+          final result = await _supabase
+              .rpc('mark_overdue_meets_inactive')
+              .single();
+          
+          final updatedCount = result['rows_updated'] as int;
+          if (updatedCount > 0) {
+            print('Marked $updatedCount overdue meets as inactive');
+          }
+        } catch (e) {
+          print('Failed to update overdue meets: $e');
+          rethrow;
+        }
+      }
+    } catch (e) {
+      print('Error checking overdue meets: $e');
+      rethrow;
     }
   }
 }

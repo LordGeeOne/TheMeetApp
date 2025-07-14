@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/models/meet_form_data.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/services/database_service.dart';
@@ -633,17 +634,23 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
       }
 
       print('Creating meet in database...');
-      // Create the meet with the image URL
-      final meetId = await _databaseService.createMeet(
+      // Create a Meet object
+      final location = _formData.toLocationMap();
+      final meet = Meet.create(
         type: widget.meetType,
         title: _formData.title,
         description: _formData.description,
-        meetTime: _formData.meetDateTime,
-        location: _formData.toLocationMap(),
+        time: _formData.meetDateTime,
+        location: location['address'] ?? '',
+        latitude: (location['latitude'] as num?)?.toDouble() ?? 0.0,
+        longitude: (location['longitude'] as num?)?.toDouble() ?? 0.0,
         maxParticipants: _formData.maxParticipants,
         creatorId: supabaseUser.id,
-        coverImageUrl: imageUrl
+        imageUrl: imageUrl,
       );
+      
+      // Create the meet in the database
+      final meetId = await _databaseService.createMeet(meet);
       
       if (meetId == null) {
         print('Meet creation failed: No meetId returned');

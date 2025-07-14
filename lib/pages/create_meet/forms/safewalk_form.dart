@@ -604,19 +604,19 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
       
       while (meetId == null && retries < maxRetries) {
         try {
-          meetId = await databaseService.createMeet(
+          final meet = Meet.create(
             type: 'SafeWalk',
             title: title,
             description: _description.isEmpty ? 'Campus SafeWalk route' : _description,
-            meetTime: meetDateTime,
-            location: {
-              'address': 'From $_startLocation to $_endLocation',
-              'latitude': -26.1086,
-              'longitude': 28.0567,
-            },
+            time: meetDateTime,
+            location: 'From $_startLocation to $_endLocation',
+            latitude: -26.1086,
+            longitude: 28.0567,
             maxParticipants: _maxParticipants,
             creatorId: userId,
           );
+          
+          meetId = await databaseService.createMeet(meet);
           
           // Wait a short time to ensure the meet is available in the database
           await Future.delayed(const Duration(milliseconds: 500));

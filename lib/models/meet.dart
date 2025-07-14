@@ -36,31 +36,45 @@ class Meet {
       final timeString = (data['meet_time'] ?? data['time']) as String?;
       final time = timeString != null ? DateTime.parse(timeString) : DateTime.now();
       
-      // Safely parse participant_ids as List<String>
+      // Parse participant_ids from meet_participants
       List<String> participantIds = [];
       try {
-        // First try to get from participant_ids column (legacy)
-        final participantIdsData = data['participant_ids'];
-        if (participantIdsData is List) {
-          participantIds = participantIdsData.cast<String>();
-        } else {
-          // If no participant_ids column, try to extract from meet_participants join
+        final creatorId = data['creator_id']?.toString();
+        
+        // First try to get from meet_participants (new structure)
+        if (data['meet_participants'] != null) {
           final meetParticipants = data['meet_participants'];
-          if (meetParticipants is List) {
-            for (final participant in meetParticipants) {
-              if (participant is Map<String, dynamic> && 
-                  participant['status'] == 'active' &&
-                  participant['user_id'] != null) {
-                participantIds.add(participant['user_id'].toString());
-              }
-            }
+          final participantsList = meetParticipants is List ? meetParticipants : [meetParticipants];
+          
+          // Get all active participants
+          participantIds = participantsList
+              .where((p) => p['status'] == 'active')
+              .map((p) => p['user_id'].toString())
+              .toList();
+              
+          // Always ensure creator is in the list
+          if (creatorId != null && !participantIds.contains(creatorId)) {
+            participantIds.add(creatorId);
           }
-          // Always include creator in participant list if not already included
-          final creatorId = data['creator_id']?.toString();
+
+        } 
+        // Fallback to legacy participant_ids if meet_participants is null
+        else if (data['participant_ids'] != null) {
+          final participantIdsData = data['participant_ids'];
+          if (participantIdsData is List) {
+            participantIds = participantIdsData.cast<String>();
+          }
+          // Ensure creator is included in legacy data too
           if (creatorId != null && !participantIds.contains(creatorId)) {
             participantIds.add(creatorId);
           }
         }
+        // If no participants data found, at least include the creator
+        else if (creatorId != null) {
+          participantIds = [creatorId];
+        }
+        
+
       } catch (e) {
         print('Error parsing participant data for meet $id: $e');
         // Fallback: just include creator
@@ -83,7 +97,7 @@ class Meet {
         creatorId: data['creator_id']?.toString() ?? '',
         participantIds: participantIds,
         imageUrl: data['image_url']?.toString() ?? '',
-        chatId: data['chat_id']?.toString() ?? '', // Added chatId retrieval
+        chatId: data['chat_id']?.toString() ?? '',
       );
     } catch (e) {
       print('Error creating Meet from data: $e');
@@ -110,6 +124,35 @@ class Meet {
   // Factory method for backward compatibility (can be removed later)
   factory Meet.fromSupabase(Map<String, dynamic> data, String id) {
     return Meet.fromMap(data, id);
+  }
+
+  // Factory constructor for creating a new meet
+  factory Meet.create({
+    required String title,
+    required String description,
+    required String location,
+    required double latitude,
+    required double longitude,
+    required DateTime time,
+    required String type,
+    required int maxParticipants,
+    required String creatorId,
+    String? imageUrl,
+  }) {
+    return Meet(
+      id: '',  // Empty ID for new meets
+      title: title,
+      description: description,
+      location: location,
+      latitude: latitude,
+      longitude: longitude,
+      time: time,
+      type: type,
+      maxParticipants: maxParticipants,
+      creatorId: creatorId,
+      participantIds: [creatorId],  // Creator is the first participant
+      imageUrl: imageUrl ?? '',  // Default to empty string if no image
+    );
   }
 
   // Create a copy of this Meet with some fields replaced

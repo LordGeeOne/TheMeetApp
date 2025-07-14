@@ -31,7 +31,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   List<Message> _messages = [];
-  Map<String, List<Map<String, dynamic>>> _messageReactions = {}; // Store reactions for each message
+  final Map<String, List<Map<String, dynamic>>> _messageReactions = {}; // Store reactions for each message
   bool _isLoading = true;
   late StreamSubscription<List<Message>> _messagesSubscription;
 

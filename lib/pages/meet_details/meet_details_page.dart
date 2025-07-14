@@ -1,0 +1,673 @@
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:add_2_calendar/add_2_calendar.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../widgets/meet_detail_page_widgets/meet_info_card.dart';
+import '../../widgets/meet_detail_page_widgets/styled_meet_badge.dart';
+import '../../widgets/meet_detail_page_widgets/meet_action_button.dart';
+import '../../widgets/navigation/consistent_app_bar.dart';
+import '../../models/meet.dart';
+import '../../models/chat.dart';
+import '../../screens/messages_screens/chat_screen.dart';
+import '../../screens/meet_map_screen.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/meet_provider.dart';
+import '../../providers/user_provider.dart';
+import '../../services/user_cache_service.dart';
+import '../../widgets/meet_detail_page_widgets/delete_meet_dialog.dart';
+
+class MessagesScreen extends StatelessWidget {
+  final String initialChatId;
+  final String initialMeetId;
+
+  const MessagesScreen({
+    super.key,
+    required this.initialChatId,
+    required this.initialMeetId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const ConsistentAppBar(
+        title: 'Chat',
+        actions: [],
+      ),
+      body: const Center(child: Text('Chat screen placeholder')),
+    );
+  }
+}
+
+class MeetDetailScreen extends StatefulWidget {
+  final String meetId;
+
+  const MeetDetailScreen({super.key, required this.meetId});
+
+  @override
+  State<MeetDetailScreen> createState() => _MeetDetailScreenState();
+}
+
+class _MeetDetailScreenState extends State<MeetDetailScreen> {
+  Meet? _meet;
+  bool _isLoading = true;
+  bool _isJoining = false; // Add this line
+  String? _errorMessage;
+  bool _notifyWhenAvailable = false;
+  late UserCacheService _userCacheService;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeScreen();
+  }
+
+  Future<void> _initializeScreen() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _userCacheService = UserCacheService(prefs);
+      await _loadMeetDetails();
+    } catch (e) {
+      _handleError('Error initializing screen: $e');
+    }
+  }
+
+  Future<void> _loadMeetDetails() async {
+    if (!mounted) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      final meet = await meetProvider.fetchMeetById(widget.meetId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _meet = meet;
+        _errorMessage = meet == null ? 'Meet not found' : null;
+        _isLoading = false;
+      });
+    } catch (e) {
+      _handleError('Error loading meet details: $e');
+    }
+  }
+
+  void _handleError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _errorMessage = message;
+      _isLoading = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  String _getTimeRemaining(DateTime meetTime) {
+    final difference = meetTime.difference(DateTime.now());
+    if (difference.isNegative) return 'Started';
+    if (difference.inDays > 0) return '${difference.inDays}d';
+    if (difference.inHours > 0) return difference.inHours == 1 ? 'about 1h' : '${difference.inHours}h';
+    if (difference.inMinutes > 0) return '${difference.inMinutes}m';
+    return 'Now';
+  }
+
+  Future<void> _addToCalendar(Meet meet) async {
+    try {
+      final event = Event(
+        title: meet.title,
+        description: meet.description,
+        location: meet.location,
+        startDate: meet.time,
+        endDate: meet.time.add(const Duration(hours: 2)),
+        allDay: false,
+        iosParams: const IOSParams(reminder: Duration(minutes: 30)),
+        androidParams: const AndroidParams(emailInvites: []),
+      );
+
+      final hasPermission = await _checkCalendarPermission();
+      if (!hasPermission) return;
+
+      final result = await Add2Calendar.addEvent2Cal(event);
+      _showCalendarResult(result);
+    } catch (e) {
+      _showCalendarFallbackDialog(meet);
+    }
+  }
+
+  Future<bool> _checkCalendarPermission() async {
+    if (await Permission.calendar.status != PermissionStatus.granted) {
+      final status = await Permission.calendar.request();
+      if (status != PermissionStatus.granted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Calendar permission is required to add events'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _showCalendarResult(bool success) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? 'Event added to calendar' : 'Calendar event was not added'),
+        backgroundColor: success ? Colors.green : Colors.grey,
+      ),
+    );
+  }
+
+  Future<void> _showCalendarFallbackDialog(Meet meet) async {
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: const ConsistentAppBar(
+            title: 'Add to Calendar',
+            actions: [],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Event: ${meet.title}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text('When: ${DateFormat('EEE, MMM d, yyyy • h:mm a').format(meet.time)}'),
+                const SizedBox(height: 4),
+                const Text('Duration: 2 hours'),
+                const SizedBox(height: 8),
+                Text('Location: ${meet.location}'),
+                Text('Description: ${meet.description}'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Note: Please add this event to your calendar manually.',
+                  style: TextStyle(fontStyle: FontStyle.italic, color: Colors.red, fontSize: 12),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Done'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        fullscreenDialog: true,
+      ),
+    );
+  }
+
+  Widget _buildMeetContent(Meet meet, String currentUserId) {
+    final isParticipant = meet.isParticipant(currentUserId);
+    print('Checking participation - userId: $currentUserId');
+    print('Meet participantIds: ${meet.participantIds}');
+    print('Is participant: $isParticipant');
+    final isCreator = meet.isCreator(currentUserId);
+    final isFull = meet.participantIds.length >= meet.maxParticipants;
+    final timeRemaining = _getTimeRemaining(meet.time);
+    final (typeIcon, typeColor) = _getMeetTypeInfo(meet.type);
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildMeetHeader(meet, typeIcon, typeColor, isFull, timeRemaining),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTitleSection(meet),
+                _buildCreatorSection(meet, isCreator, isParticipant),
+                _buildInfoCards(meet, isCreator, isParticipant, currentUserId, isFull),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  (IconData, Color) _getMeetTypeInfo(String type) {
+    switch (type.toLowerCase()) {
+      case 'coffee': return (Icons.coffee, Colors.brown);
+      case 'study': return (Icons.school, Colors.indigo);
+      case 'meal': return (Icons.restaurant, Colors.orange);
+      case 'activity': return (Icons.sports_basketball, Colors.green);
+      default: return (Icons.group, Colors.blueGrey);
+    }
+  }
+
+  Widget _buildMeetHeader(Meet meet, IconData typeIcon, Color typeColor, bool isFull, String timeRemaining) {
+    return Stack(
+      children: [
+        _buildMeetImage(meet),
+        Positioned(
+          bottom: 16,
+          left: 16,
+          child: Row(
+            children: [
+              StyledMeetBadge(icon: typeIcon, text: meet.type),
+              const SizedBox(width: 8),
+              StyledMeetBadge(
+                icon: isFull ? Icons.block : Icons.check_circle,
+                text: isFull ? 'Full' : 'Open',
+              ),
+              const SizedBox(width: 8),
+              StyledMeetBadge(icon: Icons.timer, text: timeRemaining),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMeetImage(Meet meet) {
+    return Container(
+      constraints: BoxConstraints(
+        minHeight: 200,
+        maxHeight: MediaQuery.of(context).size.height * 0.4,
+      ),
+      child: meet.displayImageUrl.isEmpty
+        ? Container(color: Colors.grey[100])
+        : Image.network(
+            meet.displayImageUrl,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            errorBuilder: (_, __, ___) => Container(color: Colors.grey[200]),
+          ),
+    );
+  }
+
+  Widget _buildTitleSection(Meet meet) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          meet.title,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Divider(),
+      ],
+    );
+  }
+
+  Widget _buildCreatorSection(Meet meet, bool isCreator, bool isParticipant) {
+    return FutureBuilder<String>(
+      future: _getUserName(meet.creatorId),
+      builder: (context, snapshot) {
+        final creatorName = snapshot.data ?? 'Unknown User';
+        return Row(
+          children: [
+            Text('Created by: $creatorName${isCreator ? ' (you)' : ''}'),
+            const Spacer(),
+            _buildActionButtons(meet, isCreator, isParticipant),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildActionButtons(Meet meet, bool isCreator, bool isParticipant) {
+    return Row(
+      children: [
+        MeetActionButton(
+          onPressed: (isCreator || isParticipant) 
+            ? () => _navigateToMeetChat(meet)
+            : null,
+          icon: Icons.chat_bubble_outline,
+          label: 'Chat',
+          backgroundColor: Colors.blue,
+        ),
+        const SizedBox(width: 8),
+        if (!isCreator) MeetActionButton(
+          onPressed: _isJoining ? null : () => isParticipant ? _leaveMeet(meet) : _joinMeet(meet),
+          icon: _isJoining ? Icons.hourglass_empty : (isParticipant ? Icons.exit_to_app : Icons.add),
+          label: _isJoining ? 'Please wait...' : (isParticipant ? 'Leave' : 'Join'),
+          backgroundColor: isParticipant ? Colors.orange : Colors.green,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoCards(Meet meet, bool isCreator, bool isParticipant, String currentUserId, bool isFull) {
+    return Column(
+      children: [
+        MeetInfoCard(
+          icon: Icons.description_outlined,
+          title: 'Description',
+          colorScheme: Colors.blue,
+          content: Text(
+            meet.description.isNotEmpty ? meet.description : 'No description provided.',
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.5,
+              color: meet.description.isEmpty ? Colors.grey : Colors.black87,
+            ),
+          ),
+        ),
+        MeetInfoCard(
+          icon: Icons.calendar_today,
+          title: 'Date & Time',
+          colorScheme: Colors.blue,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                DateFormat('EEEE, MMMM d, yyyy • h:mm a').format(meet.time),
+                style: const TextStyle(fontSize: 15),
+              ),
+              const SizedBox(height: 12),
+              MeetActionButton(
+                onPressed: () => _addToCalendar(meet),
+                icon: Icons.event_available,
+                label: 'Add to Calendar',
+                backgroundColor: Colors.blue,
+              ),
+            ],
+          ),
+        ),
+        MeetInfoCard(
+          icon: Icons.location_on,
+          title: 'Location',
+          colorScheme: Colors.green,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(meet.location, style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: 12),
+              MeetActionButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => MeetMapScreen(meet: meet)),
+                ),
+                icon: Icons.map,
+                label: 'View on Map',
+                backgroundColor: Colors.green,
+              ),
+            ],
+          ),
+        ),
+        MeetInfoCard(
+          icon: Icons.people,
+          title: 'Participants',
+          colorScheme: Colors.purple,
+          content: Row(
+            children: [
+              Text(
+                '${meet.participantIds.length}/${meet.maxParticipants}',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: isFull ? Colors.red.shade700 : Colors.green.shade700,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'people have joined',
+                style: TextStyle(fontSize: 15),
+              ),
+            ],
+          ),
+        ),
+        if (isFull && !isParticipant && !isCreator)
+          _buildNotificationToggle(),
+      ],
+    );
+  }
+
+  Widget _buildNotificationToggle() {
+    return Row(
+      children: [
+        const Icon(Icons.notifications_active, size: 20, color: Colors.amber),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Text(
+            'Notify me when a spot opens up',
+            style: TextStyle(fontSize: 15),
+          ),
+        ),
+        Switch(
+          value: _notifyWhenAvailable,
+          onChanged: _handleNotificationToggle,
+          activeColor: Colors.amber,
+        ),
+      ],
+    );
+  }
+
+  Future<String> _getUserName(String userId) async {
+    try {
+      if (_userCacheService.hasCache()) {
+        final cachedUser = _userCacheService.getCachedUserData();
+        if (cachedUser?.uid == userId) {
+          return cachedUser!.displayName;
+        }
+      }
+      
+      // Just return cached or default for now since we don't have direct user service access
+      return 'User';
+    } catch (e) {
+      print('Error getting user name: $e');
+      return 'User';
+    }
+  }
+
+  Future<void> _joinMeet(Meet meet) async {
+    if (!mounted) return;
+
+    setState(() {
+      _isJoining = true;
+    });
+
+    try {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userId = authProvider.user?.uid;
+
+      if (userId == null) throw Exception('Not authenticated');
+
+      print('Attempting to join meet ${meet.id} with user $userId');
+      print('Current participants before join: ${meet.participantIds}');
+      
+      final joinResult = await meetProvider.joinMeet(meet.id, userId);
+      print('Join result: $joinResult');
+
+      // Create chat if it doesn't exist
+      if (joinResult && meet.chatId.isEmpty) {
+        final chatId = 'meet_${meet.id}';
+        await meetProvider.updateMeetChatId(meet.id, chatId);
+      }
+      
+      final updatedMeet = await meetProvider.fetchMeetById(meet.id);
+      print('After join - Meet participant IDs: ${updatedMeet?.participantIds}');
+      if (mounted && updatedMeet != null) {
+        setState(() {
+          _meet = updatedMeet;
+        });
+      }
+      await userProvider.loadUserMeets();
+      await meetProvider.refreshMeets();
+
+      if (mounted) {
+        setState(() => _isJoining = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You have joined this meet!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isJoining = false);
+      _handleError('Error joining meet: $e');
+    } finally {
+      setState(() {
+        _isJoining = false;
+      });
+    }
+  }
+
+  Future<void> _leaveMeet(Meet meet) async {
+    if (!mounted) return;
+
+    setState(() => _isJoining = true);
+    try {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userId = authProvider.user?.uid;
+
+      if (userId == null) throw Exception('Not authenticated');
+
+      await meetProvider.addUserToLeftField(meet.id, userId);
+      await meetProvider.leaveMeet(meet.id, userId);
+      final updatedMeet = await meetProvider.fetchMeetById(meet.id);
+      print('After leave - Meet participant IDs: ${updatedMeet?.participantIds}');
+      if (mounted && updatedMeet != null) {
+        setState(() {
+          _meet = updatedMeet;
+        });
+      }
+      await userProvider.loadUserMeets();
+
+      if (mounted) {
+        setState(() => _isJoining = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You have left this meet'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isJoining = false);
+      _handleError('Error leaving meet: $e');
+    }
+  }
+
+  Future<void> _navigateToMeetChat(Meet meet) async {
+    if (!mounted) return;
+
+    try {
+      String chatId = meet.chatId;
+      
+      if (mounted) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChatDetailScreen(
+              chatId: chatId,
+              chat: Chat(
+                id: chatId,
+                meetId: meet.id,
+                meetTitle: meet.title,
+                meetType: meet.type,
+                participantIds: meet.participantIds,
+                lastMessage: '',
+                lastMessageTime: DateTime.now(),
+                unreadCount: 0,
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      _handleError('Error accessing chat: $e');
+    }
+  }
+
+  void _handleNotificationToggle(bool value) async {
+    if (!mounted) return;
+
+    final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final userId = authProvider.user?.uid;
+    
+    if (userId == null || _meet == null) return;
+
+    try {
+      final success = value
+        ? await meetProvider.registerForAvailabilityNotification(_meet!.id, userId)
+        : await meetProvider.unregisterFromAvailabilityNotification(_meet!.id, userId);
+
+      if (mounted && success) {
+        setState(() => _notifyWhenAvailable = value);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(value 
+              ? 'You\'ll be notified when a spot opens up'
+              : 'Notification canceled'
+            ),
+            backgroundColor: value ? Colors.green : Colors.grey,
+          ),
+        );
+      }
+    } catch (e) {
+      _handleError('Failed to update notification settings');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        appBar: ConsistentAppBar(
+          title: 'Loading Meet',
+          actions: [],
+        ),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_errorMessage != null || _meet == null) {
+      return Scaffold(
+        appBar: const ConsistentAppBar(
+          title: 'Meet Details',
+        ),
+        body: Center(
+          child: Text(_errorMessage ?? 'Meet not found'),
+        ),
+      );
+    }
+
+    final authProvider = Provider.of<AuthProvider>(context);
+    final currentUserId = authProvider.user?.uid ?? '';
+    final isCreator = _meet!.isCreator(currentUserId);
+
+    return Scaffold(
+      appBar: ConsistentAppBar(
+        title: 'Meet Details',
+        actions: [
+          if (isCreator)
+            IconButton(
+              icon: const Icon(Icons.delete),
+              onPressed: () => showDialog(
+                context: context,
+                builder: (context) => DeleteMeetDialog(meetId: _meet!.id),
+              ),
+            ),
+        ],
+      ),
+      body: _buildMeetContent(_meet!, currentUserId),
+    );
+  }
+}
