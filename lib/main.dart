@@ -7,6 +7,7 @@ import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/user_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/providers/safe_button_provider.dart';
+import 'package:the_meet_app/providers/safewalk_provider.dart';
 import 'package:the_meet_app/providers/panic_button_provider.dart';
 import 'package:the_meet_app/services/panic_button_service.dart';
 import 'package:the_meet_app/pages/login_signup/login_page.dart';
@@ -80,6 +81,7 @@ void main() async {
         provider_pkg.ChangeNotifierProvider(create: (_) => ChatProvider()),
         provider_pkg.ChangeNotifierProvider(create: (_) => SafeButtonProvider()),
         provider_pkg.ChangeNotifierProvider(create: (_) => PanicButtonProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => SafewalkProvider()),
         provider_pkg.ChangeNotifierProvider(create: (_) => ScreenLockProvider()),
         provider_pkg.ChangeNotifierProvider.value(value: themeProvider), // Use the preloaded theme provider
       ],

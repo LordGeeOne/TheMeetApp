@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -31,12 +30,12 @@ class MessagesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const ConsistentAppBar(
+    return const Scaffold(
+      appBar: ConsistentAppBar(
         title: 'Chat',
         actions: [],
       ),
-      body: const Center(child: Text('Chat screen placeholder')),
+      body: Center(child: Text('Chat screen placeholder')),
     );
   }
 }

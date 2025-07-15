@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/meet.dart';
 import '../providers/safe_button_provider.dart';
+import '../providers/safewalk_provider.dart';
 import 'safewalk_status_widget.dart';
 
 class SafeWalkMonitor extends StatefulWidget {
@@ -51,6 +52,7 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
 
   void _startMonitoring() {
     final safeButtonProvider = Provider.of<SafeButtonProvider>(context, listen: false);
+    final safewalkProvider = Provider.of<SafewalkProvider>(context, listen: false);
 
     // Check if user has registered safe buttons
     if (safeButtonProvider.safeButtons.isEmpty) {
@@ -69,6 +71,10 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
     // _monitor.startMonitoring(widget.meet);
     print('Started monitoring for meet: ${widget.meet.title} (stubbed)');
     _hasStartedMonitoring = true;
+    
+    // Set safewalk as active
+    safewalkProvider.setActive(true);
+    
     debugPrint('SafeWalkMonitor: Started monitoring for meet: ${widget.meet.title}');
   }
 
@@ -97,6 +103,10 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
       // Stub: Stop monitoring
       // _monitor.stopMonitoring(widget.meet.id);
       print('Stopped monitoring for meet: ${widget.meet.id} (stubbed)');
+      
+      // Set safewalk as inactive
+      final safewalkProvider = Provider.of<SafewalkProvider>(context, listen: false);
+      safewalkProvider.setActive(false);
     }
     super.dispose();
   }

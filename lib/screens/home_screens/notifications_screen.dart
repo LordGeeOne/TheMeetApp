@@ -14,50 +14,24 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   // Mock notifications data - in a real app, this would come from a database
   final List<NotificationItem> _notifications = [
+    // Welcome notifications - always shown to make it look active
     NotificationItem(
-      id: '1',
-      title: 'New Meet Nearby',
-      message: 'A new Coffee meetup has been created near you!',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 15)),
+      id: '0',
+      title: 'Welcome to TheMeetApp!',
+      message: 'We\'re excited to have you join our community. Start exploring meets around you!',
+      timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
       type: NotificationType.newMeet,
-      relatedId: 'demo-meet-1',
+      relatedId: '',
       isRead: false,
     ),
     NotificationItem(
-      id: '2',
-      title: 'Someone joined your meet',
-      message: 'Alex has joined your Study Group meet',
-      timestamp: DateTime.now().subtract(const Duration(hours: 2)),
-      type: NotificationType.joinedMeet,
-      relatedId: 'demo-meet-2',
-      isRead: false,
-    ),
-    NotificationItem(
-      id: '3',
-      title: 'Meet Reminder',
-      message: 'Your Coffee Chat meet starts in 1 hour',
-      timestamp: DateTime.now().subtract(const Duration(hours: 5)),
-      type: NotificationType.reminder,
-      relatedId: 'demo-meet-3',
-      isRead: true,
-    ),
-    NotificationItem(
-      id: '4',
-      title: 'Meet Cancelled',
-      message: 'The Lunch Meetup for tomorrow has been cancelled',
-      timestamp: DateTime.now().subtract(const Duration(days: 1)),
-      type: NotificationType.cancelled,
-      relatedId: 'demo-meet-4',
-      isRead: true,
-    ),
-    NotificationItem(
-      id: '5',
-      title: 'Meet Update',
-      message: 'The location for Game Night has been changed',
-      timestamp: DateTime.now().subtract(const Duration(days: 2)),
+      id: '00',
+      title: 'Getting Started Guide',
+      message: 'Tap to see how to create your first meet and connect with others in your area.',
+      timestamp: DateTime.now().subtract(const Duration(minutes: 6)),
       type: NotificationType.updated,
-      relatedId: 'demo-meet-5',
-      isRead: true,
+      relatedId: '',
+      isRead: false,
     ),
   ];
 
@@ -420,6 +394,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
     });
 
+    // Special handling for welcome notifications
+    if (notification.id == '0') {
+      _showWelcomeDialog();
+      return;
+    } else if (notification.id == '00') {
+      _showGettingStartedDialog();
+      return;
+    }
+
     // Navigate to related content if applicable
     if (notification.relatedId.isNotEmpty) {
       Navigator.push(
@@ -429,6 +412,135 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       );
     }
+  }
+  
+  void _showWelcomeDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Welcome to TheMeetApp!'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.groups_rounded, 
+                size: 48,
+                color: Colors.blue,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Thanks for joining our community! TheMeetApp helps you connect with people around you through various activities.',
+              style: TextStyle(fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Start by exploring meets in your area or create your own!',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Got it!'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  void _showGettingStartedDialog() {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Getting Started'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            _buildTipItem(
+              icon: Icons.map_outlined,
+              color: Colors.green,
+              title: 'Explore',
+              description: 'Browse meets in your area on the Explore tab',
+            ),
+            const SizedBox(height: 16),
+            _buildTipItem(
+              icon: Icons.add_circle_outline,
+              color: primaryColor,
+              title: 'Create',
+              description: 'Tap the + button to create your own meet',
+            ),
+            const SizedBox(height: 16),
+            _buildTipItem(
+              icon: Icons.chat_bubble_outline,
+              color: Colors.orange,
+              title: 'Connect',
+              description: 'Chat with participants before and during meets',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildTipItem({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String description,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: color, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                style: TextStyle(
+                  color: Colors.grey[600],
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   void _markAllAsRead() {

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
@@ -172,13 +171,11 @@ class AuthService {
           .eq('id', user.id)
           .single();
       
-      // Extract preferences
-      Map<String, dynamic> prefs = {};
-      if (response['preferences'] != null) {
-        if (response['preferences'] is String) {
-          prefs = Map<String, dynamic>.from(jsonDecode(response['preferences']));
-        } else {
-          prefs = Map<String, dynamic>.from(response['preferences']);
+      // Check for interests field which should be an array
+      List<String> interests = [];
+      if (response['interests'] != null) {
+        if (response['interests'] is List) {
+          interests = List<String>.from(response['interests']);
         }
       }
       
@@ -188,17 +185,17 @@ class AuthService {
         displayName: response['display_name'] ?? response['full_name'] ?? '',
         photoURL: response['avatar_url'] ?? '',
         bio: response['bio'] ?? '',
-        interests: List<String>.from(prefs['interests'] ?? []),
-        school: prefs['school'] ?? '',
-        major: prefs['major'] ?? '',
-        graduationYear: prefs['graduation_year'] ?? '',
+        interests: interests,
+        school: response['school'] ?? '',
+        major: response['major'] ?? '',
+        graduationYear: response['graduation_year'] ?? '',
         joinDate: response['created_at'] != null 
           ? DateTime.parse(response['created_at']) 
           : DateTime.now(),
-        meetsCreated: prefs['meets_created'] ?? 0,
-        meetsJoined: prefs['meets_joined'] ?? 0,
-        userType: prefs['user_type'] ?? 'other',
-        isVerified: prefs['is_verified'] ?? false,
+        meetsCreated: response['meets_created'] ?? 0,
+        meetsJoined: response['meets_joined'] ?? 0,
+        userType: response['user_type'] ?? 'other',
+        isVerified: response['is_verified'] ?? false,
         lastLogin: response['last_seen'] != null 
           ? DateTime.parse(response['last_seen']) 
           : null,
@@ -238,18 +235,17 @@ class AuthService {
       }
       
       if (existingUser != null) {
-        // User already exists (likely created by trigger), update with our preferences
-        print('User details already exist, updating with preferences');
+        // User already exists (likely created by trigger), update with additional info
+        print('User details already exist, updating user data');
+        
         await _supabase
             .from('user_details')
             .update({
               'display_name': customDisplayName ?? existingUser['display_name'] ?? user.userMetadata?['name'] ?? '',
               'full_name': customDisplayName ?? existingUser['full_name'] ?? user.userMetadata?['name'] ?? '',
               'avatar_url': user.userMetadata?['avatar_url'] ?? '',
-              'preferences': {
-                'user_type': userType,
-                'is_verified': isVerified
-              },
+              'user_type': userType,
+              'is_verified': isVerified,
               'last_seen': DateTime.now().toIso8601String(),
               'updated_at': DateTime.now().toIso8601String()
             })
@@ -258,13 +254,12 @@ class AuthService {
         // User doesn't exist, create new user details
         final userData = {
           'id': user.id,
+          'email': user.email ?? '',
           'display_name': customDisplayName ?? user.userMetadata?['name'] ?? '',
           'full_name': customDisplayName ?? user.userMetadata?['name'] ?? '',
           'avatar_url': user.userMetadata?['avatar_url'] ?? '',
-          'preferences': {
-            'user_type': userType,
-            'is_verified': isVerified
-          },
+          'user_type': userType,
+          'is_verified': isVerified,
           'created_at': DateTime.now().toIso8601String(),
           'last_seen': DateTime.now().toIso8601String()
         };
@@ -310,13 +305,11 @@ class AuthService {
           .eq('id', userId)
           .single();
       
-      // Extract preferences
-      Map<String, dynamic> prefs = {};
-      if (response['preferences'] != null) {
-        if (response['preferences'] is String) {
-          prefs = Map<String, dynamic>.from(jsonDecode(response['preferences']));
-        } else {
-          prefs = Map<String, dynamic>.from(response['preferences']);
+      // Check for interests field which should be an array
+      List<String> interests = [];
+      if (response['interests'] != null) {
+        if (response['interests'] is List) {
+          interests = List<String>.from(response['interests']);
         }
       }
       
@@ -335,17 +328,17 @@ class AuthService {
         displayName: response['display_name'] ?? response['full_name'] ?? '',
         photoURL: response['avatar_url'] ?? '',
         bio: response['bio'] ?? '',
-        interests: List<String>.from(prefs['interests'] ?? []),
-        school: prefs['school'] ?? '',
-        major: prefs['major'] ?? '',
-        graduationYear: prefs['graduation_year'] ?? '',
+        interests: interests,
+        school: response['school'] ?? '',
+        major: response['major'] ?? '',
+        graduationYear: response['graduation_year'] ?? '',
         joinDate: response['created_at'] != null 
           ? DateTime.parse(response['created_at']) 
           : DateTime.now(),
-        meetsCreated: prefs['meets_created'] ?? 0,
-        meetsJoined: prefs['meets_joined'] ?? 0,
-        userType: prefs['user_type'] ?? 'other',
-        isVerified: prefs['is_verified'] ?? false,
+        meetsCreated: response['meets_created'] ?? 0,
+        meetsJoined: response['meets_joined'] ?? 0,
+        userType: response['user_type'] ?? 'other',
+        isVerified: response['is_verified'] ?? false,
         lastLogin: response['last_seen'] != null 
           ? DateTime.parse(response['last_seen']) 
           : null,
@@ -359,12 +352,33 @@ class AuthService {
   // Update user profile
   Future<bool> updateUserProfile(UserModel updatedUser) async {
     try {
-      final updateData = updatedUser.toMap();
-      print('Updating user profile with data: $updateData');
+      // Map user model directly to database columns
+      final userData = {
+        'display_name': updatedUser.displayName,
+        'full_name': updatedUser.displayName, // Ensure both fields have the name
+        'bio': updatedUser.bio,
+        'school': updatedUser.school,
+        'major': updatedUser.major,
+        'graduation_year': updatedUser.graduationYear,
+        'interests': updatedUser.interests, // PostgreSQL will handle the array
+        'meets_created': updatedUser.meetsCreated,
+        'meets_joined': updatedUser.meetsJoined,
+        'user_type': updatedUser.userType,
+        'is_verified': updatedUser.isVerified,
+        'last_seen': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      
+      // Only include avatar_url if it's not empty
+      if (updatedUser.photoURL.isNotEmpty) {
+        userData['avatar_url'] = updatedUser.photoURL;
+      }
+      
+      print('Updating user profile with data: $userData');
       
       await _supabase
-          .from('users')
-          .update(updateData)
+          .from('user_details')
+          .update(userData)
           .eq('id', updatedUser.uid);
       
       print('User profile updated successfully');

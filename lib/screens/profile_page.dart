@@ -171,7 +171,7 @@ class ProfilePageState extends State<ProfilePage> with SingleTickerProviderState
                     isEditing: _isEditing,
                     isUploadingImage: _isUploadingProfileImage,
                     themeProvider: themeProvider,
-                    onEditTapped: () => toggleEditMode(),
+                    // onEditTapped removed - using the edit button in the app bar instead
                     onImageTapped: _showChangeProfileImageDialog,
                   ),
                   Padding(

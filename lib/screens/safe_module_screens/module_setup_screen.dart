@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/safe_button_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../widgets/safe_module_widgets/timed_animation.dart';
 
 class ModuleSetupScreen extends StatefulWidget {
@@ -11,6 +12,55 @@ class ModuleSetupScreen extends StatefulWidget {
 }
 
 class _ModuleSetupScreenState extends State<ModuleSetupScreen> {
+  // Helper method to get gradient from theme provider
+  LinearGradient _getGradientFromTheme(BuildContext context, bool isRecording) {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final customTheme = themeProvider.currentCustomTheme;
+    
+    // Get theme gradient colors or use fallback colors
+    List<Color> gradientColors;
+    
+    if (customTheme?.gradients != null && 
+        customTheme!.gradients['Cards'] != null && 
+        customTheme.gradients['Cards']!['Home Card'] != null) {
+      // Use theme gradient
+      gradientColors = List<Color>.from(customTheme.gradients['Cards']!['Home Card']!);
+    } else {
+      // Fallback gradient
+      gradientColors = [const Color(0xFF667eea), const Color(0xFF764ba2)];
+    }
+    
+    // If recording, replace the second color with orange
+    if (isRecording && gradientColors.length > 1) {
+      gradientColors[1] = Colors.orange;
+    }
+    
+    return LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: gradientColors,
+    );
+  }
+  
+  // Helper method to get shadow color from theme
+  Color _getShadowColor(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final customTheme = themeProvider.currentCustomTheme;
+    
+    // Get primary color from theme or use fallback
+    Color primaryColor;
+    
+    if (customTheme?.colorCategories != null && 
+        customTheme!.colorCategories['Primary Colors'] != null && 
+        customTheme.colorCategories['Primary Colors']!['Primary Color'] != null) {
+      primaryColor = customTheme.colorCategories['Primary Colors']!['Primary Color']!;
+    } else {
+      primaryColor = Theme.of(context).primaryColor;
+    }
+    
+    return primaryColor.withOpacity(0.3);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<SafeButtonProvider>(
@@ -85,19 +135,10 @@ class _ModuleSetupScreenState extends State<ModuleSetupScreen> {
                         height: 120,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              const Color(0xFF667eea),
-                              provider.isRecordingButton 
-                                  ? Colors.orange 
-                                  : const Color(0xFF764ba2),
-                            ],
-                          ),
+                          gradient: _getGradientFromTheme(context, provider.isRecordingButton),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF667eea).withOpacity(0.3),
+                              color: _getShadowColor(context),
                               blurRadius: 15,
                               offset: const Offset(0, 4),
                             ),

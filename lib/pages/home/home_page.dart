@@ -103,6 +103,12 @@ class HomeScreenState extends State<HomeScreen> {
     final sortedUpcomingMeets = uniqueUpcomingMeets.values.toList()
       ..sort((a, b) => a.time.compareTo(b.time));
     
+    // Filter nearby meets to exclude ones the user has already joined
+    final filteredNearbyMeets = meetProvider.nearbyMeets.where((meet) {
+      // Exclude if user is a participant or creator
+      return !meet.isParticipant(userId) && !meet.isCreator(userId);
+    }).toList();
+    
     // Get theme provider to access custom colors
     final themeProvider = Provider.of<ThemeProvider>(context);
     final customTheme = themeProvider.currentCustomTheme;
@@ -128,7 +134,7 @@ class HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 32),
                 HappeningNearYou(
-                  nearbyMeets: meetProvider.nearbyMeets,
+                  nearbyMeets: filteredNearbyMeets,
                   isLoading: meetProvider.isLoading,
                   showShimmer: false,
                 ),

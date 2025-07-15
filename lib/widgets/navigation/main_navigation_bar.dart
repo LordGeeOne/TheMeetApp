@@ -4,6 +4,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/meet_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/providers/screen_lock_provider.dart';
+import 'package:the_meet_app/providers/safewalk_provider.dart';
 import 'package:the_meet_app/pages/home/home_page.dart';
 import 'package:the_meet_app/pages/messages/messages_page.dart';
 import 'package:the_meet_app/pages/explore/explore_page.dart';
@@ -291,9 +292,14 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
 
   // Helper method to build screen-specific app bar actions
   List<Widget> _buildAppBarActions(int index) {
-    // Create the lock button that will be on all screens
-    final lockButton = Consumer<ScreenLockProvider>(
-      builder: (context, lockProvider, child) {
+    // Create the lock button that will only appear when a SafeWalk is active
+    final lockButton = Consumer2<ScreenLockProvider, SafewalkProvider>(
+      builder: (context, lockProvider, safewalkProvider, child) {
+        // Only show the button if SafeWalk is active
+        if (!safewalkProvider.isActive) {
+          return const SizedBox.shrink();
+        }
+        
         return IconButton(
           icon: Icon(
             lockProvider.isLocked ? Icons.lock_open : Icons.lock_outline,
@@ -302,15 +308,20 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
           ),
           onPressed: () {
             lockProvider.toggleLock();
-            if (!lockProvider.isLocked) {
+            
+            // Show info dialog the first time the lock button is used
+            if (!safewalkProvider.hasShownInfoCard) {
+              _showLockInfoDialog(context, safewalkProvider);
+            } else if (!lockProvider.isLocked) {
+              // Show a simple notification for returning users
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: const Text('Screen lock activated. Swipe to unlock.'),
                   duration: const Duration(seconds: 2),
                   action: SnackBarAction(
-                    label: 'Settings',
+                    label: 'Info',
                     onPressed: () {
-                      _showLockSettingsDialog(context, lockProvider);
+                      _showLockInfoDialog(context, safewalkProvider);
                     },
                   ),
                 ),
@@ -334,6 +345,7 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
                 MaterialPageRoute(builder: (context) => const NotificationsScreen()),
               );
             },
+            tooltip: 'Notifications',
           ),
         ];
       case 1: // Explore screen
@@ -461,30 +473,61 @@ class _MainNavigationBarState extends State<MainNavigationBar> {
     }
   }
 
-  // Show dialog to configure lock settings
-  void _showLockSettingsDialog(BuildContext context, ScreenLockProvider provider) {
+  // Show lock info dialog
+  void _showLockInfoDialog(BuildContext context, SafewalkProvider provider) {
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('Screen Lock Settings'),
+        title: const Text('SafeWalk Screen Lock'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SwitchListTile(
-              title: const Text('Auto-lock when backgrounded'),
-              subtitle: const Text('Automatically lock when app is minimized'),
-              value: provider.autoLockWhenBackgrounded,
-              onChanged: (value) {
-                provider.autoLockWhenBackgrounded = value;
-              },
+            const Text(
+              'This is a virtual lock screen that appears when a SafeWalk is active. '
+              'With it, you can keep your phone on and in the app to ensure that panic button '
+              'presses are instantly transmitted to security personnel.'
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'This does not lock your phone or exit the app, but prevents '
+              'accidental screen touches while keeping your phone in your pocket.'
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Theme.of(context).colorScheme.primary),
+                  ),
+                  child: Icon(
+                    Icons.swipe,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'To unlock, simply swipe up from the bottom of the screen.',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              // Mark as shown
+              provider.setHasShownInfoCard(true);
+            },
+            child: const Text('Got it'),
           ),
         ],
       ),

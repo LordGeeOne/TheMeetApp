@@ -6,7 +6,7 @@ import 'package:the_meet_app/models/user_model.dart';
 class ModernProfileHeader extends StatelessWidget {
   final UserModel user;
   final ThemeProvider themeProvider;
-  final VoidCallback onEditTapped;
+  final VoidCallback? onEditTapped; // Made optional
   final VoidCallback onImageTapped;
   final bool isEditing;
   final bool isUploadingImage;
@@ -15,7 +15,7 @@ class ModernProfileHeader extends StatelessWidget {
     super.key,
     required this.user,
     required this.themeProvider,
-    required this.onEditTapped,
+    this.onEditTapped, // Made optional
     required this.onImageTapped,
     required this.isEditing,
     required this.isUploadingImage,
@@ -79,18 +79,10 @@ class ModernProfileHeader extends StatelessWidget {
                   user.displayName,
                   style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  user.email,
-                  style: theme.textTheme.bodySmall?.copyWith(color: themeProvider.secondaryTextColor),
-                ),
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(isEditing ? Icons.check : Icons.edit, color: themeProvider.iconColor),
-            onPressed: onEditTapped,
-          ),
+          // Edit button removed as it's already in the main navigation bar
         ],
       ),
     );
