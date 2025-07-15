@@ -52,6 +52,14 @@ dev_dependencies:
   flutter_lints: ^3.0.1
   mockito: ^5.4.4
   build_runner: ^2.4.9
+  flutter_launcher_icons: ^0.13.1
+
+# Flutter launcher icons configuration
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/icon.png"  # Use the standard icon for both platforms
+  remove_alpha_ios: true  # Ensures proper iOS icon generation
 
 flutter:
   uses-material-design: true

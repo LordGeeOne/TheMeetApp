@@ -14,7 +14,7 @@
     <!-- For Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
       <application
-        android:label="the_meet_app"
+        android:label="TheMeetApp"
         android:name=".TheMeetApplication"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true">
