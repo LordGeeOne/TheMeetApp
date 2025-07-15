@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">    <title>TheMeetApp - Open Source Student Safety Platform</title>
+    <meta name="description" content="An open source Flutter-based mobile safety application designed for student safety and security.">
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">            <div class="nav-logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>TheMeetApp</span>
+            </div>
+            <div class="nav-menu">
+                <a href="#home" class="nav-link">Home</a>
+                <a href="#download" class="nav-link highlight">Download</a>
+                <a href="#features" class="nav-link">Features</a>
+                <a href="#safety" class="nav-link">Safety</a>
+                <a href="#developers" class="nav-link">Developers</a>
+                <a href="#contact" class="nav-link">Contact</a>
+            </div>
+            <div class="hamburger">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero">
+        <div class="hero-container">
+            <div class="hero-content">
+                <h1>🛡️ TheMeetApp</h1>
+                <h2>Student Safety & Social Meetup Platform</h2>
+                <p>Connect with fellow students safely! TheMeetApp helps you organize study groups, campus events, and social gatherings with built-in safety features designed specifically for students.</p>
+                <div class="hero-buttons">
+                    <a href="#download" class="btn btn-primary">
+                        <i class="fas fa-download"></i>
+                        Download Now
+                    </a>
+                    <a href="#features" class="btn btn-secondary">
+                        <i class="fas fa-shield-alt"></i>
+                        Learn More
+                    </a>
+                </div>
+            </div>
+            <div class="hero-image">
+                <div class="phone-mockup">
+                    <div class="phone-screen">
+                        <div class="app-interface">
+                            <div class="status-bar"></div>
+                            <div class="app-header">
+                                <i class="fas fa-shield-alt"></i>
+                                <span>TheMeetApp</span>
+                            </div>
+                            <div class="safety-features">
+                                <div class="feature-item emergency">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <span>Emergency Alert</span>
+                                </div>
+                                <div class="feature-item location">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                    <span>Safe Location</span>
+                                </div>
+                                <div class="feature-item chat">
+                                    <i class="fas fa-comments"></i>
+                                    <span>Secure Chat</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="download">
+        <div class="container">
+            <div class="download-container">
+                <div class="download-header">
+                    <h2>Download TheMeetApp</h2>
+                    <p>Get started with TheMeetApp in three simple steps:</p>
+                </div>
+                
+                <div class="download-options">
+                    <div class="download-option">
+                        <div class="download-icon android">
+                            <i class="fab fa-android"></i>
+                        </div>
+                        <h3>Android</h3>
+                        <ol class="download-steps">
+                            <li>Tap the download button below</li>
+                            <li>Open the downloaded APK file</li>
+                            <li>If prompted, allow installation from unknown sources</li>
+                        </ol>
+                        <a href="https://github.com/LordGeeOne/TheMeetApp/releases/latest/download/themeetapp.apk" class="btn btn-download">
+                            <i class="fas fa-download"></i> Download APK
+                        </a>
+                        <p class="version-info">Latest version: v1.0.0 (July 15, 2025)</p>
+                    </div>
+                    
+                    <div class="download-option">
+                        <div class="download-icon ios">
+                            <i class="fab fa-apple"></i>
+                        </div>
+                        <h3>iOS (TestFlight)</h3>
+                        <ol class="download-steps">
+                            <li>Install TestFlight from the App Store</li>
+                            <li>Tap the invite link below</li>
+                            <li>Follow TestFlight instructions to install</li>
+                        </ol>
+                        <a href="#" class="btn btn-download">
+                            <i class="fab fa-apple"></i> Get TestFlight Invite
+                        </a>
+                        <p class="version-info">Contact for beta access</p>
+                    </div>
+                    
+                    <div class="download-option qr">
+                        <div class="download-icon qr">
+                            <i class="fas fa-qrcode"></i>
+                        </div>
+                        <h3>Scan QR Code</h3>
+                        <div class="qr-container">
+                            <!-- Replace with actual QR code image -->
+                            <div class="qr-placeholder">
+                                <i class="fas fa-qrcode"></i>
+                            </div>
+                        </div>
+                        <p>Scan with your device camera</p>
+                    </div>
+                </div>
+                
+                <div class="download-help">
+                    <p>Need help installing? <a href="https://github.com/LordGeeOne/TheMeetApp/issues" target="_blank">Contact Support</a></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="features">
+        <div class="container">
+            <div class="section-header">
+                <h2>Why Students Love TheMeetApp</h2>
+                <p>The all-in-one platform for safe campus life and social connections</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon emergency">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <h3>Emergency & Security</h3>
+                    <ul>
+                        <li><strong>Panic Button</strong> - Instant emergency alerts</li>
+                        <li><strong>Safe Walk Feature</strong> - Real-time location sharing</li>
+                        <li><strong>Emergency Contacts</strong> - Quick access to help</li>
+                        <li><strong>Campus Security Integration</strong> - Direct communication</li>
+                    </ul>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon location">
+                        <i class="fas fa-map-marker-alt"></i>
+                    </div>
+                    <h3>Secure Location Management</h3>
+                    <ul>
+                        <li><strong>Campus Safe Zones</strong> - Pre-approved locations</li>
+                        <li><strong>Real-time Tracking</strong> - Verified student network</li>
+                        <li><strong>Route Safety Assessment</strong> - Safe campus routes</li>
+                        <li><strong>Group Monitoring</strong> - Track group activities</li>
+                    </ul>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon network">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <h3>Verified Student Network</h3>
+                    <ul>
+                        <li><strong>Student Verification</strong> - Institution ID-based access</li>
+                        <li><strong>Academic Integration</strong> - Student ID linking</li>
+                        <li><strong>Peer Safety Network</strong> - Secure connections</li>
+                        <li><strong>Community Support</strong> - Safe peer coordination</li>
+                    </ul>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon academic">
+                        <i class="fas fa-graduation-cap"></i>
+                    </div>
+                    <h3>Academic Integration</h3>
+                    <ul>
+                        <li><strong>Study Group Coordination</strong> - Secure sessions</li>
+                        <li><strong>Campus Event Management</strong> - Safety protocols</li>
+                        <li><strong>Facility Booking</strong> - Campus integration</li>
+                        <li><strong>Calendar Sync</strong> - Academic schedule alignment</li>
+                    </ul>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon communication">
+                        <i class="fas fa-comments"></i>
+                    </div>
+                    <h3>Secure Communication</h3>
+                    <ul>
+                        <li><strong>Encrypted Group Chat</strong> - Secure messaging</li>
+                        <li><strong>Anonymous Reporting</strong> - Safety concerns</li>
+                        <li><strong>Campus Updates</strong> - Security announcements</li>
+                        <li><strong>Peer Support Network</strong> - Counselor access</li>
+                    </ul>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon tech">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <h3>Technology Stack</h3>
+                    <ul>
+                        <li><strong>Flutter Framework</strong> - Cross-platform</li>
+                        <li><strong>Firebase Backend</strong> - Real-time data</li>
+                        <li><strong>Google Maps Integration</strong> - Location services</li>
+                        <li><strong>End-to-end Encryption</strong> - Data security</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Safety Section -->
+    <section id="safety" class="safety">
+        <div class="container">
+            <div class="safety-content">
+                <div class="safety-text">
+                    <h2>🎓 For Students</h2>
+                    <h3>Getting Started</h3>
+                    <div class="steps">
+                        <div class="step">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <h4>Verify Your Student Status</h4>
+                                <p>Use your institution's student ID for verification</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <h4>Complete Safety Profile</h4>
+                                <p>Set up emergency contacts and safety preferences</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <h4>Join Study Groups</h4>
+                                <p>Connect with classmates and academic groups</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <h4>Explore Campus Events</h4>
+                                <p>Discover safe, university-approved activities</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <h4>Enable Safety Features</h4>
+                                <p>Activate location sharing and emergency alerts</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="emergency-contacts">
+                    <h3>📞 Campus Support & Security</h3>
+                    <div class="contact-grid">
+                        <div class="contact-item">
+                            <i class="fas fa-shield-alt"></i>
+                            <h4>Campus Security</h4>
+                            <p>[Campus Security Number]</p>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-phone"></i>
+                            <h4>SAPS Kimberley</h4>
+                            <p>10111</p>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-heartbeat"></i>
+                            <h4>Campus Health Services</h4>
+                            <p>[Health Services Number]</p>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-user-friends"></i>
+                            <h4>Student Counseling</h4>
+                            <p>[Counseling Services Number]</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Developers Section -->
+    <section id="developers" class="developers">
+        <div class="container">
+            <div class="section-header">
+                <h2>👨‍💻 For Developers</h2>
+                <p>Open source project built with security and student safety in mind</p>
+            </div>
+            <div class="dev-content">
+                <div class="dev-info">
+                    <h3>🏫 About This Project</h3>
+                    <p>TheMeetApp is developed as a comprehensive open source student safety and security solution. The application addresses the unique safety challenges faced by university students worldwide.</p>
+                    
+                    <h3>🎯 Project Goals</h3>
+                    <ul>
+                        <li><strong>Student Safety First</strong>: Prioritize physical and digital safety</li>
+                        <li><strong>Campus Integration</strong>: Seamless university system integration</li>
+                        <li><strong>Community Building</strong>: Foster safe student communities</li>
+                        <li><strong>Emergency Response</strong>: Rapid emergency capabilities</li>
+                        <li><strong>Academic Support</strong>: Secure academic collaboration</li>
+                    </ul>
+                </div>
+                <div class="tech-stack">
+                    <h3>🛠️ Technology Stack</h3>
+                    <div class="tech-grid">
+                        <div class="tech-item">
+                            <i class="fab fa-flutter"></i>
+                            <span>Flutter</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-fire"></i>
+                            <span>Firebase</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-map"></i>
+                            <span>Google Maps</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-lock"></i>
+                            <span>Encryption</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-mobile-alt"></i>
+                            <span>Cross-platform</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-bolt"></i>
+                            <span>Real-time</span>
+                        </div>
+                    </div>
+                </div>
+            </div>            <div class="dev-actions">
+                <a href="https://github.com/LordGeeOne/TheMeetApp-spu" class="btn btn-primary" target="_blank">
+                    <i class="fab fa-github"></i>
+                    View Source Code
+                </a>
+                <a href="https://github.com/LordGeeOne/TheMeetApp-spu/blob/main/the_meet_app/README.md" class="btn btn-secondary" target="_blank">
+                    <i class="fas fa-book"></i>
+                    Developer Documentation
+                </a>
+                <a href="https://github.com/LordGeeOne/TheMeetApp-spu/issues" class="btn btn-outline" target="_blank">
+                    <i class="fas fa-bug"></i>
+                    Report Issues
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Open Source Stack Section -->
+    <section id="open-source" class="section">
+        <div class="container">
+            <div class="section-header">
+                <h2>🌟 100% Open Source Stack</h2>
+                <p>TheMeetApp is proudly built entirely with open source technologies, demonstrating the power of community-driven development.</p>
+            </div>
+            
+            <div class="tools-grid">
+                <!-- Core Technologies -->
+                <div class="tool-category">
+                    <h3>Core Technologies</h3>
+                    <ul>
+                        <li>
+                            <strong>Flutter & Dart</strong>
+                            <p>Open source UI framework by Google</p>
+                        </li>
+                        <li>
+                            <strong>VS Code</strong>
+                            <p>Open source code editor with rich plugin ecosystem</p>
+                        </li>
+                        <li>
+                            <strong>Git</strong>
+                            <p>Distributed version control system</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Backend & Database -->
+                <div class="tool-category">
+                    <h3>Backend & Database</h3>
+                    <ul>
+                        <li>
+                            <strong>Supabase</strong>
+                            <p>Open source Firebase alternative with PostgreSQL</p>
+                        </li>
+                        <li>
+                            <strong>Redis</strong>
+                            <p>In-memory data structure store for real-time features</p>
+                        </li>
+                        <li>
+                            <strong>Matrix</strong>
+                            <p>Open network for secure, decentralized communication</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Maps & Location -->
+                <div class="tool-category">
+                    <h3>Maps & Location</h3>
+                    <ul>
+                        <li>
+                            <strong>OpenStreetMap</strong>
+                            <p>Free, editable map of the world</p>
+                        </li>
+                        <li>
+                            <strong>Maplibre GL</strong>
+                            <p>Open source map rendering library</p>
+                        </li>
+                        <li>
+                            <strong>Nominatim</strong>
+                            <p>Open source geocoding with OpenStreetMap data</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Security & Authentication -->
+                <div class="tool-category">
+                    <h3>Security & Authentication</h3>
+                    <ul>
+                        <li>
+                            <strong>Keycloak</strong>
+                            <p>Open source Identity and Access Management</p>
+                        </li>
+                        <li>
+                            <strong>OpenSSL</strong>
+                            <p>Robust cryptography and SSL/TLS toolkit</p>
+                        </li>
+                        <li>
+                            <strong>Signal Protocol</strong>
+                            <p>End-to-end encryption for messages</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Development Tools -->
+                <div class="tool-category">
+                    <h3>Development Tools</h3>
+                    <ul>
+                        <li>
+                            <strong>Docker</strong>
+                            <p>Containerization for consistent development</p>
+                        </li>
+                        <li>
+                            <strong>GitLab CI</strong>
+                            <p>Continuous Integration/Deployment</p>
+                        </li>
+                        <li>
+                            <strong>Prometheus & Grafana</strong>
+                            <p>Monitoring and visualization</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Testing & Quality -->
+                <div class="tool-category">
+                    <h3>Testing & Quality</h3>
+                    <ul>
+                        <li>
+                            <strong>Jest</strong>
+                            <p>JavaScript Testing Framework</p>
+                        </li>
+                        <li>
+                            <strong>Selenium</strong>
+                            <p>Automated testing framework</p>
+                        </li>
+                        <li>
+                            <strong>SonarQube</strong>
+                            <p>Continuous code quality inspection</p>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="open-source-footer">
+                <p class="highlight-text">By choosing open source technologies, we ensure:</p>
+                <ul class="benefits-list">
+                    <li>Complete transparency and auditability</li>
+                    <li>No vendor lock-in or proprietary dependencies</li>
+                    <li>Community-driven security and improvements</li>
+                    <li>Freedom to modify and adapt the software</li>
+                    <li>Long-term sustainability</li>
+                </ul>
+                <div class="cta-container">
+                    <a href="https://github.com/LordGeeOne/TheMeetApp-spu" class="btn btn-primary">
+                        <i class="fab fa-github"></i>
+                        Contribute to Our Stack
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Open Source Data Contributions Section -->
+    <section id="data-contributions" class="section">
+        <div class="container">
+            <div class="section-header">
+                <h2>🌍 Contributing Back to Open Source</h2>
+                <p>We believe in the power of shared knowledge. Here's how TheMeetApp contributes data back to the open source community:</p>
+            </div>
+            
+            <div class="contribution-grid">
+                <!-- OpenStreetMap Contributions -->
+                <div class="contribution-category">
+                    <h3><i class="fas fa-map-marked-alt"></i> Map & Location Data</h3>
+                    <ul>
+                        <li>
+                            <strong>Safe Route Mapping</strong>
+                            <p>Anonymous aggregated data about frequently used safe routes, contributing to OpenStreetMap's pedestrian routing.</p>
+                        </li>
+                        <li>
+                            <strong>Point of Interest Safety Ratings</strong>
+                            <p>Crowd-sourced safety ratings for locations, enhancing OpenStreetMap's POI database.</p>
+                        </li>
+                        <li>
+                            <strong>Accessibility Information</strong>
+                            <p>User-contributed data about wheelchair accessibility, lighting conditions, and safety features.</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Safety Analytics -->
+                <div class="contribution-category">
+                    <h3><i class="fas fa-chart-bar"></i> Safety Analytics</h3>
+                    <ul>
+                        <li>
+                            <strong>Incident Heat Maps</strong>
+                            <p>Anonymous aggregated data about safety incidents for public safety research (no personal information).</p>
+                        </li>
+                        <li>
+                            <strong>Time-based Safety Patterns</strong>
+                            <p>Temporal analysis of safe travel times, contributing to urban planning research.</p>
+                        </li>
+                        <li>
+                            <strong>Emergency Response Metrics</strong>
+                            <p>Response time and effectiveness data to improve emergency services (anonymized).</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Infrastructure Data -->
+                <div class="contribution-category">
+                    <h3><i class="fas fa-city"></i> Infrastructure Data</h3>
+                    <ul>
+                        <li>
+                            <strong>Street Lighting Status</strong>
+                            <p>Real-time reporting of street light functionality to OpenInfra database.</p>
+                        </li>
+                        <li>
+                            <strong>Emergency Phone Locations</strong>
+                            <p>Mapping and status of emergency phones and safe zones.</p>
+                        </li>
+                        <li>
+                            <strong>Public Transport Safety</strong>
+                            <p>Safety ratings and waiting times for public transport stops.</p>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Community Insights -->
+                <div class="contribution-category">
+                    <h3><i class="fas fa-users"></i> Community Insights</h3>
+                    <ul>
+                        <li>
+                            <strong>Safety Best Practices</strong>
+                            <p>Documented safety patterns and strategies shared with safety researchers.</p>
+                        </li>
+                        <li>
+                            <strong>Behavioral Analysis</strong>
+                            <p>Anonymous movement patterns for urban safety research.</p>
+                        </li>
+                        <li>
+                            <strong>Community Response Data</strong>
+                            <p>Effectiveness of community-based safety initiatives.</p>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="data-ethics">
+                <h3>🔒 Our Data Ethics</h3>
+                <ul class="ethics-list">
+                    <li>All data is anonymized and aggregated before sharing</li>
+                    <li>Users can opt-in/out of data sharing</li>
+                    <li>No personal information is ever shared</li>
+                    <li>Regular transparency reports on data usage</li>
+                    <li>Open API for researchers with privacy safeguards</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="contact">
+        <div class="container">
+            <div class="section-header">
+                <h2>📞 Get in Touch</h2>
+                <p>Questions, feedback, or want to contribute?</p>
+            </div>
+            <div class="contact-content">
+                <div class="contact-info">
+                    <div class="contact-item">
+                        <i class="fas fa-university"></i>
+                        <h3>Sol Plaatje University</h3>
+                        <p>Student Safety & Security Initiative</p>
+                    </div>
+                    <div class="contact-item">
+                        <i class="fab fa-github"></i>
+                        <h3>Open Source</h3>
+                        <p>Contribute to the project on GitHub</p>
+                    </div>
+                    <div class="contact-item">
+                        <i class="fas fa-shield-alt"></i>
+                        <h3>Security</h3>
+                        <p>Report security issues responsibly</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section id="final-cta" class="final-cta">
+        <div class="container">
+            <div class="cta-content">
+                <h2>Ready to join the safe student community?</h2>
+                <p>Download TheMeetApp today and experience a new level of campus safety and social connection.</p>
+                <a href="#download" class="btn btn-primary">
+                    <i class="fas fa-download"></i>
+                    Download Now
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">                <div class="footer-logo">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>TheMeetApp</span>
+                </div><div class="footer-links">
+                    <a href="https://github.com/LordGeeOne/TheMeetApp-spu" target="_blank">
+                        <i class="fab fa-github"></i>
+                        GitHub
+                    </a>
+                    <a href="https://github.com/LordGeeOne/TheMeetApp-spu/blob/main/the_meet_app/README.md" target="_blank">
+                        <i class="fas fa-book"></i>
+                        Documentation
+                    </a>
+                    <a href="https://github.com/LordGeeOne/TheMeetApp-spu/issues" target="_blank">
+                        <i class="fas fa-bug"></i>
+                        Issues
+                    </a>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 TheMeetApp by Team Echoless. Made with ❤️ for student safety worldwide.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
