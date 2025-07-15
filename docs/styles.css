@@ -408,6 +408,17 @@ body {
     box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
 }
 
+.btn-download.disabled {
+    background: #9ca3af;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+.btn-download.disabled:hover {
+    transform: none;
+    box-shadow: none;
+}
+
 .btn-download i {
     margin-right: 0.5rem;
 }
@@ -991,6 +1002,68 @@ body {
 }
 
 /* Responsive Design */
+/* Mobile Navigation */
+.mobile-nav {
+    position: fixed;
+    top: 0;
+    left: -100%;
+    width: 80%;
+    max-width: 300px;
+    height: 100vh;
+    background: white;
+    z-index: 1001;
+    padding: 2rem;
+    box-shadow: 5px 0 15px rgba(0, 0, 0, 0.1);
+    transition: left 0.3s ease;
+    overflow-y: auto;
+}
+
+.mobile-nav.active {
+    left: 0;
+}
+
+.mobile-nav-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    font-size: 1.5rem;
+    color: #4b5563;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.mobile-nav-links {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-top: 2rem;
+}
+
+.mobile-nav-link {
+    text-decoration: none;
+    color: #1f2937;
+    font-size: 1.2rem;
+    font-weight: 600;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    display: none;
+}
+
+.overlay.active {
+    display: block;
+}
+
 @media (max-width: 768px) {
     .nav-menu {
         display: none;
@@ -998,11 +1071,13 @@ body {
     
     .hamburger {
         display: flex;
+        z-index: 1002;
     }
     
     .hero-container {
         grid-template-columns: 1fr;
         text-align: center;
+        padding-top: 2rem;
     }
     
     .hero-content h1 {
@@ -1016,6 +1091,7 @@ body {
     .phone-mockup {
         width: 250px;
         height: 500px;
+        margin-top: 2rem;
     }
     
     .features-grid {
@@ -1051,6 +1127,15 @@ body {
     .dev-actions {
         flex-direction: column;
         align-items: center;
+        gap: 1rem;
+    }
+    
+    .download-options {
+        grid-template-columns: 1fr;
+    }
+    
+    .final-cta h2 {
+        font-size: 2rem;
     }
 }
 
@@ -1068,11 +1153,133 @@ body {
     }
     
     .section-header h2 {
-        font-size: 2rem;
+        font-size: 1.8rem;
     }
     
     .btn {
         padding: 0.8rem 1.5rem;
         font-size: 0.9rem;
+    }
+    
+    .feature-card {
+        padding: 1.5rem;
+    }
+    
+    .feature-icon {
+        width: 50px;
+        height: 50px;
+        font-size: 1.2rem;
+    }
+    
+    .feature-card h3 {
+        font-size: 1.3rem;
+    }
+    
+    .download-option {
+        padding: 1.5rem;
+    }
+    
+    .download-steps {
+        padding-left: 1.2rem;
+    }
+    
+    .step {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+    
+    .step-number {
+        margin-bottom: 0.5rem;
+    }
+    
+    .tools-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .tool-category {
+        padding: 1.2rem;
+    }
+}
+
+/* App Preview and Reminder Button Styles */
+.app-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.app-screenshot {
+    max-width: 200px;
+    height: auto;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border: 1px solid #e1e1e1;
+}
+
+.app-screenshot-caption {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    color: #666;
+}
+
+.reminder-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem;
+}
+
+.reminder-button-container {
+    text-align: center;
+    width: 100%;
+}
+
+.reminder-button-container p {
+    margin-bottom: 0.8rem;
+    font-size: 0.95rem;
+}
+
+/* Add to Calendar Button Customization */
+.atcb-button {
+    background-color: #4a6fe3 !important;
+    color: white !important;
+    border-radius: 8px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 600 !important;
+    padding: 12px 20px !important;
+    border: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    transition: all 0.3s ease !important;
+    box-shadow: 0 4px 12px rgba(74, 111, 227, 0.2) !important;
+}
+
+.atcb-button:hover {
+    background-color: #3a5ed3 !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 15px rgba(74, 111, 227, 0.3) !important;
+}
+
+/* Download option icon for reminder */
+.download-icon.reminder {
+    background-color: #ff9500;
+}
+
+.download-icon.reminder i {
+    color: white;
+}
+
+@media (max-width: 768px) {
+    .app-screenshot {
+        max-width: 150px;
+    }
+    
+    .reminder-button-container {
+        padding: 0 1rem;
     }
 }
