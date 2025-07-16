@@ -109,7 +109,7 @@ class UpcomingMeets extends StatelessWidget {
     final Color typeColor = _getColorForMeetType(meet.type);
     
     // Helper function to get time remaining status with started indicator
-    (String text, bool isStarted) _getTimeRemainingWithStatus(DateTime meetTime) {
+    (String text, bool isStarted) getTimeRemainingWithStatus(DateTime meetTime) {
       final now = DateTime.now();
       final difference = meetTime.difference(now);
       
@@ -149,7 +149,7 @@ class UpcomingMeets extends StatelessWidget {
     }
     
     // Get time status with indicator
-    final (timeText, isStarted) = _getTimeRemainingWithStatus(meet.time);
+    final (timeText, isStarted) = getTimeRemainingWithStatus(meet.time);
     
     return Container(
       width: 200,

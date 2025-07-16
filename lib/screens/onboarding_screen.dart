@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/pages/login_signup/login_page.dart';
 import 'dart:math';
 
@@ -19,34 +21,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   // Using consistent colors from the style guide
   final List<Map<String, dynamic>> _onboardingData = [
     {
-      'title': 'Discover and Join Meets',
-      'description': 'Find interesting meetups happening around you. Connect with people who share your interests.',
+      'title': 'Connect with Your Campus Community',
+      'description': 'Break out of your bubble and discover amazing new people right around you. Join study groups, coffee meetups, and exciting activities with fellow students.',
       'color': const Color(0xFF667eea), // Primary blue from style guide
-      'icon': Icons.explore,
+      'icon': Icons.groups,
     },
     {
-      'title': 'Create Your Own Meets',
-      'description': 'Organize walks, location meetups, activities or attend events together with new friends.',
+      'title': 'Create Memorable Experiences',
+      'description': 'Host study sessions, organize campus adventures, or start that club you\'ve always dreamed about. The power is in your hands. Turn your ideas into reality.',
       'color': const Color(0xFF764ba2), // Purple accent from style guide
-      'icon': Icons.add_location_alt,
+      'icon': Icons.celebration,
     },
     {
-      'title': 'Safe and Secure',
-      'description': 'Your safety is our priority. All users are verified and meets follow our community guidelines.',
+      'title': 'SafeWalk Security System',
+      'description': 'Never walk alone at night again. Our SafeWalk feature provides security-monitored walks with real-time tracking and emergency panic button for your safety.',
       'color': const Color(0xFF667eea), // Primary blue
-      'icon': Icons.shield,
+      'icon': Icons.security,
     },
     {
-      'title': 'Chat with Participants',
-      'description': 'Communicate with other meetup attendees before, during, and after your meetups.',
+      'title': 'Real-Time Communication',
+      'description': 'Stay connected with instant messaging, coordinate plans, and build lasting friendships. Share moments and stay in touch with your new community.',
       'color': const Color(0xFF764ba2), // Purple accent
-      'icon': Icons.chat_bubble,
+      'icon': Icons.forum,
     },
     {
-      'title': 'Ready to Get Started?',
-      'description': 'Join our community today and start making meaningful connections.',
-      'color': const Color(0xFF667eea), // Primary blue
-      'icon': Icons.emoji_people,
+      'title': 'Your Social Life Awaits',
+      'description': 'Join thousands of students already making connections, creating memories, and building their campus community. Your next best friend is just one meet away.',
+      'color': null, // Will be set dynamically from theme
+      'icon': Icons.rocket_launch,
       'isLast': true,
     },
   ];
@@ -86,7 +88,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
       width: _currentPage == index ? 24 : 8,
       decoration: BoxDecoration(
         color: _currentPage == index 
-            ? const Color(0xFF667eea) // Primary blue from style guide
+            ? (_currentPage == _onboardingData.length - 1 
+                ? (Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                   const Color(0xFF667eea))
+                : const Color(0xFF667eea)) // Primary blue from style guide for other pages
             : Colors.grey.shade300, // Neutral color from style guide
         borderRadius: BorderRadius.circular(4),
       ),
@@ -97,16 +102,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     if (_animationController == null) {
       return Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF667eea), // Primary blue
-                Color(0xFF764ba2), // Purple accent
-              ],
-            ),
+        body: AnimatedContainer(
+          duration: const Duration(milliseconds: 800),
+          curve: Curves.easeInOut,
+          decoration: BoxDecoration(
+            gradient: Provider.of<ThemeProvider>(context)
+                    .currentCustomTheme
+                    ?.getLinearGradient('Cards', 'Home Card') ??
+                const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF667eea), // Primary blue
+                    Color(0xFF764ba2), // Purple accent
+                  ],
+                ),
           ),
           child: const Center(
             child: Column(
@@ -123,7 +133,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                 ),
                 SizedBox(height: 16),
                 Text(
-                  "Preparing your journey...",
+                  "Getting your community ready...",
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 16,
@@ -140,20 +150,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     return Scaffold(
       body: AnimatedBuilder(
         animation: _animationController!,
-        builder: (context, child) {
-          return CustomPaint(
-            painter: _OnboardingDotsPainter(_animationController!.value),
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF667eea), // Primary blue
-                    Color(0xFF764ba2), // Purple accent
-                  ],
-                ),
-              ),
+        builder: (context, child) {        return CustomPaint(
+          painter: _OnboardingDotsPainter(_animationController!.value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 800),
+            curve: Curves.easeInOut,
+            decoration: BoxDecoration(
+              gradient: _currentPage == _onboardingData.length - 1
+                  ? (Provider.of<ThemeProvider>(context)
+                          .currentCustomTheme
+                          ?.getLinearGradient('Cards', 'Home Card') ??
+                      const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF667eea), // Primary blue
+                          Color(0xFF764ba2), // Purple accent
+                        ],
+                      ))
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF667eea), // Primary blue
+                        Color(0xFF764ba2), // Purple accent
+                      ],
+                    ),
+            ),
               child: Stack(
                 children: [
                   // Enhanced decorative background elements
@@ -291,10 +314,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                                     itemCount: _onboardingData.length,
                                     itemBuilder: (context, index) {
                                       final data = _onboardingData[index];
+                                      // Use theme colors for the last page
+                                      Color pageColor;
+                                      if (data['isLast'] == true) {
+                                        final themeProvider = Provider.of<ThemeProvider>(context);
+                                        pageColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                                                   const Color(0xFF667eea);
+                                      } else {
+                                        pageColor = data['color'] ?? const Color(0xFF667eea);
+                                      }
+                                      
                                       return OnboardingPage(
                                         title: data['title'],
                                         description: data['description'],
-                                        color: data['color'],
+                                        color: pageColor,
                                         icon: data['icon'],
                                         isLast: data['isLast'] ?? false,
                                         onGetStarted: _goToAuthScreen,
@@ -320,22 +353,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                                       const SizedBox(height: 32),
                                       
                                       // Navigation button
-                                      Container(
+                                      AnimatedContainer(
+                                        duration: const Duration(milliseconds: 800),
+                                        curve: Curves.easeInOut,
                                         width: double.infinity,
                                         height: 52,
                                         decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            begin: Alignment.centerLeft,
-                                            end: Alignment.centerRight,
-                                            colors: [
-                                              Color(0xFF667eea), // Primary blue
-                                              Color(0xFF764ba2), // Purple accent
-                                            ],
-                                          ),
+                                          gradient: _currentPage == _onboardingData.length - 1
+                                              ? (Provider.of<ThemeProvider>(context)
+                                                      .currentCustomTheme
+                                                      ?.getLinearGradient('Cards', 'Home Card') ??
+                                                  const LinearGradient(
+                                                    begin: Alignment.centerLeft,
+                                                    end: Alignment.centerRight,
+                                                    colors: [
+                                                      Color(0xFF667eea), // Primary blue
+                                                      Color(0xFF764ba2), // Purple accent
+                                                    ],
+                                                  ))
+                                              : const LinearGradient(
+                                                  begin: Alignment.centerLeft,
+                                                  end: Alignment.centerRight,
+                                                  colors: [
+                                                    Color(0xFF667eea), // Primary blue
+                                                    Color(0xFF764ba2), // Purple accent
+                                                  ],
+                                                ),
                                           borderRadius: BorderRadius.circular(12),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF667eea).withOpacity(0.3),
+                                              color: (_currentPage == _onboardingData.length - 1
+                                                  ? (Provider.of<ThemeProvider>(context).currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
+                                                     const Color(0xFF667eea))
+                                                  : const Color(0xFF667eea)).withOpacity(0.3),
                                               blurRadius: 15,
                                               offset: const Offset(0, 4),
                                             ),
@@ -360,7 +410,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                                             ),
                                           ),
                                           child: Text(
-                                            _currentPage == _onboardingData.length - 1 ? 'Get Started' : 'Next',
+                                            _currentPage == _onboardingData.length - 1 ? 'Join Your Community' : 'Next',
                                             style: const TextStyle(
                                               fontSize: 16,
                                               fontWeight: FontWeight.w600,
