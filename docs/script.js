@@ -15,6 +15,32 @@ document.addEventListener('DOMContentLoaded', function() {
             navMenu.classList.remove('active');
         });
     });
+
+    // Mobile-friendly download handler
+    const downloadBtn = document.getElementById('download-apk-btn');
+    if (downloadBtn) {
+        downloadBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            // Multiple download options for better mobile compatibility
+            const downloadUrls = [
+                'https://github.com/LordGeeOne/TheMeetApp/releases/download/v1.0.0/TheMeetApp-Android.apk',
+                // Add backup URLs here once you set them up
+                // 'https://your-netlify-url.netlify.app/TheMeetApp.apk',
+                // 'https://drive.google.com/uc?export=download&id=YOUR_FILE_ID'
+            ];
+
+            // Try the first URL
+            window.location.href = downloadUrls[0];
+            
+            // Show a helpful message for mobile users
+            setTimeout(() => {
+                if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+                    alert('If download doesn\'t start, please enable "Install from unknown sources" in your device settings.');
+                }
+            }, 2000);
+        });
+    }
 });
 
 // Smooth scrolling for navigation links
