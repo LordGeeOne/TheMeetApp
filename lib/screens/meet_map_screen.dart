@@ -4,31 +4,19 @@ import 'package:provider/provider.dart' as flutter_provider;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:the_meet_app/models/meet.dart';
+import 'package:the_meet_app/models/chat.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
+import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
-import 'package:the_meet_app/widgets/safewalk_monitor.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:the_meet_app/screens/messages_screens/chat_screen.dart';
+import 'package:the_meet_app/services/service_locator.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/services.dart';
-import 'dart:math' as math;
 
-// Helper class to track marker animation state
-class AnimatedMarkerPosition {
-  final String markerId;
-  LatLng currentPosition;
-  LatLng? targetPosition;
-  AnimationController? animationController;
-  Animation<double>? animation;
-  
-  AnimatedMarkerPosition({
-    required this.markerId, 
-    required this.currentPosition,
-    this.targetPosition,
-  });
-}
+// Helper class removed - simplifying the screen
 
 class MeetMapScreen extends StatefulWidget {
   final Meet meet;
@@ -42,39 +30,29 @@ class MeetMapScreen extends StatefulWidget {
   State<MeetMapScreen> createState() => _MeetMapScreenState();
 }
 
-class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateMixin {
+class _MeetMapScreenState extends State<MeetMapScreen> {
   final Completer<GoogleMapController> _controller = Completer();
   
   // Map configuration
   late CameraPosition _initialCameraPosition;
   final Set<Marker> _markers = {};
-  Map<String, dynamic> _userMarkers = {};
-  
-  // Animation related
-  final Map<String, AnimatedMarkerPosition> _animatedMarkers = {};
-  final Duration _markerAnimationDuration = const Duration(milliseconds: 500);
   
   // Directions
   final Set<Polyline> _polylines = {};
-  List<LatLng> _directionPoints = [];
   
   // States
   bool _isLoading = true;
   bool _directionsLoaded = false;
-  bool _isLiveLocationEnabled = false;
-  bool _isSettingLiveLocation = false;
-  Timer? _locationUpdateTimer;
+  bool _directionsRequested = false;
   String? _apiKey;
-  
-  // User info
-  String _userId = '';
   
   // Location data
   LatLng? _userLocation;
   LatLng? _meetLocation;
   
-  // Supabase client
-  final SupabaseClient _supabase = Supabase.instance.client;
+  // Custom marker icons
+  BitmapDescriptor? _userMarkerIcon;
+  BitmapDescriptor? _meetMarkerIcon;
 
   @override
   void initState() {
@@ -82,23 +60,42 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
     _initializeMapData();
   }
   
+  Future<void> _loadCustomMarkers() async {
+    try {
+      // Load custom marker icons
+      _userMarkerIcon = await BitmapDescriptor.fromAssetImage(
+        const ImageConfiguration(size: Size(64, 64)),
+        'assets/images/user_marker.png',
+      );
+      
+      _meetMarkerIcon = await BitmapDescriptor.fromAssetImage(
+        const ImageConfiguration(size: Size(64, 64)),
+        'assets/images/destination_marker.png',
+      );
+    } catch (e) {
+      print('Error loading custom markers: $e');
+      // Fallback to default markers if custom ones fail to load
+      _userMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue);
+      _meetMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
+    }
+  }
+  
   Future<void> _initializeMapData() async {
     final meetLat = widget.meet.latitude;
     final meetLng = widget.meet.longitude;
     
-    // Set default meet location if coordinates are available
+    // Load custom markers first
+    await _loadCustomMarkers();
+    
+    // Set meet location if coordinates are available
     _meetLocation = (meetLat != 0 && meetLng != 0)
         ? LatLng(meetLat, meetLng)
         : null;
     
-    // Get user ID
-    final authProvider = flutter_provider.Provider.of<AuthProvider>(context, listen: false);
-    _userId = authProvider.user?.uid ?? '';
-    
     // Load the API key
     await _loadApiKey();
     
-    // Initialize map position based on meet location or default to South Africa
+    // Initialize map position based on meet location or default
     _initialCameraPosition = _meetLocation != null
         ? CameraPosition(target: _meetLocation!, zoom: 14.0)
         : const CameraPosition(
@@ -115,7 +112,7 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
         Marker(
           markerId: const MarkerId('meet_location'),
           position: _meetLocation!,
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+          icon: _meetMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
           infoWindow: InfoWindow(
             title: widget.meet.title,
             snippet: widget.meet.location,
@@ -130,7 +127,7 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
         Marker(
           markerId: const MarkerId('user_location'),
           position: _userLocation!,
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          icon: _userMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
           infoWindow: const InfoWindow(
             title: 'Your Location',
           ),
@@ -143,30 +140,36 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
       }
     }
     
-    // Check if live location is already enabled for this meet
-    await _checkLiveLocationStatus();
-    
     setState(() {
       _isLoading = false;
     });
   }
   
-  // Load API key from AndroidManifest metadata
+  // Load API key from AndroidManifest metadata - Cache it statically to avoid repeated loading
+  static String? _cachedApiKey;
+  
   Future<void> _loadApiKey() async {
+    // Return cached key if already loaded
+    if (_cachedApiKey != null) {
+      _apiKey = _cachedApiKey;
+      return;
+    }
+    
     try {
       // Access the Google Maps API key from the platform
       _apiKey = await const MethodChannel('com.themeetapp/google_maps')
           .invokeMethod<String>('getGoogleMapsApiKey');
+      _cachedApiKey = _apiKey; // Cache for future use
     } catch (e) {
-      print('Failed to load API key from platform: $e');
       // Fallback to the hardcoded key in case of failure
       _apiKey = 'AIzaSyAQ17kkP9aDARg3KumcY7teBGK3EB_AVnY';
+      _cachedApiKey = _apiKey; // Cache fallback key too
     }
   }
   
   Future<void> _getUserLocation() async {
     try {
-      // Check location permissions
+      // Check location permissions only once per session
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -199,14 +202,17 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
         return;
       }
 
-      // Get the current position
+      // Get the current position with optimized accuracy for battery saving
       Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+        desiredAccuracy: LocationAccuracy.medium, // Changed from high to medium for battery saving
+        timeLimit: const Duration(seconds: 10), // Add timeout to prevent hanging
       );
 
       if (mounted) {
         setState(() {
           _userLocation = LatLng(position.latitude, position.longitude);
+          // Update the user marker with the new location
+          _updateUserMarker();
         });
       }
     } catch (e) {
@@ -218,22 +224,56 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
     }
   }
   
+  void _updateUserMarker() {
+    if (_userLocation != null) {
+      // Remove existing user marker if it exists
+      _markers.removeWhere((marker) => marker.markerId.value == 'user_location');
+      
+      // Add new user marker with custom icon
+      _markers.add(
+        Marker(
+          markerId: const MarkerId('user_location'),
+          position: _userLocation!,
+          icon: _userMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          infoWindow: const InfoWindow(
+            title: 'Your Location',
+          ),
+        ),
+      );
+    }
+  }
+  
   Future<void> _getDirections() async {
     if (_userLocation == null || _meetLocation == null || _apiKey == null) {
       return;
     }
     
+    // Prevent multiple simultaneous directions requests
+    if (_directionsRequested) {
+      return;
+    }
+    
+    _directionsRequested = true;
+    
     try {
-      // Construct the URL for the Directions API
+      // Construct the URL for the Directions API with optimized parameters
       final directionsUrl = Uri.parse(
         'https://maps.googleapis.com/maps/api/directions/json?'
         'origin=${_userLocation!.latitude},${_userLocation!.longitude}'
         '&destination=${_meetLocation!.latitude},${_meetLocation!.longitude}'
+        '&mode=walking' // Specify walking mode to optimize for campus use
+        '&alternatives=false' // Don't request alternative routes to save API quota
         '&key=$_apiKey'
       );
       
-      // Make the request
-      final response = await http.get(directionsUrl);
+      // Make the request with timeout
+      final response = await http.get(directionsUrl).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw Exception('Directions request timed out');
+        },
+      );
+      
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         
@@ -249,13 +289,13 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
             }
             
             setState(() {
-              _directionPoints = polylineCoordinates;
+              _polylines.clear(); // Clear existing polylines first
               _polylines.add(
                 Polyline(
                   polylineId: const PolylineId('directions'),
-                  color: Colors.blue,
+                  color: Theme.of(context).primaryColor,
                   points: polylineCoordinates,
-                  width: 5,
+                  width: 4,
                 ),
               );
               _directionsLoaded = true;
@@ -281,283 +321,84 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
           SnackBar(content: Text('Error getting directions: $e')),
         );
       }
+    } finally {
+      _directionsRequested = false; // Reset flag regardless of success/failure
     }
   }
   
-  Future<void> _checkLiveLocationStatus() async {
-    try {
-      // TODO: Replace with Supabase implementation
-      // For now, disable live location features
-      setState(() {
-        _isLiveLocationEnabled = false;
-        _userMarkers = {};
-      });
-    } catch (e) {
-      print('Error checking live location status: $e');
-    }
-  }
-  
-  void _toggleLiveLocation() async {
-    if (_userId.isEmpty || _userLocation == null) {
+  Future<void> _navigateToMeetChat() async {
+    if (!mounted) return;
+
+    final authProvider = flutter_provider.Provider.of<AuthProvider>(context, listen: false);
+    final userId = authProvider.user?.uid ?? '';
+    final isParticipant = widget.meet.isParticipant(userId);
+    final isCreator = widget.meet.isCreator(userId);
+    
+    // Only allow access to the chat if the user has joined the meet or is the creator
+    if (!(isParticipant || isCreator)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to enable live location')),
+        const SnackBar(
+          content: Text('Join the meet to access the chat'),
+          backgroundColor: Colors.orange,
+        ),
       );
       return;
     }
-    
-    setState(() {
-      _isSettingLiveLocation = true;
-    });
-    
+
     try {
-      // TODO: Replace with Supabase implementation
-      // For now, just toggle the state locally
-      if (_isLiveLocationEnabled) {
-        // Turn off live location
-        _locationUpdateTimer?.cancel();
-        _locationUpdateTimer = null;
-      } else {
-        // Turn on live location
-        _startLocationUpdates();
+      String chatId = widget.meet.chatId;
+      
+      // Create chat object with current meet participant data
+      final currentChat = Chat(
+        id: chatId,
+        meetId: widget.meet.id,
+        meetTitle: widget.meet.title,
+        meetType: widget.meet.type,
+        participantIds: widget.meet.participantIds,
+        lastMessage: '',
+        lastMessageTime: DateTime.now(),
+        unreadCount: 0,
+      );
+      
+      // Update the persistent storage with current participant information
+      try {
+        if (ServiceLocator.isInitialized) {
+          // Update the chat with current participant data in local storage
+          await persistentChatService.updateMeetChatParticipants(chatId, currentChat);
+          // Also refresh from server to ensure we have the latest data
+          await persistentChatService.refreshChatParticipants(chatId, widget.meet.id);
+        }
+      } catch (e) {
+        print('Warning: Could not update chat participants in storage: $e');
+        // Continue anyway - this is just a sync optimization
       }
       
-      setState(() {
-        _isLiveLocationEnabled = !_isLiveLocationEnabled;
-      });
-      
+      if (mounted) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChatDetailScreen(
+              chatId: chatId,
+              chat: currentChat,
+            ),
+          ),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error updating live location: $e')),
-      );
-    } finally {
-      setState(() {
-        _isSettingLiveLocation = false;
-      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error accessing chat: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
-  
-  void _startLocationUpdates() {
-    // Update location every 10 seconds
-    _locationUpdateTimer = Timer.periodic(const Duration(seconds: 10), (timer) async {
-      if (!_isLiveLocationEnabled || _userId.isEmpty) {
-        timer.cancel();
-        return;
-      }
-      
-      try {
-        // Get updated location
-        Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-        );
-        
-        // TODO: Replace with Supabase implementation
-        // For now, just update local state
-        
-        final newLocation = LatLng(position.latitude, position.longitude);
-        setState(() {
-          _userLocation = newLocation;
-          
-          // Animate the user's own marker using the same animation system
-          _animateMarkerToLocation(
-            'user_location',
-            newLocation,
-            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-            title: 'Your Location',
-          );
-        });
-        
-      } catch (e) {
-        print('Error updating location: $e');
-      }
-    });
-  }
-  
   
   @override
   void dispose() {
-    // Dispose all animation controllers
-    for (final animatedMarker in _animatedMarkers.values) {
-      animatedMarker.animationController?.dispose();
-    }
-    _locationUpdateTimer?.cancel();
     super.dispose();
-  }
-  
-  // Create or update an animated marker
-  void _animateMarkerToLocation(
-    String markerId, 
-    LatLng targetLocation, 
-    BitmapDescriptor icon,
-    {String? title, String? snippet}
-  ) {
-    // If the marker doesn't exist in our tracking system yet, create it
-    if (!_animatedMarkers.containsKey(markerId)) {
-      _animatedMarkers[markerId] = AnimatedMarkerPosition(
-        markerId: markerId,
-        currentPosition: targetLocation,
-      );
-      
-      // Add the marker at its initial position
-      _markers.add(Marker(
-        markerId: MarkerId(markerId),
-        position: targetLocation,
-        icon: icon,
-        infoWindow: InfoWindow(
-          title: title ?? '',
-          snippet: snippet,
-        ),
-      ));
-      
-      setState(() {});
-      return;
-    }
-    
-    final animatedMarker = _animatedMarkers[markerId]!;
-    
-    // If there's an ongoing animation, stop it
-    if (animatedMarker.animationController != null && 
-        animatedMarker.animationController!.isAnimating) {
-      animatedMarker.animationController!.stop();
-    }
-    
-    // Create a new controller for this animation
-    animatedMarker.animationController?.dispose();
-    animatedMarker.animationController = AnimationController(
-      duration: _markerAnimationDuration,
-      vsync: this,
-    );
-    
-    // Store the start and target positions
-    final startPosition = animatedMarker.currentPosition;
-    animatedMarker.targetPosition = targetLocation;
-    
-    // Create a Tween animation
-    animatedMarker.animation = CurvedAnimation(
-      parent: animatedMarker.animationController!,
-      curve: Curves.easeInOut,
-    );
-    
-    // Listen for animation updates
-    animatedMarker.animationController!.addListener(() {
-      if (!mounted) return;
-      
-      final animationValue = animatedMarker.animation!.value;
-      
-      // Interpolate between start and target positions
-      final lat = startPosition.latitude + 
-          (targetLocation.latitude - startPosition.latitude) * animationValue;
-      final lng = startPosition.longitude + 
-          (targetLocation.longitude - startPosition.longitude) * animationValue;
-      
-      final newPosition = LatLng(lat, lng);
-      
-      // Update current position
-      animatedMarker.currentPosition = newPosition;
-      
-      // Update the actual marker on the map
-      setState(() {
-        _markers.removeWhere((m) => m.markerId.value == markerId);
-        _markers.add(Marker(
-          markerId: MarkerId(markerId),
-          position: newPosition,
-          icon: icon,
-          infoWindow: InfoWindow(
-            title: title ?? '',
-            snippet: snippet,
-          ),
-        ));
-      });
-    });
-    
-    // When animation completes, update the final position
-    animatedMarker.animationController!.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        animatedMarker.currentPosition = targetLocation;
-        animatedMarker.targetPosition = null;
-      }
-    });
-    
-    // Start the animation
-    animatedMarker.animationController!.forward();
-  }
-
-  // Automatically adjust camera to show all users
-  Future<void> _adjustCameraToShowAllUsers() async {
-    if (_userMarkers.isEmpty) return;
-    
-    try {
-      // Collect all user locations to create bounds
-      List<LatLng> userLocations = [];
-      
-      // Add meet location if available
-      if (_meetLocation != null) {
-        userLocations.add(_meetLocation!);
-      }
-      
-      // Add current user's location if available
-      if (_userLocation != null) {
-        userLocations.add(_userLocation!);
-      }
-      
-      // Add all other users' locations
-      for (var entry in _userMarkers.entries) {
-        // Skip the current user as we've already added their position
-        if (entry.key == _userId) continue;
-        
-        final userData = entry.value as Map<String, dynamic>;
-        final lat = userData['latitude'] as double?;
-        final lng = userData['longitude'] as double?;
-        
-        if (lat != null && lng != null) {
-          userLocations.add(LatLng(lat, lng));
-        }
-      }
-      
-      // Proceed if we have at least 2 locations to create bounds
-      if (userLocations.length >= 2) {
-        // Calculate the bounds that include all user locations
-        double minLat = double.infinity;
-        double maxLat = -double.infinity;
-        double minLng = double.infinity;
-        double maxLng = -double.infinity;
-        
-        for (var location in userLocations) {
-          minLat = math.min(minLat, location.latitude);
-          maxLat = math.max(maxLat, location.latitude);
-          minLng = math.min(minLng, location.longitude);
-          maxLng = math.max(maxLng, location.longitude);
-        }
-        
-        // Create LatLngBounds from the calculated boundaries
-        final bounds = LatLngBounds(
-          southwest: LatLng(minLat, minLng),
-          northeast: LatLng(maxLat, maxLng),
-        );
-        
-        // Get controller and move camera to show all markers
-        final controller = await _controller.future;
-        
-        // Calculate padding based on how close users are to each other
-        // When users are closer together, we add more padding for better visibility
-        // We calculate the distance between the furthest points to determine zoom level
-        double latDist = maxLat - minLat;
-        double lngDist = maxLng - minLng;
-        
-        // The smaller the distance, the more padding we need relatively speaking
-        double distanceRatio = math.max(latDist, lngDist);
-        
-        // Adjust padding based on distance - closer = more padding for better visibility
-        double padding = distanceRatio < 0.001 ? 150 : // Very close
-                        distanceRatio < 0.005 ? 120 : // Close
-                        distanceRatio < 0.01 ? 100 :  // Moderate distance
-                        80;                           // Far apart
-        
-        // Use animated camera to smoothly move to the new position
-        controller.animateCamera(CameraUpdate.newLatLngBounds(bounds, padding));
-      }
-    } catch (e) {
-      print('Error adjusting camera view: $e');
-    }
   }
   @override
   Widget build(BuildContext context) {
@@ -578,9 +419,7 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
         break;
     }
     
-    return SafeWalkMonitor(
-      meet: widget.meet,
-      child: Scaffold(
+    return Scaffold(
       appBar: ConsistentAppBar(
         title: widget.meet.title,
         backgroundColor: typeColor,
@@ -595,186 +434,379 @@ class _MeetMapScreenState extends State<MeetMapScreen> with TickerProviderStateM
               initialCameraPosition: _initialCameraPosition,
               markers: _markers,
               polylines: _polylines,
-              myLocationEnabled: true,
+              myLocationEnabled: false,
               myLocationButtonEnabled: false,
               zoomControlsEnabled: false,
-              mapToolbarEnabled: true,
-              compassEnabled: true,
+              mapToolbarEnabled: false,
+              compassEnabled: false,
+              rotateGesturesEnabled: false,
+              tiltGesturesEnabled: false,
+              buildingsEnabled: false,
+              trafficEnabled: false,
+              mapType: MapType.normal,
               onMapCreated: (GoogleMapController controller) {
                 _controller.complete(controller);
+                // Apply custom map style to remove POIs and create a clean, professional look
+                controller.setMapStyle('''
+                [
+                  {
+                    "featureType": "poi",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.business",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.park",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.place_of_worship",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.school",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.medical",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.government",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.attraction",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "poi.sports_complex",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "transit",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "transit.station",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "administrative.land_parcel",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "administrative.neighborhood",
+                    "stylers": [
+                      {
+                        "visibility": "off"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "road",
+                    "elementType": "labels.text",
+                    "stylers": [
+                      {
+                        "color": "#666666"
+                      },
+                      {
+                        "weight": 0.5
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "road",
+                    "elementType": "geometry",
+                    "stylers": [
+                      {
+                        "color": "#ffffff"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "road.highway",
+                    "elementType": "geometry",
+                    "stylers": [
+                      {
+                        "color": "#f5f5f5"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "road.arterial",
+                    "elementType": "geometry",
+                    "stylers": [
+                      {
+                        "color": "#ffffff"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "landscape",
+                    "stylers": [
+                      {
+                        "color": "#f8f8f8"
+                      }
+                    ]
+                  },
+                  {
+                    "featureType": "water",
+                    "stylers": [
+                      {
+                        "color": "#e1f2ff"
+                      }
+                    ]
+                  }
+                ]
+                ''');
               },
             ),
             
-          // Floating buttons panel at the bottom
+          // Full-width bottom modal to hide Google branding
           Positioned(
-            bottom: 16,
-            left: 16,
-            right: 16,
-            child: Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(20),
+                  topRight: Radius.circular(20),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 10,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Meet name and location
+                    // Handle bar
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).dividerColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    
+                    // Meet information
                     Text(
                       widget.meet.title,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     Text(
                       widget.meet.location,
                       style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
+                        fontSize: 16,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 20),
                     
+                    // Action buttons row
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Display count of users sharing location
-                        if (_userMarkers.isNotEmpty)
-                          Text(
-                            '${_userMarkers.length} ${_userMarkers.length == 1 ? 'person' : 'people'} sharing location',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[700],
-                            ),
-                          ),
-                          
-                        // Live location toggle
-                        Row(
-                          children: [
-                            Text(
-                              'Live Location',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: _isLiveLocationEnabled ? typeColor : Colors.grey[700],
+                        // Recenter button
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              if (_userLocation != null) {
+                                final controller = await _controller.future;
+                                controller.animateCamera(CameraUpdate.newLatLngZoom(
+                                  _userLocation!,
+                                  15,
+                                ));
+                              } else {
+                                await _getUserLocation();
+                                if (_userLocation != null) {
+                                  final controller = await _controller.future;
+                                  controller.animateCamera(CameraUpdate.newLatLngZoom(
+                                    _userLocation!,
+                                    15,
+                                  ));
+                                  // Trigger directions if we have both locations
+                                  if (_meetLocation != null && !_directionsLoaded) {
+                                    await _getDirections();
+                                  }
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.my_location, size: 20),
+                            label: const Text('My Location'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                              foregroundColor: Theme.of(context).primaryColor,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            _isSettingLiveLocation
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        
+                        // Directions button
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: _directionsLoaded 
+                              ? () async {
+                                  // Zoom to fit both markers in view
+                                  if (_userLocation != null && _meetLocation != null) {
+                                    final controller = await _controller.future;
+                                    
+                                    final bounds = LatLngBounds(
+                                      southwest: LatLng(
+                                        _userLocation!.latitude < _meetLocation!.latitude 
+                                            ? _userLocation!.latitude 
+                                            : _meetLocation!.latitude,
+                                        _userLocation!.longitude < _meetLocation!.longitude 
+                                            ? _userLocation!.longitude 
+                                            : _meetLocation!.longitude,
+                                      ),
+                                      northeast: LatLng(
+                                        _userLocation!.latitude > _meetLocation!.latitude 
+                                            ? _userLocation!.latitude 
+                                            : _meetLocation!.latitude,
+                                        _userLocation!.longitude > _meetLocation!.longitude 
+                                            ? _userLocation!.longitude 
+                                            : _meetLocation!.longitude,
+                                      ),
+                                    );
+                                    
+                                    controller.animateCamera(CameraUpdate.newLatLngBounds(
+                                      bounds,
+                                      70,
+                                    ));
+                                  }
+                                } 
+                              : _directionsRequested 
+                                ? null
+                                : () async {
+                                    await _getDirections();
+                                  },
+                            icon: _directionsRequested 
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
-                              : Switch(
-                                  value: _isLiveLocationEnabled,
-                                  activeColor: typeColor,
-                                  onChanged: (value) => _toggleLiveLocation(),
+                              : Icon(
+                                  Icons.directions,
+                                  size: 20,
+                                  color: _directionsLoaded ? Colors.white : typeColor,
                                 ),
-                          ],
+                            label: Text(_directionsLoaded ? 'View Route' : 'Get Directions'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _directionsLoaded ? Theme.of(context).primaryColor : typeColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        
+                        // Chat button
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _navigateToMeetChat(),
+                            icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                            label: const Text('Chat'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Theme.of(context).primaryColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
+                    
+                    // Add some bottom padding to ensure full coverage
+                    SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
                   ],
                 ),
               ),
             ),
           ),
-          
-          // Recenter and directions buttons
-          Positioned(
-            bottom: 96,
-            right: 16,
-            child: Column(
-              children: [
-                // Recenter button
-                FloatingActionButton(
-                  heroTag: 'recenterBtn',
-                  onPressed: () async {
-                    if (_userLocation != null) {
-                      final controller = await _controller.future;
-                      controller.animateCamera(CameraUpdate.newLatLngZoom(
-                        _userLocation!,
-                        15,
-                      ));
-                    } else {
-                      await _getUserLocation();
-                      if (_userLocation != null) {
-                        final controller = await _controller.future;
-                        controller.animateCamera(CameraUpdate.newLatLngZoom(
-                          _userLocation!,
-                          15,
-                        ));
-                      }
-                    }
-                  },
-                  backgroundColor: Colors.white,
-                  mini: true,
-                  child: const Icon(Icons.my_location, color: Colors.blue),
-                ),
-                const SizedBox(height: 8),
-                // Directions button
-                FloatingActionButton(
-                  heroTag: 'directionsBtn',
-                  onPressed: _directionsLoaded 
-                    ? () async {
-                        // Zoom to fit both markers in view
-                        if (_userLocation != null && _meetLocation != null) {
-                          final controller = await _controller.future;
-                          
-                          final bounds = LatLngBounds(
-                            southwest: LatLng(
-                              _userLocation!.latitude < _meetLocation!.latitude 
-                                  ? _userLocation!.latitude 
-                                  : _meetLocation!.latitude,
-                              _userLocation!.longitude < _meetLocation!.longitude 
-                                  ? _userLocation!.longitude 
-                                  : _meetLocation!.longitude,
-                            ),
-                            northeast: LatLng(
-                              _userLocation!.latitude > _meetLocation!.latitude 
-                                  ? _userLocation!.latitude 
-                                  : _meetLocation!.latitude,
-                              _userLocation!.longitude > _meetLocation!.longitude 
-                                  ? _userLocation!.longitude 
-                                  : _meetLocation!.longitude,
-                            ),
-                          );
-                          
-                          controller.animateCamera(CameraUpdate.newLatLngBounds(
-                            bounds,
-                            70, // padding
-                          ));
-                        }
-                      } 
-                    : () async {
-                        await _getDirections();
-                      },
-                  backgroundColor: Colors.white,
-                  mini: true,
-                  child: Icon(
-                    Icons.directions,
-                    color: _directionsLoaded ? Colors.green : typeColor,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // Adjust camera to show all users button
-                FloatingActionButton(
-                  heroTag: 'adjustCameraBtn',
-                  onPressed: _adjustCameraToShowAllUsers,
-                  backgroundColor: Colors.white,
-                  mini: true,
-                  child: const Icon(Icons.group, color: Colors.purple),                ),
-              ],
-            ),
-          ),
         ],
       ),
-    ),
     );
   }
 }

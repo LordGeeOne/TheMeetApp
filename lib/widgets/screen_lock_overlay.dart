@@ -163,7 +163,6 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     //     }
     //   }
     // });
-    print('SafeWalk monitoring is stubbed');
     
     // Show hint briefly when screen first appears
     Future.delayed(const Duration(milliseconds: 500), () {

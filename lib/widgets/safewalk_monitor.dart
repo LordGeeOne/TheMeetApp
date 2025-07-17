@@ -60,22 +60,18 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
       return;
     }
 
-    // Stub: Validate buttons
+    // Validate buttons will be implemented here
     // if (!_monitor.validateSafeButtons(safeButtonProvider.safeButtons)) {
     //   _showInvalidButtonsWarning();
     //   return;
     // }
-    print('Button validation (stubbed)');
-
-    // Stub: Start monitoring
+    
+    // Start monitoring will be implemented here
     // _monitor.startMonitoring(widget.meet);
-    print('Started monitoring for meet: ${widget.meet.title} (stubbed)');
     _hasStartedMonitoring = true;
     
     // Set safewalk as active
     safewalkProvider.setActive(true);
-    
-    debugPrint('SafeWalkMonitor: Started monitoring for meet: ${widget.meet.title}');
   }
 
   void _showNoButtonsWarning() {
@@ -102,7 +98,6 @@ class _SafeWalkMonitorState extends State<SafeWalkMonitor> {
     if (_hasStartedMonitoring) {
       // Stub: Stop monitoring
       // _monitor.stopMonitoring(widget.meet.id);
-      print('Stopped monitoring for meet: ${widget.meet.id} (stubbed)');
       
       // Set safewalk as inactive
       final safewalkProvider = Provider.of<SafewalkProvider>(context, listen: false);

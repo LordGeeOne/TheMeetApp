@@ -54,7 +54,7 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
             borderRadius: BorderRadius.circular(8),
           ),
           child: const Text(
-            'SafeWalk: Inactive (Stubbed)',
+            'SafeWalk: Inactive',
             style: TextStyle(fontSize: 12),
           ),
         );

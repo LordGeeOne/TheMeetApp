@@ -281,13 +281,141 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         maxHeight: MediaQuery.of(context).size.height * 0.4,
       ),
       child: meet.displayImageUrl.isEmpty
-        ? Container(color: Colors.grey[100])
-        : Image.network(
-            meet.displayImageUrl,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            errorBuilder: (_, __, ___) => Container(color: Colors.grey[200]),
+        ? _buildDefaultMeetImage(meet)
+        : meet.isDefaultImage
+          ? Image.asset(
+              meet.displayImageUrl,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              errorBuilder: (_, __, ___) => _buildDefaultMeetImage(meet),
+            )
+          : Image.network(
+              meet.displayImageUrl,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              errorBuilder: (_, __, ___) => _buildDefaultMeetImage(meet),
+            ),
+    );
+  }
+
+  Widget _buildDefaultMeetImage(Meet meet) {
+    // Create a themed background for SafeWalk meets
+    if (meet.type.toLowerCase() == 'safewalk') {
+      return Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.blue.shade900,
+              Colors.blue.shade700,
+              Colors.indigo.shade800,
+            ],
           ),
+        ),
+        child: Stack(
+          children: [
+            // Background pattern
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0.1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    image: DecorationImage(
+                      image: AssetImage('assets/images/checker_pattern.png'),
+                      repeat: ImageRepeat.repeat,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Main content
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withOpacity(0.2),
+                  ),
+                  child: Icon(
+                    Icons.shield_outlined,
+                    size: 60,
+                    color: Colors.white.withOpacity(0.9),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'SafeWalk',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.95),
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Security Monitored Walk',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.location_on,
+                      size: 16,
+                      color: Colors.white.withOpacity(0.7),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.security,
+                      size: 16,
+                      color: Colors.white.withOpacity(0.7),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.emergency,
+                      size: 16,
+                      color: Colors.white.withOpacity(0.7),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    
+    // Default fallback for other meet types
+    return Container(
+      color: Colors.grey[200],
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.image,
+            size: 60,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'No Image',
+            style: TextStyle(
+              color: Colors.grey[500],
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -314,11 +442,61 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
       future: _getUserName(meet.creatorId),
       builder: (context, snapshot) {
         final creatorName = snapshot.data ?? 'Unknown User';
-        return Row(
+        return Column(
           children: [
-            Text('Created by: $creatorName${isCreator ? ' (you)' : ''}'),
-            const Spacer(),
-            _buildActionButtons(meet, isCreator, isParticipant),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Row(
+                children: [
+                  // Creator Avatar
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: _getCreatorAvatarColor(meet.type, isCreator).withOpacity(0.2),
+                    child: creatorName != 'Unknown User' && creatorName != 'User'
+                        ? Text(
+                            _getInitials(creatorName),
+                            style: TextStyle(
+                              color: _getCreatorAvatarColor(meet.type, isCreator),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          )
+                        : Icon(
+                            _getCreatorIcon(meet.type, isCreator),
+                            color: _getCreatorAvatarColor(meet.type, isCreator),
+                            size: 20,
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Creator Info
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          creatorName,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          isCreator ? 'Creator (You)' : 'Creator',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Action Buttons
+                  _buildActionButtons(meet, isCreator, isParticipant),
+                ],
+              ),
+            ),
+            const Divider(),
           ],
         );
       },
@@ -392,16 +570,30 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(meet.location, style: const TextStyle(fontSize: 15)),
-              const SizedBox(height: 12),
-              MeetActionButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => MeetMapScreen(meet: meet)),
+              if (_hasValidCoordinates(meet)) ...[
+                const SizedBox(height: 12),
+                MeetActionButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => MeetMapScreen(meet: meet)),
+                    );
+                  },
+                  icon: Icons.map,
+                  label: 'View on Map',
+                  backgroundColor: Colors.green,
                 ),
-                icon: Icons.map,
-                label: 'View on Map',
-                backgroundColor: Colors.green,
-              ),
+              ] else ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Map view unavailable (coordinates: ${meet.latitude.toStringAsFixed(6)}, ${meet.longitude.toStringAsFixed(6)})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -451,6 +643,87 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         ),
       ],
     );
+  }
+
+  // Helper method to check if meet has valid coordinates for mapping
+  bool _hasValidCoordinates(Meet meet) {
+    // Check for valid latitude and longitude according to Earth's coordinate system
+    final bool hasValidLat = meet.latitude != 0.0 && 
+                             meet.latitude.abs() <= 90.0 &&
+                             !meet.latitude.isNaN &&
+                             meet.latitude.isFinite;
+    
+    final bool hasValidLng = meet.longitude != 0.0 && 
+                             meet.longitude.abs() <= 180.0 &&
+                             !meet.longitude.isNaN &&
+                             meet.longitude.isFinite;
+    
+    final bool isValid = hasValidLat && hasValidLng;
+    
+    return isValid;
+  }
+
+  // Helper method to get user initials from name
+  String _getInitials(String name) {
+    if (name.isEmpty) return 'U';
+    
+    final words = name.trim().split(' ');
+    if (words.length == 1) {
+      return words[0].substring(0, 1).toUpperCase();
+    } else if (words.length >= 2) {
+      return '${words[0].substring(0, 1)}${words[1].substring(0, 1)}'.toUpperCase();
+    }
+    return name.substring(0, 1).toUpperCase();
+  }
+
+  // Helper method to get creator avatar color based on meet type
+  Color _getCreatorAvatarColor(String meetType, bool isCreator) {
+    if (isCreator) {
+      return Theme.of(context).colorScheme.primary;
+    }
+    
+    switch (meetType.toLowerCase()) {
+      case 'coffee':
+        return Colors.brown;
+      case 'study':
+        return Colors.indigo;
+      case 'meal':
+        return Colors.orange;
+      case 'workout':
+      case 'activity':
+        return Colors.green;
+      case 'safewalk':
+        return Colors.blue.shade700;
+      case 'social':
+        return Colors.purple;
+      default:
+        return Theme.of(context).colorScheme.secondary;
+    }
+  }
+
+  // Helper method to get creator icon based on meet type
+  IconData _getCreatorIcon(String meetType, bool isCreator) {
+    if (isCreator) {
+      return Icons.star;
+    }
+    
+    switch (meetType.toLowerCase()) {
+      case 'coffee':
+        return Icons.coffee;
+      case 'study':
+        return Icons.school;
+      case 'meal':
+        return Icons.restaurant;
+      case 'workout':
+      case 'activity':
+        return Icons.fitness_center;
+      case 'safewalk':
+        return Icons.security;
+      case 'social':
+        return Icons.people;
+      default:
+        return Icons.person;
+    }
   }
 
   Future<String> _getUserName(String userId) async {

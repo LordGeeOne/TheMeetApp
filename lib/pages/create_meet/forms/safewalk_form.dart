@@ -630,8 +630,8 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
             description: _description.isEmpty ? 'Campus SafeWalk route' : _description,
             time: meetDateTime,
             location: 'From $_startLocation to $_endLocation',
-            latitude: -26.1086,
-            longitude: 28.0567,
+            latitude: 0.0,
+            longitude: 0.0,
             maxParticipants: _maxParticipants,
             creatorId: userId,
           );
@@ -667,8 +667,8 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
         maxParticipants: _maxParticipants,
         participantIds: [userId],
         creatorId: userId,
-        latitude: -26.1086,
-        longitude: 28.0567,
+        latitude: 0.0,
+        longitude: 0.0,
         location: 'From $_startLocation to $_endLocation',
         imageUrl: '', // Required but not used for SafeWalk
       );

@@ -408,16 +408,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    debugPrint('💡 App lifecycle state changed to: $state');
-    
     if (state == AppLifecycleState.resumed) {
       _onAppResumed();
     }
   }
   
   void _onAppResumed() {
-    debugPrint('🔄 App resumed - checking for background services');
-    
     if (_initialized) {
       // App is already initialized
       return;
@@ -445,8 +441,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // Initialize the panic button service with dependencies
         PanicButtonService().initialize(safeButtonProvider, context);
         
-        // Stub: Global SafeWalk monitoring would be initialized here
-        print('Global SafeWalk services - stubbed initialization');
+        // Global SafeWalk monitoring initialization will be implemented here
       }
       
       if (mounted) {

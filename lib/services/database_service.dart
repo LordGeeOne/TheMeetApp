@@ -60,8 +60,6 @@ class DatabaseService {
       return [];
     } else {
       try {
-        print('Fetching available meets...'); // Debug print
-        
         // Check and update any overdue meets
         await _checkAndUpdateOverdueMeets();
         
@@ -88,8 +86,6 @@ class DatabaseService {
       return [];
     } else {
       try {
-        print('Fetching all meets...'); // Debug print
-        
         // Check and update any overdue meets
         await _checkAndUpdateOverdueMeets();
         

@@ -242,7 +242,12 @@ class Meet {
   String get displayImageUrl {
     // If imageUrl is empty or refers to a default cover, return the local asset path
     if (imageUrl == 'default_cover' || imageUrl.isEmpty || imageUrl.contains('default2.jpg')) {
-      // Using a local asset instead of a remote URL
+      // Return SafeWalk-specific image for SafeWalk meets, fallback to default if not available
+      if (type.toLowerCase() == 'safewalk') {
+        // For now, use the default image but this can be changed to a specific SafeWalk image
+        return 'assets/images/meet_images/default.jpg';
+      }
+      // Using a local asset instead of a remote URL for other meets
       return 'assets/images/meet_images/default.jpg';
     }
     return imageUrl;
