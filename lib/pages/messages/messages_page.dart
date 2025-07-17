@@ -8,6 +8,10 @@ import 'package:the_meet_app/screens/messages_screens/direct_messages_screen.dar
 import 'package:the_meet_app/screens/messages_screens/chat_screen.dart';
 import 'package:the_meet_app/widgets/messages_screen_widgets/messages_art_card.dart';
 
+/// Optimized Messages Screen with consolidated chat functionality
+/// This screen provides access to both meet chats and direct messages
+/// with enhanced features like reactions, caching, and real-time updates
+
 class MessagesScreen extends StatefulWidget {
   final String? initialMeetId;
   final String? initialChatId;
@@ -67,21 +71,55 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
   }
 
   void _loadInitialData() async {
+    // Ensure ServiceLocator is initialized before accessing streams
+    int retryCount = 0;
+    const maxRetries = 3;
+    
+    while (!ServiceLocator.isInitialized && retryCount < maxRetries) {
+      print('ServiceLocator not ready (attempt ${retryCount + 1}/$maxRetries), waiting for initialization...');
+      await Future.delayed(Duration(milliseconds: 500 * (retryCount + 1))); // Exponential backoff
+      retryCount++;
+    }
+    
+    if (!ServiceLocator.isInitialized) {
+      print('ServiceLocator failed to initialize after $maxRetries attempts');
+      // Don't retry infinitely - might be a bigger issue
+      return;
+    }
+
     final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1';
     
-    // Set up real-time streams
-    _meetChatsStream = chatService.getMeetChatsStream(userId);
-    _directMessagesStream = chatService.getDirectMessagesStream(userId);
-    
-    // Load initial cached data quickly
-    await _loadMessages();
-    _checkForInitialMeetChat();
+    try {
+      print('ServiceLocator ready, setting up streams...');
+      // Set up real-time streams
+      _meetChatsStream = chatService.getMeetChatsStream(userId);
+      _directMessagesStream = chatService.getDirectMessagesStream(userId);
+      
+      // Load initial cached data quickly
+      await _loadMessages();
+      _checkForInitialMeetChat();
+      print('Initial data loading completed successfully');
+    } catch (e) {
+      print('Error in _loadInitialData: $e');
+      if (e.toString().contains('LateInitializationError') && retryCount < maxRetries) {
+        // One final retry after delay
+        print('Final retry attempt in 2 seconds...');
+        await Future.delayed(const Duration(seconds: 2));
+        if (mounted && ServiceLocator.isInitialized) {
+          _loadInitialData();
+        }
+      }
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _loadMessages();
+    // Only load messages if we don't have any cached data yet
+    // The streams will handle real-time updates automatically
+    if (_meetChats.isEmpty && _directMessages.isEmpty) {
+      _loadMessages();
+    }
   }
 
   @override
@@ -97,18 +135,40 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _loadMessages();
+      // Only refresh if app was in background for a while
+      // The streams will handle most real-time updates automatically
+      // This is just a safety net for cases where the app was backgrounded
+      Future.delayed(const Duration(seconds: 1), () {
+        if (mounted && ServiceLocator.isInitialized) {
+          _loadMessages();
+        }
+      });
     }
   }
 
   void _handleTabChange() {
-    if (_tabController.indexIsChanging) {
-      _loadMessages();
+    // Don't reload messages on tab change - streams handle real-time updates
+    // Just trigger a state update if needed
+    if (_tabController.indexIsChanging && mounted) {
+      setState(() {
+        // This will update the UI without reloading data from server
+      });
     }
   }
 
   Future<void> _loadMessages() async {
     try {
+      // Ensure ServiceLocator is initialized
+      if (!ServiceLocator.isInitialized) {
+        print('ServiceLocator not yet initialized, waiting...');
+        // Wait a bit and retry
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (!ServiceLocator.isInitialized) {
+          print('ServiceLocator still not initialized, skipping message load');
+          return;
+        }
+      }
+      
       final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1';
       final meetChats = await chatService.getMeetChats(userId);
       final directMessages = await chatService.getDirectMessages(userId);
@@ -119,6 +179,14 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
       });
     } catch (e) {
       print('Error loading messages: $e');
+      // If initialization error, try again after a delay
+      if (e.toString().contains('LateInitializationError')) {
+        print('Retrying message load in 1 second...');
+        await Future.delayed(const Duration(seconds: 1));
+        if (mounted) {
+          _loadMessages();
+        }
+      }
     }
   }
 
@@ -327,8 +395,9 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                             print('Meet chats stream error: ${snapshot.error}');
                             meetChats = _meetChats;
                           } else {
-                            // Show loading when waiting for data
-                            isLoading = snapshot.connectionState == ConnectionState.waiting;
+                            // Only show loading when we have no cached data at all
+                            // If we have cached data (_meetChats), show it immediately
+                            isLoading = snapshot.connectionState == ConnectionState.waiting && _meetChats.isEmpty;
                             meetChats = _meetChats;
                           }
                           
@@ -360,8 +429,9 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                             print('Direct messages stream error: ${snapshot.error}');
                             directMessages = _directMessages;
                           } else {
-                            // Show loading when waiting for data
-                            isLoading = snapshot.connectionState == ConnectionState.waiting;
+                            // Only show loading when we have no cached data at all
+                            // If we have cached data (_directMessages), show it immediately
+                            isLoading = snapshot.connectionState == ConnectionState.waiting && _directMessages.isEmpty;
                             directMessages = _directMessages;
                           }
                           

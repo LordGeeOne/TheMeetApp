@@ -16,6 +16,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/meet_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../services/user_cache_service.dart';
+import '../../services/service_locator.dart';
 import '../../widgets/meet_detail_page_widgets/delete_meet_dialog.dart';
 
 class MessagesScreen extends StatelessWidget {
@@ -539,6 +540,19 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
       await meetProvider.addUserToLeftField(meet.id, userId);
       await meetProvider.leaveMeet(meet.id, userId);
+      
+      // Remove the chat from local storage when user leaves meet
+      // This is the WhatsApp-style behavior - chats persist until you leave
+      try {
+        if (ServiceLocator.isInitialized && meet.chatId.isNotEmpty) {
+          await persistentChatService.removeChatForUser(meet.chatId, userId);
+          print('Removed chat ${meet.chatId} from local storage (user left meet)');
+        }
+      } catch (e) {
+        print('Warning: Could not remove chat from local storage: $e');
+        // Don't fail the leave operation if chat removal fails
+      }
+      
       final updatedMeet = await meetProvider.fetchMeetById(meet.id);
       print('After leave - Meet participant IDs: ${updatedMeet?.participantIds}');
       if (mounted && updatedMeet != null) {
@@ -569,22 +583,39 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     try {
       String chatId = meet.chatId;
       
+      // Create chat object with current meet participant data
+      final currentChat = Chat(
+        id: chatId,
+        meetId: meet.id,
+        meetTitle: meet.title,
+        meetType: meet.type,
+        participantIds: meet.participantIds, // Use current meet participants
+        lastMessage: '',
+        lastMessageTime: DateTime.now(),
+        unreadCount: 0,
+      );
+      
+      // Update the persistent storage with current participant information
+      // This ensures the cached data stays synchronized with meet changes
+      try {
+        if (ServiceLocator.isInitialized) {
+          // Update the chat with current participant data in local storage
+          await persistentChatService.updateMeetChatParticipants(chatId, currentChat);
+          // Also refresh from server to ensure we have the latest data
+          await persistentChatService.refreshChatParticipants(chatId, meet.id);
+        }
+      } catch (e) {
+        print('Warning: Could not update chat participants in storage: $e');
+        // Continue anyway - this is just a sync optimization
+      }
+      
       if (mounted) {
         await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => ChatDetailScreen(
               chatId: chatId,
-              chat: Chat(
-                id: chatId,
-                meetId: meet.id,
-                meetTitle: meet.title,
-                meetType: meet.type,
-                participantIds: meet.participantIds,
-                lastMessage: '',
-                lastMessageTime: DateTime.now(),
-                unreadCount: 0,
-              ),
+              chat: currentChat,
             ),
           ),
         );

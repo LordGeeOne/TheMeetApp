@@ -1,123 +1,176 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:the_meet_app/models/chat.dart';
+import 'local_chat_database.dart';
 
-class ChatCacheService {
-  static const String _meetChatsCacheKey = 'cached_meet_chats';
-  static const String _directMessagesCacheKey = 'cached_direct_messages';
-  static const String _lastUpdateKey = 'chat_cache_last_update';
-  
-  // Cache duration - 5 minutes
-  static const Duration cacheDuration = Duration(minutes: 5);
-  
-  final SharedPreferences _prefs;
+/// Persistent Chat Storage Service (like WhatsApp/Instagram/Telegram)
+/// Chats stay permanently on device with intelligent background sync
+/// 
+/// This replaces the old temporary cache with permanent local storage
+/// using SQLite database for instant loading and offline access
+class PersistentChatStorage {
+  final LocalChatDatabase _localDb = LocalChatDatabase();
+  bool _isInitialized = false;
 
-  ChatCacheService(this._prefs);
+  /// Initialize the storage (must be called before using)
+  Future<void> initialize() async {
+    if (_isInitialized) {
+      print('PersistentChatStorage: Already initialized, skipping');
+      return;
+    }
+    
+    try {
+      print('PersistentChatStorage: Starting initialization...');
+      // Ensure database is ready
+      await _localDb.database;
+      print('PersistentChatStorage: Database connection established');
+      _isInitialized = true;
+      print('PersistentChatStorage: Initialized successfully');
+    } catch (e) {
+      print('PersistentChatStorage: Initialization error: $e');
+      _isInitialized = false;
+      rethrow;
+    }
+  }
 
-  // Cache meet chats
+  /// Ensure initialization before any operation
+  Future<void> _ensureInitialized() async {
+    if (!_isInitialized) {
+      await initialize();
+    }
+  }
+
+  // ===== PERMANENT STORAGE (LIKE WHATSAPP) =====
+
+  /// Store meet chats permanently on device
+  Future<void> storeMeetChats(List<Chat> chats) async {
+    await _ensureInitialized();
+    await _localDb.storeMeetChats(chats);
+  }
+
+  /// Store direct messages permanently on device  
+  Future<void> storeDirectMessages(List<DirectMessage> messages) async {
+    await _ensureInitialized();
+    await _localDb.storeDirectMessages(messages);
+  }
+
+  /// Get stored meet chats (always available, even offline)
+  Future<List<Chat>> getStoredMeetChats() async {
+    await _ensureInitialized();
+    return await _localDb.getStoredMeetChats();
+  }
+
+  /// Get stored direct messages (always available, even offline)
+  Future<List<DirectMessage>> getStoredDirectMessages() async {
+    await _ensureInitialized();
+    return await _localDb.getStoredDirectMessages();
+  }
+
+  /// Update a specific chat (for real-time updates)
+  Future<void> updateMeetChat(Chat chat) async {
+    await _ensureInitialized();
+    await _localDb.updateMeetChat(chat);
+  }
+
+  // ===== UTILITY METHODS =====
+
+  /// Mark chat as read
+  Future<void> markChatAsRead(String chatId, {bool isDirectMessage = false}) async {
+    await _ensureInitialized();
+    await _localDb.markChatAsRead(chatId, isDirectMessage: isDirectMessage);
+  }
+
+  /// Get total unread count across all chats
+  Future<int> getTotalUnreadCount() async {
+    await _ensureInitialized();
+    return await _localDb.getTotalUnreadCount();
+  }
+
+  /// Delete a chat permanently
+  Future<void> deleteChat(String chatId, {bool isDirectMessage = false}) async {
+    await _ensureInitialized();
+    await _localDb.deleteChat(chatId, isDirectMessage: isDirectMessage);
+  }
+
+  /// Clear all stored data (use for logout/reset)
+  Future<void> clearAllData() async {
+    await _ensureInitialized();
+    await _localDb.clearAllData();
+  }
+
+  /// Get storage size in MB (for settings display)
+  Future<double> getStorageSize() async {
+    await _ensureInitialized();
+    return await _localDb.getDatabaseSize();
+  }
+
+  /// Check if we have any stored chats (for initial setup)
+  Future<bool> hasStoredData() async {
+    await _ensureInitialized();
+    final meetChats = await getStoredMeetChats();
+    final directMessages = await getStoredDirectMessages();
+    return meetChats.isNotEmpty || directMessages.isNotEmpty;
+  }
+
+  /// Force close database connection
+  Future<void> close() async {
+    await _ensureInitialized();
+    await _localDb.close();
+  }
+
+  // ===== MIGRATION HELPERS (for compatibility) =====
+
+  /// Legacy method names for backward compatibility
+  @Deprecated('Use storeMeetChats instead - chats are now permanent')
   Future<void> cacheMeetChats(List<Chat> chats) async {
-    final chatJsonList = chats.map((chat) => chat.toMap()).toList();
-    await _prefs.setString(_meetChatsCacheKey, jsonEncode(chatJsonList));
-    await _updateLastCacheTime();
+    await storeMeetChats(chats);
   }
 
-  // Cache direct messages
+  @Deprecated('Use storeDirectMessages instead - messages are now permanent')
   Future<void> cacheDirectMessages(List<DirectMessage> messages) async {
-    final messageJsonList = messages.map((dm) => dm.toMap()).toList();
-    await _prefs.setString(_directMessagesCacheKey, jsonEncode(messageJsonList));
-    await _updateLastCacheTime();
+    await storeDirectMessages(messages);
   }
 
-  // Get cached meet chats
-  List<Chat>? getCachedMeetChats() {
-    if (!_isCacheValid()) return null;
-    
-    final cachedJson = _prefs.getString(_meetChatsCacheKey);
-    if (cachedJson == null) return null;
-
-    try {
-      final List<dynamic> chatList = jsonDecode(cachedJson);
-      return chatList.map((json) => Chat.fromMap(json)).toList();
-    } catch (e) {
-      print('Error reading cached meet chats: $e');
-      clearMeetChatsCache();
-      return null;
-    }
+  @Deprecated('Use getStoredMeetChats instead - no more cache expiration')
+  Future<List<Chat>?> getCachedMeetChats() async {
+    return await getStoredMeetChats();
   }
 
-  // Get cached direct messages
-  List<DirectMessage>? getCachedDirectMessages() {
-    if (!_isCacheValid()) return null;
-    
-    final cachedJson = _prefs.getString(_directMessagesCacheKey);
-    if (cachedJson == null) return null;
-
-    try {
-      final List<dynamic> messageList = jsonDecode(cachedJson);
-      return messageList.map((json) => DirectMessage.fromSupabase(json)).toList();
-    } catch (e) {
-      print('Error reading cached direct messages: $e');
-      clearDirectMessagesCache();
-      return null;
-    }
+  @Deprecated('Use getStoredDirectMessages instead - no more cache expiration')
+  Future<List<DirectMessage>?> getCachedDirectMessages() async {
+    return await getStoredDirectMessages();
   }
 
-  // Check if cache is valid (not expired)
-  bool _isCacheValid() {
-    final lastUpdate = _prefs.getInt(_lastUpdateKey);
-    if (lastUpdate == null) return false;
-    
-    final lastUpdateTime = DateTime.fromMillisecondsSinceEpoch(lastUpdate);
-    final now = DateTime.now();
-    
-    return now.difference(lastUpdateTime) < cacheDuration;
-  }
-
-  // Update the last cache time
-  Future<void> _updateLastCacheTime() async {
-    await _prefs.setInt(_lastUpdateKey, DateTime.now().millisecondsSinceEpoch);
-  }
-
-  // Check if meet chats cache exists and is valid
+  @Deprecated('No longer needed - data is permanent')
   bool hasMeetChatsCache() {
-    return _isCacheValid() && _prefs.containsKey(_meetChatsCacheKey);
+    return true; // Always true since data is permanent
   }
 
-  // Check if direct messages cache exists and is valid
+  @Deprecated('No longer needed - data is permanent')
   bool hasDirectMessagesCache() {
-    return _isCacheValid() && _prefs.containsKey(_directMessagesCacheKey);
+    return true; // Always true since data is permanent  
   }
 
-  // Clear meet chats cache
+  @Deprecated('Use clearAllData instead')
   Future<void> clearMeetChatsCache() async {
-    await _prefs.remove(_meetChatsCacheKey);
+    // Clear specific data if needed, or use clearAllData()
   }
 
-  // Clear direct messages cache
+  @Deprecated('Use clearAllData instead')
   Future<void> clearDirectMessagesCache() async {
-    await _prefs.remove(_directMessagesCacheKey);
+    // Clear specific data if needed, or use clearAllData()
   }
 
-  // Clear all chat cache
+  @Deprecated('Use clearAllData instead')
   Future<void> clearAllCache() async {
-    await _prefs.remove(_meetChatsCacheKey);
-    await _prefs.remove(_directMessagesCacheKey);
-    await _prefs.remove(_lastUpdateKey);
+    await clearAllData();
   }
 
-  // Force refresh cache (clears cache to trigger fresh fetch)
+  @Deprecated('Use hasStoredData instead - no more cache expiration')
   Future<void> forceRefresh() async {
-    await clearAllCache();
+    // No-op since data is permanent and refreshed via sync
   }
 
-  // Get cache age in minutes
+  @Deprecated('No longer relevant - data is permanent')
   int getCacheAgeInMinutes() {
-    final lastUpdate = _prefs.getInt(_lastUpdateKey);
-    if (lastUpdate == null) return -1;
-    
-    final lastUpdateTime = DateTime.fromMillisecondsSinceEpoch(lastUpdate);
-    final now = DateTime.now();
-    
-    return now.difference(lastUpdateTime).inMinutes;
+    return -1; // Not applicable for permanent storage
   }
 }

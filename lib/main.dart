@@ -58,6 +58,14 @@ void main() async {
   
   // Initialize ServiceLocator with the config provider
   await ServiceLocator.setup(configProvider);
+  
+  // Verify initialization completed successfully
+  if (ServiceLocator.isInitialized) {
+    print('✅ ServiceLocator initialization verified successfully');
+  } else {
+    print('❌ ServiceLocator initialization verification failed');
+    throw Exception('ServiceLocator failed to initialize properly');
+  }
 
   // Preload theme before app starts to avoid theme flicker
   final themeProvider = await ThemeProvider.preloadTheme();

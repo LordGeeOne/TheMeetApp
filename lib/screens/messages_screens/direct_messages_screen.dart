@@ -59,14 +59,14 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
 
   Widget _buildShimmerDirectMessageTile() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Shimmer avatar
           Container(
-            width: 48,
-            height: 48,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
               color: Colors.grey[300],
               shape: BoxShape.circle,
@@ -78,15 +78,17 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Title and time row
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      width: 120,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[300],
-                        borderRadius: BorderRadius.circular(4),
+                    Expanded(
+                      child: Container(
+                        width: 120,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[300],
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
                     Container(
@@ -100,13 +102,20 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                // Message row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        width: double.infinity,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[300],
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -117,18 +126,23 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
   }
 
   Widget _buildShimmerLoading() {
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(top: 0, bottom: 80),
-      itemCount: 6, // Show 6 shimmer items
-      itemBuilder: (context, index) {
-        return AnimatedContainer(
-          duration: Duration(milliseconds: 1000 + (index * 100)),
-          child: ShimmerWidget(
+    return Container(
+      color: const Color(0xFFF8F9FA),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 8, bottom: 80),
+        itemCount: 6, // Show 6 shimmer items
+        separatorBuilder: (context, index) => Container(
+          height: 1,
+          margin: const EdgeInsets.only(left: 72),
+          color: Colors.grey.shade200,
+        ),
+        itemBuilder: (context, index) {
+          return ShimmerWidget(
             child: _buildShimmerDirectMessageTile(),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -140,153 +154,274 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
     }
 
     if (widget.directMessages.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.person_outline, size: 64, color: Colors.grey[600]),
-            const SizedBox(height: 16),
-            const Text(
-              'No direct messages yet',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+      return Container(
+        color: const Color(0xFFF8F9FA),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Modern empty state illustration
+                Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Theme.of(context).primaryColor.withOpacity(0.1),
+                        Theme.of(context).primaryColor.withOpacity(0.05),
+                      ],
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 60,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'No conversations yet',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Join meets to start chatting with\nother participants and make connections',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey[600],
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(25),
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Theme.of(context).primaryColor,
+                        Theme.of(context).primaryColor.withOpacity(0.8),
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context).primaryColor.withOpacity(0.3),
+                        blurRadius: 15,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pushNamed(context, '/explore');
+                    },
+                    icon: const Icon(
+                      Icons.explore_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'Explore Meets',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 32,
+                        vertical: 16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Start a conversation with other users',
-              style: TextStyle(color: Colors.grey[600]),
-              textAlign: TextAlign.center,
-            ),
-          ],
+          ),
         ),
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        widget.onRefresh();
-      },
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(top: 0, bottom: 80),
-        itemCount: widget.directMessages.length,
-        itemBuilder: (context, index) {
-          final message = widget.directMessages[index];
+    return Container(
+      color: const Color(0xFFF8F9FA), // Light background like WhatsApp
+      child: RefreshIndicator(
+        onRefresh: () async {
+          widget.onRefresh();
+        },
+        color: const Color(0xFF128C7E), // WhatsApp green
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(top: 8, bottom: 80),
+          itemCount: widget.directMessages.length,
+          separatorBuilder: (context, index) => Container(
+            height: 1,
+            margin: const EdgeInsets.only(left: 72),
+            color: Colors.grey.shade200,
+          ),
+          itemBuilder: (context, index) {
+            final message = widget.directMessages[index];
 
-          return InkWell(
-            onTap: () {
-              _navigateToDirectMessageDetail(context, message);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // User avatar with online status
-                  Stack(
+            // Check if message is unread
+            final isUnread = message.unreadCount > 0;
+            final lastMessageTime = _formatChatTime(message.lastMessageTime);
+
+            return Material(
+              color: Colors.white,
+              child: InkWell(
+                onTap: () {
+                  _navigateToDirectMessageDetail(context, message);
+                },
+                splashColor: const Color(0xFF128C7E).withOpacity(0.1),
+                highlightColor: const Color(0xFF128C7E).withOpacity(0.05),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundImage: CachedNetworkImageProvider(message.userPhoto),
-                        backgroundColor: Colors.grey[800],
-                        child: const Text('?'),
-                      ),
-                      if (message.online)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: Colors.green,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Theme.of(context).scaffoldBackgroundColor,
-                                width: 2,
-                              ),
-                            ),
+                      // User avatar with online status
+                      Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 28,
+                            backgroundImage: CachedNetworkImageProvider(message.userPhoto),
+                            backgroundColor: Colors.grey[300],
+                            child: message.userPhoto.isEmpty
+                                ? Text(
+                                    message.userName.isNotEmpty ? message.userName[0].toUpperCase() : '?',
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : null,
                           ),
-                        ),
-                    ],
-                  ),
-
-                  const SizedBox(width: 16),
-
-                  // Message info
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                message.userName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Text(
-                              _formatChatTime(message.lastMessageTime),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[500],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                message.lastMessage,
-                                style: TextStyle(
-                                  color: message.unreadCount > 0
-                                      ? Colors.white
-                                      : Colors.grey[500],
-                                  fontWeight: message.unreadCount > 0
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (message.unreadCount > 0)
-                              Container(
-                                padding: const EdgeInsets.all(6),
+                          if (message.online)
+                            Positioned(
+                              right: 2,
+                              bottom: 2,
+                              child: Container(
+                                width: 14,
+                                height: 14,
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.secondary,
+                                  color: const Color(0xFF4CAF50),
                                   shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  message.unreadCount.toString(),
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  border: Border.all(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.bold,
+                                    width: 2,
                                   ),
                                 ),
                               ),
+                            ),
+                        ],
+                      ),
+
+                      const SizedBox(width: 16),
+
+                      // Message info
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    message.userName,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 16,
+                                      color: const Color(0xFF111B21),
+                                      letterSpacing: -0.2,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(
+                                  lastMessageTime,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: isUnread 
+                                        ? const Color(0xFF128C7E)
+                                        : const Color(0xFF667781),
+                                    fontWeight: isUnread ? FontWeight.w600 : FontWeight.normal,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    message.lastMessage.isNotEmpty 
+                                        ? message.lastMessage 
+                                        : 'No messages yet',
+                                    style: TextStyle(
+                                      color: isUnread 
+                                          ? const Color(0xFF111B21)
+                                          : const Color(0xFF667781),
+                                      fontSize: 15,
+                                      fontWeight: isUnread ? FontWeight.w500 : FontWeight.normal,
+                                      height: 1.3,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                if (isUnread)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF128C7E),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 20,
+                                      minHeight: 20,
+                                    ),
+                                    child: Text(
+                                      message.unreadCount > 99 ? '99+' : message.unreadCount.toString(),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

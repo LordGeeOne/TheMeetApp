@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:intl/intl.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/models/chat.dart';
+import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 
@@ -30,14 +32,26 @@ class ChatDetailScreen extends StatefulWidget {
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _messageFocusNode = FocusNode();
   List<Message> _messages = [];
   final Map<String, List<Map<String, dynamic>>> _messageReactions = {}; // Store reactions for each message
   bool _isLoading = true;
+  bool _isEmojiMode = false; // Track emoji keyboard mode
   late StreamSubscription<List<Message>> _messagesSubscription;
+  int? _currentParticipantCount; // Track current participant count for meet chats
 
   @override
   void initState() {
     super.initState();
+    
+    // Initialize participant count from widget
+    if (!widget.isDirectMessage && widget.chat != null) {
+      _currentParticipantCount = widget.chat!.participantIds.length;
+    }
+    
+    // Sync participant data for meet chats before loading
+    _syncParticipantData();
+    
     // Mark this chat as read
     _markChatAsRead();
 
@@ -91,6 +105,43 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
+  /// Sync participant data for meet chats to ensure accurate count
+  Future<void> _syncParticipantData() async {
+    // Only sync for meet chats, not direct messages
+    if (widget.isDirectMessage || widget.chat == null) return;
+    
+    try {
+      final meetId = widget.chat!.meetId;
+      if (meetId.isNotEmpty && ServiceLocator.isInitialized) {
+        print('ChatDetailScreen: Syncing participant data for chat ${widget.chatId} (meet $meetId)');
+        
+        // Refresh participant data in storage
+        await persistentChatService.refreshChatParticipants(widget.chatId, meetId);
+        
+        // Get the updated chat from storage to reflect in UI
+        final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1';
+        final updatedChats = await persistentChatService.getMeetChats(userId);
+        final updatedChat = updatedChats.firstWhere(
+          (chat) => chat.id == widget.chatId,
+          orElse: () => widget.chat!,
+        );
+        
+        // Update the participant count if it changed
+        if (mounted && updatedChat.participantIds.length != (widget.chat?.participantIds.length ?? 0)) {
+          print('ChatDetailScreen: Participant count updated from ${widget.chat?.participantIds.length ?? 0} to ${updatedChat.participantIds.length}');
+          setState(() {
+            _currentParticipantCount = updatedChat.participantIds.length;
+          });
+        }
+        
+        print('ChatDetailScreen: Participant sync completed');
+      }
+    } catch (e) {
+      print('ChatDetailScreen: Error syncing participant data: $e');
+      // Don't block the chat from opening if sync fails
+    }
+  }
+
   Future<void> _markChatAsRead() async {
     try {
       // Only attempt to mark as read if the chat ID is not empty
@@ -116,6 +167,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose();
+    _messageFocusNode.dispose();
     _messagesSubscription.cancel();
     super.dispose();
   }
@@ -131,52 +183,60 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         : widget.chat?.meetTitle ?? 'Meet Chat';
     final chatSubtitle = isDirectMessage
         ? 'Direct Message'
-        : '${widget.chat?.participantIds.length ?? 0} participants';
+        : '${_currentParticipantCount ?? widget.chat?.participantIds.length ?? 0} participants';
     
     // Determine color based on chat type for better theming
     IconData typeIcon = isDirectMessage ? Icons.person : Icons.group;
-    Color typeColor = Colors.blueGrey;
     
     if (!isDirectMessage && widget.chat != null) {
       switch (widget.chat!.meetType.toLowerCase()) {
         case 'coffee':
           typeIcon = Icons.coffee;
-          typeColor = Colors.brown;
           break;
         case 'study':
           typeIcon = Icons.school;
-          typeColor = Colors.indigo;
           break;
         case 'meal':
           typeIcon = Icons.restaurant;
-          typeColor = Colors.orange;
           break;
         case 'activity':
           typeIcon = Icons.sports_basketball;
-          typeColor = Colors.green;
           break;
       }
     }
     
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              chatTitle,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              chatSubtitle,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark 
+          ? const Color(0xFF0B141B) 
+          : const Color(0xFFE5DDD5), // WhatsApp-style background
+      appBar: ConsistentAppBar(
+        title: chatTitle,
         actions: [
+          IconButton(
+            icon: Icon(
+              typeIcon, 
+              color: Colors.white,
+              size: 22,
+            ),
+            onPressed: () {
+              // Show chat info or meet details
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.videocam_outlined, size: 26, color: Colors.white),
+            onPressed: () {
+              // Video call functionality
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.call_outlined, size: 24, color: Colors.white),
+            onPressed: () {
+              // Voice call functionality
+            },
+          ),
           if (!isDirectMessage && widget.chat != null)
             IconButton(
-              icon: Icon(typeIcon, color: typeColor),
+              icon: const Icon(Icons.info_outline, size: 24, color: Colors.white),
               onPressed: () {
                 // Navigate to meet details
                 Navigator.pushReplacement(
@@ -188,89 +248,218 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               },
             ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(30),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+            child: Text(
+              chatSubtitle,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.white70,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark 
-                    ? Colors.grey[900] 
-                    : Colors.grey[50],
-              ),
-              child: Column(
-                children: [
-                  // Messages list
-                  Expanded(
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) {
-                        final message = _messages[index];
-                        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                        final isMe = message.senderId == (authProvider.user?.uid ?? 'demo-user-1');
-                        
-                        return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                          child: _buildMessageBubble(message, isMe, themeProvider),
-                        );
-                      },
-                    ),
+          : Column(
+              children: [
+                // Messages list
+                Expanded(
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final message = _messages[index];
+                      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                      final isMe = message.senderId == (authProvider.user?.uid ?? 'demo-user-1');
+                      
+                      // Add date separator if needed
+                      bool showDateSeparator = false;
+                      if (index == 0 || 
+                          !_isSameDay(_messages[index - 1].timestamp, message.timestamp)) {
+                        showDateSeparator = true;
+                      }
+                      
+                      return Column(
+                        children: [
+                          if (showDateSeparator) _buildDateSeparator(message.timestamp),
+                          _buildMessageBubble(message, isMe, themeProvider),
+                        ],
+                      );
+                    },
                   ),
-                  
-                  // Message input
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark 
-                          ? Colors.grey[800] 
-                          : Colors.white,
-                      border: Border(
-                        top: BorderSide(color: Colors.grey[300]!),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _messageController,
-                            decoration: InputDecoration(
-                              hintText: 'Type a message...',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide.none,
-                              ),
-                              filled: true,
-                              fillColor: Theme.of(context).brightness == Brightness.dark 
-                                  ? Colors.grey[700] 
-                                  : Colors.grey[100],
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                            ),
-                            onSubmitted: (_) => _sendMessage(),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.secondary,
-                          child: IconButton(
-                            icon: const Icon(Icons.send, color: Colors.white),
-                            onPressed: _sendMessage,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                
+                // Modern message input
+                _buildMessageInput(themeProvider),
+              ],
             ),
     );
   }
 
+  // Helper method to check if two dates are the same day
+  bool _isSameDay(DateTime date1, DateTime date2) {
+    return date1.year == date2.year &&
+           date1.month == date2.month &&
+           date1.day == date2.day;
+  }
+
+  // Build date separator widget
+  Widget _buildDateSeparator(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final messageDate = DateTime(date.year, date.month, date.day);
+    
+    String dateText;
+    if (messageDate == today) {
+      dateText = 'Today';
+    } else if (messageDate == today.subtract(const Duration(days: 1))) {
+      dateText = 'Yesterday';
+    } else {
+      dateText = DateFormat('MMM d, yyyy').format(date);
+    }
+    
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 16),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.black26
+                : Colors.black12,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            dateText,
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.grey[400]
+                  : Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Build modern message input
+  Widget _buildMessageInput(ThemeProvider themeProvider) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark 
+            ? const Color(0xFF1F2C34)
+            : Colors.white,
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark 
+                      ? const Color(0xFF2A3942)
+                      : const Color(0xFFF7F7F7),
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: TextField(
+                  controller: _messageController,
+                  focusNode: _messageFocusNode,
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                  keyboardType: _isEmojiMode ? TextInputType.text : TextInputType.multiline,
+                  textInputAction: _isEmojiMode ? TextInputAction.send : TextInputAction.newline,
+                  decoration: InputDecoration(
+                    hintText: 'Message',
+                    hintStyle: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.grey[500]
+                          : Colors.grey[600],
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    prefixIcon: IconButton(
+                      icon: Icon(
+                        _isEmojiMode ? Icons.keyboard : Icons.emoji_emotions_outlined,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.grey[500]
+                            : Colors.grey[600],
+                      ),
+                      onPressed: _toggleEmojiKeyboard,
+                    ),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: Icon(
+                            Icons.attach_file,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[500]
+                                : Colors.grey[600],
+                          ),
+                          onPressed: () {
+                            // Attachment functionality
+                          },
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.camera_alt_outlined,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[500]
+                                : Colors.grey[600],
+                          ),
+                          onPressed: () {
+                            // Camera functionality
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  onSubmitted: (_) => _sendMessage(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              height: 45,
+              width: 45,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                onPressed: _sendMessage,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMessageBubble(Message message, bool isMe, ThemeProvider themeProvider) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return Container(
+      margin: EdgeInsets.only(
+        left: isMe ? 64 : 8,
+        right: isMe ? 8 : 64,
+        top: 2,
+        bottom: 2,
+      ),
       child: Column(
         crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
@@ -278,70 +467,88 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (isMe) const SizedBox(width: 24),
-              
-              GestureDetector(
-                onLongPress: () => _showReactionPicker(message),
-                child: Container(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.75,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: isMe 
-                        ? Theme.of(context).colorScheme.secondary
-                        : (Theme.of(context).brightness == Brightness.dark 
-                            ? Colors.grey[700] 
-                            : Colors.white),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 2,
-                        offset: Offset(0, 1),
+              Flexible(
+                child: GestureDetector(
+                  onLongPress: () => _showReactionPicker(message),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isMe 
+                          ? Theme.of(context).colorScheme.primary
+                          : (Theme.of(context).brightness == Brightness.dark 
+                              ? const Color(0xFF2A3942)
+                              : Colors.white),
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(18),
+                        topRight: const Radius.circular(18),
+                        bottomLeft: Radius.circular(isMe ? 18 : 4),
+                        bottomRight: Radius.circular(isMe ? 4 : 18),
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!isMe)
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!isMe && !widget.isDirectMessage)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              message.senderName,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ),
                         Text(
-                          message.senderName,
+                          message.text,
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.secondary,
+                            color: isMe 
+                                ? Colors.white 
+                                : (Theme.of(context).brightness == Brightness.dark 
+                                    ? Colors.white 
+                                    : const Color(0xFF111B21)),
+                            fontSize: 16,
+                            height: 1.3,
                           ),
                         ),
-                      const SizedBox(height: 4),
-                      Text(
-                        message.text,
-                        style: TextStyle(
-                          color: isMe 
-                              ? Colors.white 
-                              : (Theme.of(context).brightness == Brightness.dark 
-                                  ? Colors.white 
-                                  : Colors.black87),
-                          fontSize: 16,
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _formatMessageTime(message.timestamp),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isMe 
+                                    ? Colors.white.withOpacity(0.7)
+                                    : (Theme.of(context).brightness == Brightness.dark
+                                        ? Colors.grey[400]
+                                        : Colors.grey[600]),
+                              ),
+                            ),
+                            if (isMe) ...[
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.done_all,
+                                size: 16,
+                                color: Colors.white.withOpacity(0.7),
+                              ),
+                            ],
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _formatMessageTime(message.timestamp),
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: isMe 
-                              ? Colors.white70 
-                              : Colors.grey[500],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-              
-              if (!isMe) const SizedBox(width: 24),
             ],
           ),
           
@@ -365,35 +572,54 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
     
     return Container(
-      margin: const EdgeInsets.only(top: 4),
+      margin: const EdgeInsets.only(top: 6),
       child: Wrap(
+        spacing: 4,
+        runSpacing: 2,
         children: reactionGroups.entries.map((entry) {
           final emoji = entry.key;
           final reactionList = entry.value;
           final count = reactionList.length;
+          final userReacted = _userHasReacted(reactionList);
           
           return GestureDetector(
             onTap: () => _toggleReaction(message, emoji, reactionList),
             child: Container(
-              margin: const EdgeInsets.only(right: 4, top: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: _userHasReacted(reactionList) 
-                    ? Theme.of(context).primaryColor.withOpacity(0.2)
-                    : Colors.grey[200],
+                color: userReacted 
+                    ? Theme.of(context).colorScheme.primary.withOpacity(0.15)
+                    : (Theme.of(context).brightness == Brightness.dark
+                        ? Colors.grey[800]
+                        : Colors.grey[100]),
                 borderRadius: BorderRadius.circular(12),
-                border: _userHasReacted(reactionList)
-                    ? Border.all(color: Theme.of(context).primaryColor, width: 1)
+                border: userReacted
+                    ? Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.3))
                     : null,
               ),
-              child: Text(
-                '$emoji $count',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _userHasReacted(reactionList)
-                      ? Theme.of(context).primaryColor
-                      : Colors.grey[700],
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    emoji,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  if (count > 1) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      count.toString(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: userReacted
+                            ? Theme.of(context).colorScheme.primary
+                            : (Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[400]
+                                : Colors.grey[700]),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           );
@@ -604,6 +830,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ),
       ),
     );
+  }
+
+  // Toggle emoji keyboard mode
+  void _toggleEmojiKeyboard() {
+    setState(() {
+      _isEmojiMode = !_isEmojiMode;
+    });
+
+    if (_isEmojiMode) {
+      // Switch to emoji keyboard
+      _messageFocusNode.unfocus();
+      Future.delayed(const Duration(milliseconds: 100), () {
+        _messageFocusNode.requestFocus();
+      });
+    } else {
+      // Switch back to regular keyboard
+      _messageFocusNode.requestFocus();
+    }
   }
 
   // Add reaction to message using enhanced chat features

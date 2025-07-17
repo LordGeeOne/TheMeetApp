@@ -1,7 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/chat.dart';
 import '../models/meet.dart';
-// Add enhanced models import
 import '../models/enhanced_message.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:the_meet_app/services/service_locator.dart';
@@ -177,16 +176,15 @@ class ChatService {
     }
     
     try {
-      // Check cache first
-      final cachedChats = chatCacheService.getCachedMeetChats();
-      if (cachedChats != null) {
-        print('Loaded ${cachedChats.length} meet chats from cache');
-        return cachedChats;
+      // Get stored chats from persistent storage (instant like WhatsApp)
+      final storedChats = await chatCacheService.getStoredMeetChats();
+      if (storedChats.isNotEmpty) {
+        print('Loaded ${storedChats.length} meet chats from persistent storage');
+        return storedChats;
       }
       
-      print('Cache miss - fetching meet chats from database');
+      print('No stored meet chats found, fetching from server...');
       
-      // Cache miss - fetch from database
       // Step 1: Get meet IDs where user is a participant
       final userMeetsResponse = await _supabase
           .from('meet_participants')
@@ -196,7 +194,7 @@ class ChatService {
       if (userMeetsResponse.isEmpty) {
         print('User is not participating in any meets');
         final emptyList = <Chat>[];
-        await chatCacheService.cacheMeetChats(emptyList);
+        await chatCacheService.storeMeetChats(emptyList);
         return emptyList;
       }
       
@@ -219,20 +217,20 @@ class ChatService {
           .order('created_at', ascending: false);
       
       final chats = response.map<Chat>((data) => Chat.fromMap(data)).toList();
-      print('Found ${chats.length} meet chats - caching for future use');
+      print('Found ${chats.length} meet chats - storing for future use');
       
-      // Cache the results
-      await chatCacheService.cacheMeetChats(chats);
+      // Store the results permanently
+      await chatCacheService.storeMeetChats(chats);
       
       return chats;
       
     } catch (e) {
       print('Error fetching meet chats: $e');
-      // If database fails, try to return cached data even if expired
-      final cachedChats = chatCacheService.getCachedMeetChats();
-      if (cachedChats != null) {
-        print('Database failed - returning stale cached data');
-        return cachedChats;
+      // If database fails, try to return stored data
+      final storedChats = await chatCacheService.getStoredMeetChats();
+      if (storedChats.isNotEmpty) {
+        print('Database failed - returning stored data');
+        return storedChats;
       }
       return [];
     }
@@ -264,16 +262,15 @@ class ChatService {
     }
     
     try {
-      // Check cache first
-      final cachedMessages = chatCacheService.getCachedDirectMessages();
-      if (cachedMessages != null) {
-        print('Loaded ${cachedMessages.length} direct messages from cache');
-        return cachedMessages;
+      // Get stored messages from persistent storage (instant like WhatsApp)
+      final storedMessages = await chatCacheService.getStoredDirectMessages();
+      if (storedMessages.isNotEmpty) {
+        print('Loaded ${storedMessages.length} direct messages from persistent storage');
+        return storedMessages;
       }
       
-      print('Cache miss - fetching direct messages from database');
+      print('No stored direct messages found, fetching from server...');
       
-      // Cache miss - fetch from database
       // Step 1: Get chat IDs where user is a participant
       final userChatsResponse = await _supabase
           .from('chat_participants')
@@ -283,7 +280,7 @@ class ChatService {
       if (userChatsResponse.isEmpty) {
         print('User has no direct message chats');
         final emptyList = <DirectMessage>[];
-        await chatCacheService.cacheDirectMessages(emptyList);
+        await chatCacheService.storeDirectMessages(emptyList);
         return emptyList;
       }
       
@@ -302,20 +299,20 @@ class ChatService {
           .order('last_message_time', ascending: false);
       
       final messages = response.map((item) => DirectMessage.fromSupabase(item)).toList();
-      print('Found ${messages.length} direct message chats - caching for future use');
+      print('Found ${messages.length} direct message chats - storing for future use');
       
-      // Cache the results
-      await chatCacheService.cacheDirectMessages(messages);
+      // Store the results permanently
+      await chatCacheService.storeDirectMessages(messages);
       
       return messages;
       
     } catch (e) {
       print('Error fetching direct messages: $e');
-      // If database fails, try to return cached data even if expired
-      final cachedMessages = chatCacheService.getCachedDirectMessages();
-      if (cachedMessages != null) {
-        print('Database failed - returning stale cached direct messages');
-        return cachedMessages;
+      // If database fails, try to return stored data
+      final storedMessages = await chatCacheService.getStoredDirectMessages();
+      if (storedMessages.isNotEmpty) {
+        print('Database failed - returning stored direct messages');
+        return storedMessages;
       }
       return [];
     }
@@ -576,29 +573,41 @@ class ChatService {
     }
   }
 
-  // Force refresh chat data (clears cache and fetches fresh)
+  // Force refresh chat data (clears storage and fetches fresh)
   Future<List<Chat>> refreshMeetChats(String userId) async {
-    await chatCacheService.clearMeetChatsCache();
+    await chatCacheService.clearAllData();
     return getMeetChats(userId);
   }
 
-  // Force refresh direct messages (clears cache and fetches fresh)
+  // Force refresh direct messages (clears storage and fetches fresh)
   Future<List<DirectMessage>> refreshDirectMessages(String userId) async {
-    await chatCacheService.clearDirectMessagesCache();
+    await chatCacheService.clearAllData();
     return getDirectMessages(userId);
   }
 
-  // Clear all chat cache
+  // Clear all chat storage
   Future<void> clearChatCache() async {
-    await chatCacheService.clearAllCache();
+    await chatCacheService.clearAllData();
   }
 
-  // Get cache status information
+  // Get persistent storage status information
+  Future<Map<String, dynamic>> getPersistentStorageStatus() async {
+    final hasData = await chatCacheService.hasStoredData();
+    final storageSize = await chatCacheService.getStorageSize();
+    return {
+      'hasStoredData': hasData,
+      'storageSizeMB': storageSize,
+      'isPermanent': true,
+    };
+  }
+
+  // Legacy method for backward compatibility
+  @Deprecated('Use getPersistentStorageStatus instead')
   Map<String, dynamic> getCacheStatus() {
     return {
-      'hasMeetChatsCache': chatCacheService.hasMeetChatsCache(),
-      'hasDirectMessagesCache': chatCacheService.hasDirectMessagesCache(),
-      'cacheAgeInMinutes': chatCacheService.getCacheAgeInMinutes(),
+      'hasMeetChatsCache': true,
+      'hasDirectMessagesCache': true,
+      'cacheAgeInMinutes': -1, // Not applicable for permanent storage
     };
   }
 
@@ -609,9 +618,6 @@ class ChatService {
     }
     
     try {
-      // First emit cached data for instant display
-      final cachedChats = chatCacheService.getCachedMeetChats();
-      
       // Get meet IDs where user is a participant (this needs to be part of the stream)
       return _supabase
           .from('meet_participants')
@@ -644,14 +650,15 @@ class ChatService {
               
               final chats = response.map<Chat>((data) => Chat.fromMap(data)).toList();
               
-              // Update cache with fresh data
-              await chatCacheService.cacheMeetChats(chats);
+              // Update persistent storage with fresh data
+              await chatCacheService.storeMeetChats(chats);
               
               return chats;
             } catch (e) {
               print('Error in meet chats stream: $e');
-              // Return cached data if available
-              return cachedChats ?? <Chat>[];
+              // Return stored data if available
+              final storedChats = await chatCacheService.getStoredMeetChats();
+              return storedChats;
             }
           });
     } catch (e) {
@@ -667,9 +674,6 @@ class ChatService {
     }
     
     try {
-      // First emit cached data for instant display
-      final cachedMessages = chatCacheService.getCachedDirectMessages();
-      
       // Stream chat participants to get real-time updates
       return _supabase
           .from('chat_participants')
@@ -698,14 +702,15 @@ class ChatService {
               
               final messages = response.map((item) => DirectMessage.fromSupabase(item)).toList();
               
-              // Update cache with fresh data
-              await chatCacheService.cacheDirectMessages(messages);
+              // Update persistent storage with fresh data
+              await chatCacheService.storeDirectMessages(messages);
               
               return messages;
             } catch (e) {
               print('Error in direct messages stream: $e');
-              // Return cached data if available
-              return cachedMessages ?? <DirectMessage>[];
+              // Return stored data if available
+              final storedMessages = await chatCacheService.getStoredDirectMessages();
+              return storedMessages;
             }
           });
     } catch (e) {
@@ -716,15 +721,15 @@ class ChatService {
 
   // ===== ENHANCED CHAT FEATURES (PRODUCTION READY) =====
   
-  /// Load messages with reactions, replies, and user details in a single optimized query
-  /// Backward compatible - falls back to regular messages if enhanced function fails
+  /// Optimized enhanced message loading with caching and fallback
+  /// This method provides full enhanced chat features while maintaining backward compatibility
   Future<List<EnhancedMessage>> getEnhancedMessages(String chatId) async {
     if (_configProvider.isDemo) {
-      // Return demo enhanced messages for demo mode
       return _getDemoEnhancedMessages(chatId);
     }
     
     try {
+      // Try enhanced function first for best performance
       final response = await _supabase.rpc(
         'get_enhanced_messages',
         params: {'chat_id_param': chatId}
@@ -734,10 +739,40 @@ class ChatService {
           .map((data) => EnhancedMessage.fromMap(data))
           .toList();
     } catch (e) {
-      print('Error loading enhanced messages: $e');
-      // Fallback to regular message loading if enhanced fails
-      return [];
+      print('Enhanced messages failed, falling back to regular: $e');
+      // Fallback to regular messages if enhanced function fails
+      try {
+        final messages = await _getRegularMessagesAsEnhanced(chatId);
+        return messages;
+      } catch (fallbackError) {
+        print('Fallback also failed: $fallbackError');
+        return [];
+      }
     }
+  }
+
+  /// Convert regular messages to enhanced format for backward compatibility
+  Future<List<EnhancedMessage>> _getRegularMessagesAsEnhanced(String chatId) async {
+    final response = await _supabase
+        .from('messages')
+        .select('*')
+        .eq('chat_id', chatId)
+        .order('created_at', ascending: true);
+    
+    return response.map((messageData) {
+      return EnhancedMessage(
+        id: messageData['id'] ?? '',
+        chatId: messageData['chat_id'] ?? '',
+        senderId: messageData['sender_id'] ?? '',
+        senderName: messageData['sender_name'] ?? '',
+        senderPhoto: messageData['sender_photo'],
+        content: messageData['message'] ?? '',
+        type: MessageType.text, // Default to text
+        status: MessageStatus.sent, // Default to sent
+        timestamp: DateTime.parse(messageData['created_at'] ?? DateTime.now().toIso8601String()),
+        reactions: [], // Empty reactions for regular messages
+      );
+    }).toList();
   }
 
   /// Add reaction to a message
@@ -977,6 +1012,97 @@ class ChatService {
     } catch (e) {
       print('Error deleting chat: $e');
       return false;
+    }
+  }
+
+  // ===== OPTIMIZED UTILITY METHODS =====
+  
+  /// Get message reactions for a specific message (optimized for UI updates)
+  Future<List<Map<String, dynamic>>> getMessageReactions(String messageId) async {
+    if (_configProvider.isDemo) {
+      return [];
+    }
+    
+    try {
+      final response = await _supabase
+          .from('message_reactions')
+          .select('*')
+          .eq('message_id', messageId)
+          .order('created_at', ascending: true);
+      
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      print('Error loading message reactions: $e');
+      return [];
+    }
+  }
+
+  /// Bulk load reactions for multiple messages (optimization for message list)
+  Future<Map<String, List<Map<String, dynamic>>>> getMessageReactionsBulk(List<String> messageIds) async {
+    if (_configProvider.isDemo || messageIds.isEmpty) {
+      return {};
+    }
+    
+    try {
+      final response = await _supabase
+          .from('message_reactions')
+          .select('*')
+          .inFilter('message_id', messageIds);
+      
+      final Map<String, List<Map<String, dynamic>>> reactions = {};
+      for (final reaction in response) {
+        final messageId = reaction['message_id'];
+        reactions.putIfAbsent(messageId, () => []).add(reaction);
+      }
+      
+      return reactions;
+    } catch (e) {
+      print('Error loading bulk reactions: $e');
+      return {};
+    }
+  }
+
+  /// Check if a chat exists before attempting operations
+  Future<bool> chatExists(String chatId) async {
+    if (_configProvider.isDemo) {
+      return true;
+    }
+    
+    try {
+      final response = await _supabase
+          .from('chats')
+          .select('id')
+          .eq('id', chatId)
+          .maybeSingle();
+      
+      return response != null;
+    } catch (e) {
+      print('Error checking if chat exists: $e');
+      return false;
+    }
+  }
+
+  /// Get user's unread message count across all chats
+  Future<int> getTotalUnreadCount(String userId) async {
+    if (_configProvider.isDemo) {
+      return 0;
+    }
+    
+    try {
+      final response = await _supabase
+          .from('chats')
+          .select('unread_count')
+          .contains('participant_ids', [userId]);
+      
+      int total = 0;
+      for (final chat in response) {
+        total += (chat['unread_count'] ?? 0) as int;
+      }
+      
+      return total;
+    } catch (e) {
+      print('Error getting total unread count: $e');
+      return 0;
     }
   }
 }

@@ -339,15 +339,15 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        const Color(0xFF128C7E).withOpacity(0.1),
-                        const Color(0xFF075E54).withOpacity(0.1),
+                        Theme.of(context).primaryColor.withOpacity(0.1),
+                        Theme.of(context).primaryColor.withOpacity(0.05),
                       ],
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.chat_bubble_outline_rounded,
                     size: 60,
-                    color: Color(0xFF128C7E),
+                    color: Theme.of(context).primaryColor,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -373,17 +373,17 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
                 Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(25),
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        Color(0xFF128C7E),
-                        Color(0xFF075E54),
+                        Theme.of(context).primaryColor,
+                        Theme.of(context).primaryColor.withOpacity(0.8),
                       ],
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF128C7E).withOpacity(0.3),
+                        color: Theme.of(context).primaryColor.withOpacity(0.3),
                         blurRadius: 15,
                         offset: const Offset(0, 5),
                       ),
@@ -432,7 +432,7 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
         onRefresh: () async {
           widget.onRefresh();
         },
-        color: const Color(0xFF128C7E), // WhatsApp green
+        color: Theme.of(context).primaryColor, // Use theme color
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(top: 8, bottom: 80),
@@ -560,7 +560,7 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: isUnread 
-                                        ? const Color(0xFF128C7E) 
+                                        ? Theme.of(context).primaryColor 
                                         : const Color(0xFF667781),
                                     fontWeight: isUnread ? FontWeight.w500 : FontWeight.normal,
                                   ),
@@ -601,8 +601,8 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
                                       horizontal: 6,
                                       vertical: 2,
                                     ),
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF128C7E),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).primaryColor,
                                       shape: BoxShape.circle,
                                     ),
                                     child: Text(
