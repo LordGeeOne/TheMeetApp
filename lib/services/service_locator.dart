@@ -6,6 +6,7 @@ import 'package:the_meet_app/services/chat_service.dart';
 import 'package:the_meet_app/services/security_service.dart';
 import 'package:the_meet_app/services/chat_cache_service.dart';
 import 'package:the_meet_app/services/persistent_chat_service.dart';
+import 'package:the_meet_app/services/notification_service.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 
 // Global accessors as getters
@@ -16,6 +17,7 @@ SecurityService get securityService => ServiceLocator.securityService;
 PersistentChatStorage get chatCacheService => ServiceLocator.persistentChatStorage; // Backward compatibility
 PersistentChatStorage get persistentChatStorage => ServiceLocator.persistentChatStorage;
 PersistentChatService get persistentChatService => ServiceLocator.persistentChatService;
+NotificationService get notificationService => ServiceLocator.notificationService;
 
 /// Service Locator pattern implementation to manage and provide access to services
 class ServiceLocator {
@@ -25,6 +27,7 @@ class ServiceLocator {
   static late SecurityService securityService;
   static late PersistentChatStorage persistentChatStorage;
   static late PersistentChatService persistentChatService;
+  static late NotificationService notificationService;
   
   // Track initialization state
   static bool _isInitialized = false;
@@ -57,6 +60,11 @@ class ServiceLocator {
       persistentChatService = PersistentChatService(configProvider);
       print('ServiceLocator: PersistentChatService initialized');
       
+      // Initialize notification service
+      notificationService = NotificationService();
+      await notificationService.initialize();
+      print('ServiceLocator: NotificationService initialized');
+      
       // Mark as initialized
       _isInitialized = true;
       
@@ -77,6 +85,7 @@ class ServiceLocator {
       if (T == SecurityService) return securityService as T;
       if (T == PersistentChatStorage) return persistentChatStorage as T;
       if (T == PersistentChatService) return persistentChatService as T;
+      if (T == NotificationService) return notificationService as T;
       throw Exception('Service of type $T not found');
     } catch (e) {
       print('ServiceLocator: Error getting service $T: $e');

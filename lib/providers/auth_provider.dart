@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'; // Replace Firebase Aut
 import 'package:flutter/foundation.dart';
 import 'package:the_meet_app/models/user_model.dart';
 import 'package:the_meet_app/services/auth_service.dart';
+import 'package:the_meet_app/services/chat_notification_manager.dart';
 import 'package:the_meet_app/providers/config_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:the_meet_app/services/user_cache_service.dart';
@@ -76,6 +77,9 @@ class AuthProvider with ChangeNotifier {
       _authStateSubscription = _authService.userStream.listen((AuthState authState) { // Updated type
         final supabaseUser = authState.session?.user;
         if (supabaseUser == null) {
+          // User signed out - stop monitoring and clear notifications
+          chatNotificationManager.stopMonitoringAll();
+          chatNotificationManager.clearAllNotifications();
           _user = null;
         } else {
           _user = UserModel(
@@ -84,6 +88,12 @@ class AuthProvider with ChangeNotifier {
             displayName: supabaseUser.userMetadata?['name'] ?? '',
             photoURL: supabaseUser.userMetadata?['avatar_url'] ?? '',
           );
+          
+          // Start monitoring chats for authenticated user
+          Future.microtask(() async {
+            await chatNotificationManager.initialize();
+            await chatNotificationManager.startMonitoringAllChats();
+          });
           
           // Refresh user data in a non-blocking way
           Future.microtask(() => refreshUserData());
@@ -253,6 +263,10 @@ class AuthProvider with ChangeNotifier {
   Future<void> signOut() async {
     _isLoading = true;
     notifyListeners();
+    
+    // Stop monitoring chats and clear notifications
+    chatNotificationManager.stopMonitoringAll();
+    chatNotificationManager.clearAllNotifications();
     
     await _authService.signOut();
     await _userCache.clearCache();

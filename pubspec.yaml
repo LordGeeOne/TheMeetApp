@@ -45,6 +45,8 @@ dependencies:
   # Calendar integration
   add_2_calendar: ^3.0.1
   flutter_colorpicker: ^1.0.3
+  # URL launcher for opening external links
+  url_launcher: ^6.2.4
 
 dev_dependencies:
   flutter_test:

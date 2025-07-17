@@ -6,7 +6,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/models/chat.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
-import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 import 'package:the_meet_app/screens/messages_screens/chat_screen.dart';
 import 'package:the_meet_app/services/service_locator.dart';
@@ -364,9 +363,9 @@ class _MeetMapScreenState extends State<MeetMapScreen> {
       try {
         if (ServiceLocator.isInitialized) {
           // Update the chat with current participant data in local storage
-          await persistentChatService.updateMeetChatParticipants(chatId, currentChat);
+          await ServiceLocator.persistentChatService.updateMeetChatParticipants(chatId, currentChat);
           // Also refresh from server to ensure we have the latest data
-          await persistentChatService.refreshChatParticipants(chatId, widget.meet.id);
+          await ServiceLocator.persistentChatService.refreshChatParticipants(chatId, widget.meet.id);
         }
       } catch (e) {
         print('Warning: Could not update chat participants in storage: $e');

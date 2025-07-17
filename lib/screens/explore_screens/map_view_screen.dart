@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/services.dart';
 import '../../models/meet.dart';
+import '../../pages/meet_details/meet_details_page.dart';
 
 class MapScreen extends StatefulWidget {
   final List<Meet>? meets; // Optional for explore view
@@ -53,11 +54,13 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _loadCustomMarkers() async {
     try {
       // Load custom marker icons
+      // Use user_marker.png for user location
       _userMarkerIcon = await BitmapDescriptor.fromAssetImage(
         const ImageConfiguration(size: Size(64, 64)),
         'assets/images/user_marker.png',
       );
       
+      // Use destination_marker.png for meet locations with valid coordinates
       _meetMarkerIcon = await BitmapDescriptor.fromAssetImage(
         const ImageConfiguration(size: Size(64, 64)),
         'assets/images/destination_marker.png',
@@ -131,7 +134,7 @@ class _MapScreenState extends State<MapScreen> {
     
     // Add markers for filtered meets
     for (final meet in filteredMeets) {
-      // Get marker color based on meet type
+      // Use destination marker for meet locations with valid coordinates
       BitmapDescriptor markerIcon = _meetMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
       
       _markers.add(
@@ -155,47 +158,171 @@ class _MapScreenState extends State<MapScreen> {
   void _showMeetBottomSheet(Meet meet) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
+        margin: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 10,
+              spreadRadius: 2,
+            ),
+          ],
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              meet.title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+            // Header with meet type badge
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  topRight: Radius.circular(16),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).primaryColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      meet.type.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.grey),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              meet.description,
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '📍 ${meet.location}',
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '📅 ${meet.getFormattedDate()}',
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  // Navigate to meet details
-                },
-                child: const Text('View Details'),
+            
+            // Content
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title
+                  Text(
+                    meet.title,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Description
+                  Text(
+                    meet.description,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.black54,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Details with icons
+                  _buildInfoRow(Icons.location_on, meet.location),
+                  const SizedBox(height: 8),
+                  _buildInfoRow(Icons.calendar_today, meet.getFormattedDate()),
+                  const SizedBox(height: 8),
+                  _buildInfoRow(Icons.group, '${meet.participantCount}/${meet.maxParticipants} participants'),
+                  const SizedBox(height: 8),
+                  _buildInfoRow(Icons.info_outline, 'Status: ${meet.status}'),
+                  const SizedBox(height: 24),
+                  
+                  // Action buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(context);
+                          },
+                          icon: const Icon(Icons.close),
+                          label: const Text('Close'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.grey[600],
+                            side: BorderSide(color: Colors.grey[300]!),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _navigateToMeetDetails(meet);
+                          },
+                          icon: const Icon(Icons.arrow_forward),
+                          label: const Text('Go to Meet'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Theme.of(context).primaryColor,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            elevation: 2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+  
+  Widget _buildInfoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: 16,
+          color: Theme.of(context).primaryColor,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.black87,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+  
+  void _navigateToMeetDetails(Meet meet) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MeetDetailScreen(meetId: meet.id),
       ),
     );
   }
@@ -289,7 +416,7 @@ class _MapScreenState extends State<MapScreen> {
       // Remove existing user marker if it exists
       _markers.removeWhere((marker) => marker.markerId.value == 'user_location');
       
-      // Add new user marker with custom icon
+      // Add new user marker with custom user marker icon
       _markers.add(
         Marker(
           markerId: const MarkerId('user_location'),
@@ -317,11 +444,13 @@ class _MapScreenState extends State<MapScreen> {
           markers: _markers,
           myLocationEnabled: false,
           myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
+          zoomControlsEnabled: true,
           mapToolbarEnabled: false,
-          compassEnabled: false,
-          rotateGesturesEnabled: false,
-          tiltGesturesEnabled: false,
+          compassEnabled: true,
+          rotateGesturesEnabled: true,
+          tiltGesturesEnabled: true,
+          scrollGesturesEnabled: true,
+          zoomGesturesEnabled: true,
           buildingsEnabled: false,
           trafficEnabled: false,
           mapType: MapType.normal,

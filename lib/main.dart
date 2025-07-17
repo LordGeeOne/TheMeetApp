@@ -10,6 +10,7 @@ import 'package:the_meet_app/providers/safe_button_provider.dart';
 import 'package:the_meet_app/providers/safewalk_provider.dart';
 import 'package:the_meet_app/providers/panic_button_provider.dart';
 import 'package:the_meet_app/services/panic_button_service.dart';
+import 'package:the_meet_app/services/chat_notification_manager.dart';
 import 'package:the_meet_app/pages/login_signup/login_page.dart';
 import 'package:the_meet_app/screens/onboarding_screen.dart';
 import 'package:the_meet_app/screens/explore_screens/map_view_screen.dart';
@@ -440,6 +441,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         
         // Initialize the panic button service with dependencies
         PanicButtonService().initialize(safeButtonProvider, context);
+        
+        // Initialize chat notification manager for authenticated users
+        if (authProvider.isAuthenticated) {
+          await chatNotificationManager.initialize();
+          await chatNotificationManager.startMonitoringAllChats();
+        }
         
         // Global SafeWalk monitoring initialization will be implemented here
       }

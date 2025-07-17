@@ -80,4 +80,32 @@ class MapService {
       throw Exception('Failed to get current location');
     }
   }
+
+  Future<Map<String, dynamic>> getPlaceCoordinates(String placeId) async {
+    if (_apiKey == null) {
+      await _loadApiKey();
+    }
+    
+    try {
+      final response = await http.get(Uri.parse(
+        'https://maps.googleapis.com/maps/api/place/details/json'
+        '?place_id=$placeId&key=$_apiKey&fields=geometry'
+      ));
+      
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['status'] == 'OK') {
+          final location = data['result']['geometry']['location'];
+          return {
+            'latitude': location['lat'],
+            'longitude': location['lng'],
+          };
+        }
+      }
+      throw Exception('Failed to get place coordinates');
+    } catch (e) {
+      print('Error getting place coordinates: $e');
+      throw Exception('Failed to get place coordinates');
+    }
+  }
 }

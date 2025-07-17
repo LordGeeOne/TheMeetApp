@@ -512,14 +512,14 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
             : null,
           icon: Icons.chat_bubble_outline,
           label: 'Chat',
-          backgroundColor: Colors.blue,
+          backgroundColor: Theme.of(context).primaryColor,
         ),
         const SizedBox(width: 8),
         if (!isCreator) MeetActionButton(
           onPressed: _isJoining ? null : () => isParticipant ? _leaveMeet(meet) : _joinMeet(meet),
           icon: _isJoining ? Icons.hourglass_empty : (isParticipant ? Icons.exit_to_app : Icons.add),
           label: _isJoining ? 'Please wait...' : (isParticipant ? 'Leave' : 'Join'),
-          backgroundColor: isParticipant ? Colors.orange : Colors.green,
+          backgroundColor: isParticipant ? Colors.orange : Theme.of(context).primaryColor,
         ),
       ],
     );
@@ -557,7 +557,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                 onPressed: () => _addToCalendar(meet),
                 icon: Icons.event_available,
                 label: 'Add to Calendar',
-                backgroundColor: Colors.blue,
+                backgroundColor: Theme.of(context).primaryColor,
               ),
             ],
           ),
@@ -581,7 +581,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                   },
                   icon: Icons.map,
                   label: 'View on Map',
-                  backgroundColor: Colors.green,
+                  backgroundColor: Theme.of(context).primaryColor,
                 ),
               ] else ...[
                 const SizedBox(height: 8),
@@ -639,7 +639,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         Switch(
           value: _notifyWhenAvailable,
           onChanged: _handleNotificationToggle,
-          activeColor: Colors.amber,
+          activeColor: Theme.of(context).primaryColor,
         ),
       ],
     );

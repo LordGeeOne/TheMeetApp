@@ -30,6 +30,7 @@ class _MeetChatsScreenState extends State<MeetChatsScreen> {
         builder: (context) => ChatDetailScreen(
           chatId: chat.id,
           chat: chat,
+          onMessageSent: widget.onRefresh, // Refresh chat list when message is sent
         ),
       ),
     );

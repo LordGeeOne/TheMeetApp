@@ -5,6 +5,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:intl/intl.dart';
 import 'package:the_meet_app/services/service_locator.dart';
+import 'package:the_meet_app/services/chat_notification_manager.dart';
 import 'package:the_meet_app/models/chat.dart';
 import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,6 +17,7 @@ class ChatDetailScreen extends StatefulWidget {
   final Chat? chat; // For meet chats
   final DirectMessage? directMessage; // For direct messages
   final bool isDirectMessage;
+  final VoidCallback? onMessageSent; // Callback when message is sent
 
   const ChatDetailScreen({
     super.key,
@@ -23,6 +25,7 @@ class ChatDetailScreen extends StatefulWidget {
     this.chat,
     this.directMessage,
     this.isDirectMessage = false,
+    this.onMessageSent,
   });
 
   @override
@@ -49,59 +52,139 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       _currentParticipantCount = widget.chat!.participantIds.length;
     }
     
+    // Set current chat in notification manager to avoid notifications
+    chatNotificationManager.setCurrentChat(widget.chatId);
+    
     // Sync participant data for meet chats before loading
     _syncParticipantData();
     
     // Mark this chat as read
     _markChatAsRead();
 
+    // Clear any existing notifications for this chat
+    chatNotificationManager.clearNotificationsForChat(widget.chatId, widget.isDirectMessage);
+
     // Subscribe to message updates via stream based on chat type
     if (widget.isDirectMessage) {
-      _messagesSubscription = chatService.getDirectChatMessages(widget.chatId).listen((messages) {
-        if (mounted) {
-          setState(() {
-            _messages = messages;
-            _isLoading = false;
-          });
-
-          // Load reactions for all messages
-          _loadReactionsForMessages();
-
-          // Scroll to bottom on new messages
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (_scrollController.hasClients) {
-              _scrollController.animateTo(
-                _scrollController.position.maxScrollExtent,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-              );
+      _messagesSubscription = ServiceLocator.chatService.getDirectChatMessages(widget.chatId).listen(
+        (messages) {
+          if (mounted) {
+            print('ChatDetailScreen: Received ${messages.length} direct messages');
+            
+            // Remove any temporary messages that have been replaced by real ones
+            final tempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+            final realMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
+            
+            // Check if we have new real messages that should replace temp ones
+            bool hasNewRealMessage = false;
+            if (tempMessages.isNotEmpty && realMessages.isNotEmpty) {
+              final latestRealMessage = realMessages.last;
+              final latestTempMessage = tempMessages.last;
+              
+              // If the latest real message is newer than temp message, remove temp
+              if (latestRealMessage.timestamp.isAfter(latestTempMessage.timestamp.subtract(const Duration(seconds: 5)))) {
+                hasNewRealMessage = true;
+              }
             }
-          });
-        }
-      });
+            
+            setState(() {
+              if (hasNewRealMessage) {
+                // Remove temp messages and use real ones
+                _messages.removeWhere((msg) => msg.id.startsWith('temp_'));
+                _messages = messages;
+              } else {
+                // Keep temp messages if no corresponding real message yet
+                final nonTempMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
+                final currentTempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+                _messages = [...nonTempMessages, ...currentTempMessages];
+              }
+              _isLoading = false;
+            });
+
+            // Load reactions for all messages
+            _loadReactionsForMessages();
+
+            // Scroll to bottom on new messages
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (_scrollController.hasClients) {
+                _scrollController.animateTo(
+                  _scrollController.position.maxScrollExtent,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOut,
+                );
+              }
+            });
+          }
+        },
+        onError: (error) {
+          print('Direct message stream error: $error');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error loading messages: $error')),
+            );
+          }
+        },
+      );
     } else {
-      _messagesSubscription = chatService.getChatMessages(widget.chatId).listen((messages) {
-        if (mounted) {
-          setState(() {
-            _messages = messages;
-            _isLoading = false;
-          });
-          
-          // Load reactions for all messages
-          _loadReactionsForMessages();
-
-          // Scroll to bottom on new messages
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (_scrollController.hasClients) {
-              _scrollController.animateTo(
-                _scrollController.position.maxScrollExtent,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-              );
+      _messagesSubscription = ServiceLocator.chatService.getChatMessages(widget.chatId).listen(
+        (messages) {
+          if (mounted) {
+            print('ChatDetailScreen: Received ${messages.length} meet chat messages');
+            
+            // Remove any temporary messages that have been replaced by real ones
+            final tempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+            final realMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
+            
+            // Check if we have new real messages that should replace temp ones
+            bool hasNewRealMessage = false;
+            if (tempMessages.isNotEmpty && realMessages.isNotEmpty) {
+              final latestRealMessage = realMessages.last;
+              final latestTempMessage = tempMessages.last;
+              
+              // If the latest real message is newer than temp message, remove temp
+              if (latestRealMessage.timestamp.isAfter(latestTempMessage.timestamp.subtract(const Duration(seconds: 5)))) {
+                hasNewRealMessage = true;
+              }
             }
-          });
-        }
-      });
+            
+            setState(() {
+              if (hasNewRealMessage) {
+                // Remove temp messages and use real ones
+                _messages.removeWhere((msg) => msg.id.startsWith('temp_'));
+                _messages = messages;
+              } else {
+                // Keep temp messages if no corresponding real message yet
+                final nonTempMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
+                final currentTempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+                _messages = [...nonTempMessages, ...currentTempMessages];
+              }
+              _isLoading = false;
+            });
+            
+            // Load reactions for all messages
+            _loadReactionsForMessages();
+
+            // Scroll to bottom on new messages
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (_scrollController.hasClients) {
+                _scrollController.animateTo(
+                  _scrollController.position.maxScrollExtent,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOut,
+                );
+              }
+            });
+          }
+        },
+        onError: (error) {
+          print('Meet chat stream error: $error');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error loading messages: $error')),
+            );
+          }
+        },
+      );
     }
   }
 
@@ -116,11 +199,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         print('ChatDetailScreen: Syncing participant data for chat ${widget.chatId} (meet $meetId)');
         
         // Refresh participant data in storage
-        await persistentChatService.refreshChatParticipants(widget.chatId, meetId);
+        await ServiceLocator.persistentChatService.refreshChatParticipants(widget.chatId, meetId);
         
         // Get the updated chat from storage to reflect in UI
         final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1';
-        final updatedChats = await persistentChatService.getMeetChats(userId);
+        final updatedChats = await ServiceLocator.persistentChatService.getMeetChats(userId);
         final updatedChat = updatedChats.firstWhere(
           (chat) => chat.id == widget.chatId,
           orElse: () => widget.chat!,
@@ -142,6 +225,51 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
+  /// Manually refresh messages - useful when stream doesn't update immediately
+  Future<void> _refreshMessages() async {
+    try {
+      // Cancel current subscription
+      await _messagesSubscription.cancel();
+      
+      // Restart subscription
+      if (widget.isDirectMessage) {
+        _messagesSubscription = ServiceLocator.chatService.getDirectChatMessages(widget.chatId).listen(
+          (messages) {
+            if (mounted) {
+              print('ChatDetailScreen: Manually refreshed ${messages.length} direct messages');
+              setState(() {
+                _messages = messages;
+                _isLoading = false;
+              });
+              _loadReactionsForMessages();
+            }
+          },
+          onError: (error) {
+            print('Direct message refresh error: $error');
+          },
+        );
+      } else {
+        _messagesSubscription = ServiceLocator.chatService.getChatMessages(widget.chatId).listen(
+          (messages) {
+            if (mounted) {
+              print('ChatDetailScreen: Manually refreshed ${messages.length} meet chat messages');
+              setState(() {
+                _messages = messages;
+                _isLoading = false;
+              });
+              _loadReactionsForMessages();
+            }
+          },
+          onError: (error) {
+            print('Meet chat refresh error: $error');
+          },
+        );
+      }
+    } catch (e) {
+      print('Error refreshing messages: $e');
+    }
+  }
+
   Future<void> _markChatAsRead() async {
     try {
       // Only attempt to mark as read if the chat ID is not empty
@@ -154,9 +282,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       final userId = authProvider.user?.uid ?? 'demo-user-1';
       
       if (widget.isDirectMessage) {
-        await chatService.markDirectChatAsRead(widget.chatId, userId);
+        await ServiceLocator.chatService.markDirectChatAsRead(widget.chatId, userId);
       } else {
-        await chatService.markChatAsRead(widget.chatId, userId);
+        await ServiceLocator.chatService.markChatAsRead(widget.chatId, userId);
       }
     } catch (e) {
       print('Error marking chat as read: $e');
@@ -165,6 +293,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   @override
   void dispose() {
+    // Clear current chat from notification manager
+    chatNotificationManager.setCurrentChat(null);
+    
     _messageController.dispose();
     _scrollController.dispose();
     _messageFocusNode.dispose();
@@ -270,29 +401,32 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               children: [
                 // Messages list
                 Expanded(
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final message = _messages[index];
-                      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                      final isMe = message.senderId == (authProvider.user?.uid ?? 'demo-user-1');
-                      
-                      // Add date separator if needed
-                      bool showDateSeparator = false;
-                      if (index == 0 || 
-                          !_isSameDay(_messages[index - 1].timestamp, message.timestamp)) {
-                        showDateSeparator = true;
-                      }
-                      
-                      return Column(
-                        children: [
-                          if (showDateSeparator) _buildDateSeparator(message.timestamp),
-                          _buildMessageBubble(message, isMe, themeProvider),
-                        ],
-                      );
-                    },
+                  child: RefreshIndicator(
+                    onRefresh: _refreshMessages,
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final message = _messages[index];
+                        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                        final isMe = message.senderId == (authProvider.user?.uid ?? 'demo-user-1');
+                        
+                        // Add date separator if needed
+                        bool showDateSeparator = false;
+                        if (index == 0 || 
+                            !_isSameDay(_messages[index - 1].timestamp, message.timestamp)) {
+                          showDateSeparator = true;
+                        }
+                        
+                        return Column(
+                          children: [
+                            if (showDateSeparator) _buildDateSeparator(message.timestamp),
+                            _buildMessageBubble(message, isMe, themeProvider),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
                 
@@ -682,6 +816,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final message = _messageController.text.trim();
     if (message.isEmpty) return;
 
+    print('ChatDetailScreen: Sending message: "$message"');
     _messageController.clear();
 
     try {
@@ -692,50 +827,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         throw Exception('You need to be logged in to send messages');
       }
 
-      final userModel = await authService.getCurrentUser();
+      final userModel = await ServiceLocator.authService.getCurrentUser();
 
       if (userModel == null) {
         throw Exception('Failed to get user data');
       }
 
-      // Try enhanced message sending first, fallback to regular if it fails
-      bool success = false;
-      
-      try {
-        success = await chatService.sendEnhancedMessage(
-          chatId: widget.chatId,
-          senderId: user.uid,
-          senderName: user.displayName,
-          message: message,
-          type: 'text',
-          status: 'sent',
-        );
-      } catch (e) {
-        print('Enhanced message sending failed, using regular method: $e');
-        success = false;
-      }
-      
-      // Fallback to regular message sending if enhanced fails
-      if (!success) {
-        if (widget.isDirectMessage) {
-          // For direct messages, we need to provide the recipient ID
-          final recipientId = widget.directMessage?.userId ?? '';
-          await chatService.sendDirectMessage(widget.chatId, userModel, recipientId, message);
-        } else {
-          await chatService.sendChatMessage(widget.chatId, userModel, message);
-        }
-      }
-
       // Create optimistic message for immediate display
       final optimisticMessage = Message(
-        id: 'temp_${DateTime.now().millisecondsSinceEpoch}', // Temporary ID
+        id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
         senderId: user.uid,
         senderName: user.displayName,
         senderPhoto: user.photoURL,
         text: message,
         timestamp: DateTime.now(),
         chatId: widget.chatId,
-        isRead: true, // Mark as read since user sent it
+        isRead: true,
       );
       
       // Add message optimistically to UI immediately
@@ -744,7 +851,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       });
 
       // Auto-scroll to bottom immediately
-      Future.delayed(const Duration(milliseconds: 50), () {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
             _scrollController.position.maxScrollExtent,
@@ -754,8 +861,57 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         }
       });
 
-      // Remove the optimistic message after a few seconds when real message arrives
-      Future.delayed(const Duration(seconds: 2), () {
+      // Send message to backend
+      bool success = false;
+      
+      try {
+        print('ChatDetailScreen: Trying enhanced message sending...');
+        success = await ServiceLocator.chatService.sendEnhancedMessage(
+          chatId: widget.chatId,
+          senderId: user.uid,
+          senderName: user.displayName,
+          message: message,
+          type: 'text',
+          status: 'sent',
+        );
+        print('ChatDetailScreen: Enhanced message sending success: $success');
+      } catch (e) {
+        print('Enhanced message sending failed, using regular method: $e');
+        success = false;
+      }
+      
+      // Fallback to regular message sending if enhanced fails
+      if (!success) {
+        print('ChatDetailScreen: Using fallback message sending...');
+        if (widget.isDirectMessage) {
+          final recipientId = widget.directMessage?.userId ?? '';
+          await ServiceLocator.chatService.sendDirectMessage(widget.chatId, userModel, recipientId, message);
+        } else {
+          await ServiceLocator.chatService.sendChatMessage(widget.chatId, userModel, message);
+        }
+        print('ChatDetailScreen: Fallback message sending completed');
+      }
+
+      // Wait a bit for the message to be processed in the backend
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Manually refresh messages to ensure they appear immediately
+      _refreshMessages();
+
+      // Update chat list to reflect new message
+      if (!widget.isDirectMessage) {
+        try {
+          await ServiceLocator.persistentChatService.refreshChatParticipants(widget.chatId, widget.chat?.meetId ?? '');
+        } catch (e) {
+          print('Error refreshing chat participants after message: $e');
+        }
+      }
+
+      // Trigger callback to refresh parent chat list
+      widget.onMessageSent?.call();
+
+      // Set a timer to remove temporary messages if they don't get replaced
+      Timer(const Duration(seconds: 10), () {
         if (mounted) {
           setState(() {
             _messages.removeWhere((msg) => msg.id.startsWith('temp_'));
@@ -763,11 +919,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         }
       });
 
-      // No need to update state since we're listening to a stream
+      print('ChatDetailScreen: Message sending process completed');
     } catch (e) {
+      print('ChatDetailScreen: Error sending message: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to send message: ${e.toString()}')),
       );
+      
+      // Remove the optimistic message on error
+      setState(() {
+        _messages.removeWhere((msg) => msg.id.startsWith('temp_'));
+      });
     }
   }
 

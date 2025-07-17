@@ -6,7 +6,7 @@ import 'dart:async';
 class ScreenLockProvider with ChangeNotifier, WidgetsBindingObserver {
   bool _isLocked = false;
   bool _isInitialized = false;
-  bool _autoLockWhenBackgrounded = true; // Auto-lock when app is backgrounded
+  bool _autoLockWhenBackgrounded = false; // Disabled by default to prevent unwanted lock screens
 
   // Getters
   bool get isLocked => _isLocked;
@@ -15,7 +15,9 @@ class ScreenLockProvider with ChangeNotifier, WidgetsBindingObserver {
 
   // Setters
   set autoLockWhenBackgrounded(bool value) {
-    _autoLockWhenBackgrounded = value;
+    // Note: Auto-lock is disabled by design - only manual lock/unlock is allowed
+    // This setter is kept for compatibility but auto-lock will remain disabled
+    _autoLockWhenBackgrounded = false; // Force to false regardless of input
     notifyListeners();
   }
   // Constructor
@@ -24,10 +26,7 @@ class ScreenLockProvider with ChangeNotifier, WidgetsBindingObserver {
     // Register for lifecycle events
     WidgetsBinding.instance.addObserver(this);
     
-    // Check if the device was locked and perform auto-lock
-    Future.delayed(const Duration(milliseconds: 500), () {
-      _checkDeviceLockStatus();
-    });
+    // Only manual lock/unlock is allowed - no automatic locking
   }
 
   Future<void> _initialize() async {
@@ -147,28 +146,6 @@ class ScreenLockProvider with ChangeNotifier, WidgetsBindingObserver {
     }
   }
 
-  // Check device lock status (for auto-locking)
-  Future<void> _checkDeviceLockStatus() async {
-    try {
-      if (!_isLocked && _autoLockWhenBackgrounded) {
-        // Use platform channel to check if device is locked
-        const platform = MethodChannel('com.echoless.the_meet_app/device_state');
-        try {
-          final isDeviceLocked = await platform.invokeMethod<bool>('isDeviceLocked') ?? false;
-          if (isDeviceLocked) {
-            debugPrint('Device is locked, auto-locking app screen');
-            await lockScreen();
-          }
-        } catch (e) {
-          // If the platform method isn't implemented, ignore this error
-          debugPrint('Could not check device lock status: $e');
-        }
-      }
-    } catch (e) {
-      debugPrint('Error checking device lock status: $e');
-    }
-  }
-
   // Toggle lock state
   Future<void> toggleLock() async {
     if (_isLocked) {
@@ -183,15 +160,8 @@ class ScreenLockProvider with ChangeNotifier, WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     debugPrint('App lifecycle state changed: $state');
     
-    // If app is paused (backgrounded) and auto-lock is enabled, lock the screen
-    if (state == AppLifecycleState.paused && _autoLockWhenBackgrounded && !_isLocked) {
-      debugPrint('App backgrounded, auto-locking screen');
-      lockScreen();
-    } 
-    // If app is resumed, check if the device was locked
-    else if (state == AppLifecycleState.resumed) {
-      _checkDeviceLockStatus();
-    }
+    // Auto-lock is disabled - only manual lock/unlock is allowed
+    // No automatic locking based on app lifecycle or device state
   }
 
   @override

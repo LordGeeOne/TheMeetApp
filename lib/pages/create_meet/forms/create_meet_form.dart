@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/models/meet_form_data.dart';
+import 'package:the_meet_app/models/location_prediction.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/services/database_service.dart';
 import 'package:the_meet_app/services/image_upload_service.dart';
@@ -207,6 +208,20 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
       print('Error getting location: $e');
     } finally {
       setState(() => _isGettingCurrentLocation = false);
+    }
+  }
+
+  // Get coordinates for a selected location prediction
+  Future<void> _getLocationCoordinates(LocationPrediction prediction) async {
+    try {
+      final coordinates = await _mapService.getPlaceCoordinates(prediction.placeId);
+      setState(() {
+        _formData.latitude = coordinates['latitude'];
+        _formData.longitude = coordinates['longitude'];
+      });
+    } catch (e) {
+      print('Error getting coordinates for selected location: $e');
+      // Keep default coordinates (0.0, 0.0) if coordinates can't be retrieved
     }
   }
 
@@ -450,13 +465,28 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
                             controller: _locationController,
                             predictions: _locationPredictions,
                             isLoading: _isLoadingPredictions,
-                            onChanged: _getLocationPredictions,
+                            onChanged: (value) {
+                              _getLocationPredictions(value);
+                              // Update form data with typed location and default coordinates
+                              setState(() {
+                                _formData.location = value;
+                                // Set default coordinates for custom locations
+                                // These will be overridden if user selects from predictions
+                                if (value.isNotEmpty) {
+                                  _formData.latitude = 0.0;
+                                  _formData.longitude = 0.0;
+                                }
+                              });
+                            },
                             onLocationSelected: (prediction) async {
                               setState(() {
                                 _locationController.text = prediction.description;
                                 _formData.location = prediction.description;
                                 _locationPredictions = const LocationPredictionList([]);
                               });
+                              
+                              // Get coordinates for the selected prediction
+                              await _getLocationCoordinates(prediction);
                             },
                             onGetCurrentLocation: _getCurrentLocation,
                             isGettingCurrentLocation: _isGettingCurrentLocation,

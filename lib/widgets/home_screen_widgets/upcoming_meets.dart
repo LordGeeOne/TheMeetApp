@@ -416,7 +416,7 @@ class UpcomingMeets extends StatelessWidget {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          isStarted ? timeText : "In: $timeText",
+                          isStarted ? timeText : "Starts in: $timeText",
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,

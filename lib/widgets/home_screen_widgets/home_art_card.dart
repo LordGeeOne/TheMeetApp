@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
+import 'package:the_meet_app/widgets/safewalk_status_widget.dart';
 
 class ArtCard extends StatelessWidget {
   final double scrollOffset;
@@ -80,8 +81,9 @@ class ArtCard extends StatelessWidget {
                       height: 1.4,
                     ),
                   ),
-                  // SafeWalk status placeholder - can be expanded later
-                  const SizedBox.shrink(),
+                  const SizedBox(height: 16),
+                  // SafeWalk status widget - the widget itself handles visibility
+                  const SafeWalkStatusWidget(),
                 ],
               ),
             ),

@@ -26,6 +26,13 @@ class MeetCard extends StatelessWidget {
     final now = DateTime.now();
     final difference = meetTime.difference(now);
     
+    // Debug: Print the exact times being compared
+    print('DEBUG TIME CALC:');
+    print('  Current time: $now');
+    print('  Meet time: $meetTime');
+    print('  Difference: ${difference.inMinutes} minutes');
+    print('  Difference: ${difference.inHours} hours');
+    
     if (difference.isNegative) {
       // Calculate time elapsed since start
       final elapsed = now.difference(meetTime);
@@ -43,22 +50,24 @@ class MeetCard extends StatelessWidget {
       return ('Started $timeAgo', true);
     }
     
+    // Calculate time remaining until meet starts
+    String timeRemaining;
     if (difference.inDays > 0) {
-      return ('${difference.inDays}d', false);
-    }
-    
-    if (difference.inHours > 0) {
-      if (difference.inHours == 1) {
-        return ('1h', false);
+      timeRemaining = '${difference.inDays}d ${difference.inHours % 24}h';
+    } else if (difference.inHours > 0) {
+      final minutes = difference.inMinutes % 60;
+      if (minutes > 0) {
+        timeRemaining = '${difference.inHours}h ${minutes.abs()}m';
+      } else {
+        timeRemaining = '${difference.inHours}h';
       }
-      return ('${difference.inHours}h', false);
+    } else if (difference.inMinutes > 0) {
+      timeRemaining = '${difference.inMinutes}m';
+    } else {
+      timeRemaining = 'Now';
     }
     
-    if (difference.inMinutes > 0) {
-      return ('${difference.inMinutes}m', false);
-    }
-    
-    return ('Now', false);
+    return (timeRemaining, false);
   }
 
   // Helper method to get icon and color based on meet type
@@ -72,6 +81,8 @@ class MeetCard extends StatelessWidget {
         return (Icons.restaurant, AppColors.successGreen);
       case 'activity':
         return (Icons.sports_basketball, AppColors.purpleAccent);
+      case 'safewalk':
+        return (Icons.security, Colors.red);
       default:
         return (Icons.group, AppColors.primaryBlue);
     }

@@ -34,7 +34,32 @@ class Meet {
     try {
       // Try both 'meet_time' (database column) and 'time' (legacy)
       final timeString = (data['meet_time'] ?? data['time']) as String?;
-      final time = timeString != null ? DateTime.parse(timeString) : DateTime.now();
+      DateTime time;
+      
+      if (timeString != null) {
+        // Parse the time and treat it as local time instead of UTC
+        print('DEBUG MEET PARSING:');
+        print('  Original time string: $timeString');
+        
+        // Check if the time is in UTC format (either Z or +00:00)
+        bool isUTC = timeString.endsWith('Z') || timeString.contains('+00:00');
+        
+        if (isUTC) {
+          // Remove the UTC timezone indicators and treat it as local time
+          String localTimeString = timeString
+              .replaceAll('Z', '')
+              .replaceAll('+00:00', '');
+          time = DateTime.parse(localTimeString);
+          print('  Converted UTC to local: $time');
+        } else {
+          // Parse as is (already local time)
+          time = DateTime.parse(timeString);
+          print('  Using parsed time: $time');
+        }
+      } else {
+        time = DateTime.now();
+        print('  Using current time: $time');
+      }
       
       // Parse participant_ids from meet_participants
       List<String> participantIds = [];

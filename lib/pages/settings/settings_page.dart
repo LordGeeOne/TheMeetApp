@@ -4,6 +4,7 @@ import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/pages/safe_module/safe_module_page.dart';
 import 'package:the_meet_app/widgets/navigation/consistent_app_bar.dart';
 import 'package:the_meet_app/pages/settings/theme_selector_page.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -142,22 +143,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _buildSectionTitle(context, 'Account'),
               _buildSettingCard(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.exit_to_app,
-                        color: Colors.redAccent),
-                      title: const Text('Sign Out'),
-                      onTap: () => _showSignOutConfirmation(context, authProvider),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.delete_forever_outlined,
-                        color: Colors.redAccent),
-                      title: const Text('Delete Account'),
-                      onTap: () => _showDeleteAccountConfirmation(context, authProvider),
-                    ),
-                  ],
+                child: ListTile(
+                  leading: const Icon(Icons.exit_to_app,
+                    color: Colors.redAccent),
+                  title: const Text('Sign Out'),
+                  onTap: () => _showSignOutConfirmation(context, authProvider),
                 ),
               ),
               _buildSectionTitle(context, 'Help & Support'),
@@ -178,8 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: theme.colorScheme.primary),
                       title: const Text('Send Feedback'),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _showHelpSupportDialog(context, 'Send Feedback',
-                        'Report an issue or suggest a feature.'),
+                      onTap: () => _openFeedbackForm(context),
                     ),
                     const Divider(height: 1),
                     ListTile(
@@ -278,80 +267,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showDeleteAccountConfirmation(BuildContext context, AuthProvider authProvider) {
-    final TextEditingController passwordController = TextEditingController();
-    bool isLoading = false;
-
-    showDialog(
-      context: context,
-      barrierDismissible: !isLoading,
-      builder: (BuildContext dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Delete Account'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Text(
-                      'This action is irreversible. All your data will be permanently deleted. Please enter your password to confirm.'),
-                  TextField(
-                    controller: passwordController,
-                    decoration: const InputDecoration(labelText: 'Password'),
-                    obscureText: true,
-                  ),
-                ],
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: isLoading ? null : () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  onPressed: isLoading ? null : () async {
-                    if (passwordController.text.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Password is required to delete account.')),
-                      );
-                      return;
-                    }
-                    setDialogState(() => isLoading = true);
-                    try {
-                      bool success = await authProvider.deleteUserAccount(passwordController.text); // Corrected method name
-                      setDialogState(() => isLoading = false);
-
-                      if (success) {
-                        Navigator.of(dialogContext).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Account deleted successfully.')),
-                        );
-                        // Ensure proper navigation after account deletion
-                        if (mounted) {
-                           Navigator.of(context).pushNamedAndRemoveUntil('/login', (Route<dynamic> route) => false);
-                        }
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Failed to delete account. Check password or try again later.')),
-                        );
-                      }
-                    } catch (e) {
-                       setDialogState(() => isLoading = false);
-                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error: ${e.toString().replaceFirst("Exception: ", "")}')),
-                       );
-                    }
-                  },
-                  child: isLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red)) : const Text('Delete'),
-                ),
-              ],
-            );
-          }
-        );
-      },
-    ).then((_) => passwordController.dispose());
-  }
-
   void _showHelpSupportDialog(BuildContext context, String title, String content) {
     showDialog(
       context: context,
@@ -370,5 +285,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       },
     );
+  }
+
+  Future<void> _openFeedbackForm(BuildContext context) async {
+    const feedbackUrl = 'https://docs.google.com/forms/d/e/1FAIpQLScHiHcGSt2uW78HvNh4j3HtPMppITnHyNKgpNDF0YgDqqjEIA/viewform?usp=dialog';
+    
+    try {
+      final Uri uri = Uri.parse(feedbackUrl);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not open feedback form. Please try again later.'),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error opening feedback form: $e'),
+          ),
+        );
+      }
+    }
   }
 }
