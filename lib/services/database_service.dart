@@ -225,14 +225,31 @@ class DatabaseService {
         // Check if user is the creator
         final meetResponse = await _supabase
             .from('meets')
-            .select('creator_id')
+            .select('creator_id, chat_id')
             .eq('id', meetId)
             .single();
 
-        if (meetResponse['creator_id'] == userId) {
-          // If creator leaves, delete the meet
-          // This should be handled by a separate delete method
-          return false; // For now, don't allow creator to leave
+        final isCreator = meetResponse['creator_id'] == userId;
+        final chatId = meetResponse['chat_id'];
+
+        if (isCreator) {
+          // If creator leaves, add system message and mark meet as creator-left
+          await _addSystemMessage(
+            chatId, 
+            'Host left the meet',
+            'system_host_left'
+          );
+          
+          // Mark the meet as inactive since creator left
+          await _supabase
+              .from('meets')
+              .update({
+                'status': 'inactive',
+                'updated_at': DateTime.now().toUtc().toIso8601String()
+              })
+              .eq('id', meetId);
+              
+          return true;
         }
 
         // Update participant status to 'left'
@@ -247,6 +264,25 @@ class DatabaseService {
         print('Error leaving meet: $e');
         return false;
       }
+    }
+  }
+
+  // Helper method to add system messages
+  Future<void> _addSystemMessage(String chatId, String content, String messageType) async {
+    if (chatId.isEmpty) return;
+    
+    try {
+      await _supabase.from('messages').insert({
+        'chat_id': chatId,
+        'sender_id': '00000000-0000-0000-0000-000000000000', // System user ID
+        'sender_name': 'System',
+        'message': content,
+        'type': messageType,
+        'status': 'sent',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    } catch (e) {
+      print('Error adding system message: $e');
     }
   }
 

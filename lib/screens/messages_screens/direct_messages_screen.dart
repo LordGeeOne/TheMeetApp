@@ -8,12 +8,14 @@ class DirectMessagesScreen extends StatefulWidget {
   final List<DirectMessage> directMessages;
   final String userId;
   final VoidCallback onRefresh;
+  final bool isLoading;
 
   const DirectMessagesScreen({
     super.key,
     required this.directMessages,
     required this.userId,
     required this.onRefresh,
+    this.isLoading = false,
   });
 
   @override
@@ -55,8 +57,88 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
     }
   }
 
+  Widget _buildShimmerDirectMessageTile() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Shimmer avatar
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.grey[300],
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 16),
+          // Shimmer content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 120,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    Container(
+                      width: 60,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShimmerLoading() {
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: 0, bottom: 80),
+      itemCount: 6, // Show 6 shimmer items
+      itemBuilder: (context, index) {
+        return AnimatedContainer(
+          duration: Duration(milliseconds: 1000 + (index * 100)),
+          child: ShimmerWidget(
+            child: _buildShimmerDirectMessageTile(),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Show shimmer loading if explicitly loading
+    if (widget.isLoading) {
+      return _buildShimmerLoading();
+    }
+
     if (widget.directMessages.isEmpty) {
       return Center(
         child: Column(
@@ -206,6 +288,68 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class ShimmerWidget extends StatefulWidget {
+  final Widget child;
+
+  const ShimmerWidget({super.key, required this.child});
+
+  @override
+  State<ShimmerWidget> createState() => _ShimmerWidgetState();
+}
+
+class _ShimmerWidgetState extends State<ShimmerWidget>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 1500),
+      vsync: this,
+    );
+    _animation = Tween<double>(begin: -1.0, end: 2.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+    _animationController.repeat();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) {
+        return ShaderMask(
+          shaderCallback: (rect) {
+            return LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: const [
+                Colors.transparent,
+                Colors.white54,
+                Colors.transparent,
+              ],
+              stops: [
+                _animation.value - 1,
+                _animation.value,
+                _animation.value + 1,
+              ],
+            ).createShader(rect);
+          },
+          child: widget.child,
+        );
+      },
     );
   }
 }

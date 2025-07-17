@@ -317,6 +317,7 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                         stream: _meetChatsStream,
                         builder: (context, snapshot) {
                           List<Chat> meetChats = [];
+                          bool isLoading = false;
                           
                           if (snapshot.hasData) {
                             meetChats = snapshot.data!;
@@ -326,6 +327,8 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                             print('Meet chats stream error: ${snapshot.error}');
                             meetChats = _meetChats;
                           } else {
+                            // Show loading when waiting for data
+                            isLoading = snapshot.connectionState == ConnectionState.waiting;
                             meetChats = _meetChats;
                           }
                           
@@ -338,6 +341,7 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                               meetChats: _getFilteredMeetChats(meetChats),
                               userId: userId,
                               onRefresh: _loadMessages,
+                              isLoading: isLoading && meetChats.isEmpty,
                             ),
                           );
                         },
@@ -347,6 +351,7 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                         stream: _directMessagesStream,
                         builder: (context, snapshot) {
                           List<DirectMessage> directMessages = [];
+                          bool isLoading = false;
                           
                           if (snapshot.hasData) {
                             directMessages = snapshot.data!;
@@ -355,6 +360,8 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                             print('Direct messages stream error: ${snapshot.error}');
                             directMessages = _directMessages;
                           } else {
+                            // Show loading when waiting for data
+                            isLoading = snapshot.connectionState == ConnectionState.waiting;
                             directMessages = _directMessages;
                           }
                           
@@ -367,6 +374,7 @@ class MessagesScreenState extends State<MessagesScreen> with TickerProviderState
                               directMessages: _getFilteredDirectMessages(directMessages),
                               userId: userId,
                               onRefresh: _loadMessages,
+                              isLoading: isLoading && directMessages.isEmpty,
                             ),
                           );
                         },

@@ -31,7 +31,7 @@ class UpcomingMeets extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         SizedBox(
-          height: 220,
+          height: 250,
           child: isLoading || showShimmer
               ? _buildEnhancedShimmerLoading()
               : upcomingMeets.isEmpty
@@ -403,21 +403,29 @@ class UpcomingMeets extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const Spacer(),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
                       const Icon(
                         Icons.access_time,
                         size: 14,
                         color: Color(0xFF757F8C),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        isStarted ? timeText : "In: $timeText",
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: isStarted
-                              ? Colors.redAccent
-                              : Colors.green,
+                      Expanded(
+                        child: Text(
+                          isStarted ? timeText : "In: $timeText",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: isStarted
+                                ? Colors.redAccent
+                                : Colors.green,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],

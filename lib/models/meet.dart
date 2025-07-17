@@ -200,9 +200,9 @@ class Meet {
       'type': type,
       'max_participants': maxParticipants,
       'creator_id': creatorId,
-      'participant_ids': participantIds,
       'image_url': imageUrl,
       'chat_id': chatId, // Added chatId to the map
+      // Note: participant_ids is handled separately via meet_participants table
     };
   }
 

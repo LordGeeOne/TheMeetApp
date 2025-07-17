@@ -23,6 +23,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _confirmPasswordObscure = true;
   bool _isSignUp = false; // Simple toggle instead of tabs
   bool _isWarning = false;
+  bool _showSignUpPrompt = false; // Show "Don't have an account yet?" text
 
   @override
   void dispose() {
@@ -36,9 +37,13 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _handleEmailSignIn() async {
     if (!_formKey.currentState!.validate()) return;
     
+    // Dismiss keyboard
+    FocusScope.of(context).unfocus();
+    
     setState(() {
       _isLoading = true;
       _errorMessage = '';
+      _showSignUpPrompt = false; // Clear prompt when starting new attempt
     });
     
     try {
@@ -54,8 +59,11 @@ class _LoginPageState extends State<LoginPage> {
       }
     } catch (error) {
       if (mounted) {
+        final parsedError = _parseSupabaseError(error.toString());
         setState(() {
-          _errorMessage = _parseSupabaseError(error.toString());
+          _errorMessage = parsedError;
+          // Show sign up prompt only for invalid email message
+          _showSignUpPrompt = parsedError.contains('Please enter a valid email address');
         });
       }
     } finally {
@@ -69,6 +77,9 @@ class _LoginPageState extends State<LoginPage> {
   
   Future<void> _handleEmailSignUp() async {
     if (!_formKey.currentState!.validate()) return;
+    
+    // Dismiss keyboard
+    FocusScope.of(context).unfocus();
     
     setState(() {
       _isLoading = true;
@@ -147,11 +158,13 @@ class _LoginPageState extends State<LoginPage> {
           // Background layer
           LoginBackground(
             isSignUp: _isSignUp,
+            showSignUpPrompt: _showSignUpPrompt,
             onToggle: () {
               setState(() {
                 _isSignUp = !_isSignUp;
                 _errorMessage = '';
                 _isWarning = false;
+                _showSignUpPrompt = false; // Reset prompt when toggling
                 _formKey.currentState?.reset();
               });
             },

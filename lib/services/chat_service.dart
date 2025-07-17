@@ -913,4 +913,70 @@ class ChatService {
       ),
     ];
   }
+
+  // Leave a chat (for participants)
+  Future<bool> leaveChat(String chatId, String userId) async {
+    if (_configProvider.isDemo) {
+      return true;
+    }
+
+    try {
+      // Remove user from chat participants
+      await _supabase
+          .from('chat_participants')
+          .delete()
+          .eq('chat_id', chatId)
+          .eq('user_id', userId);
+      
+      return true;
+    } catch (e) {
+      print('Error leaving chat: $e');
+      return false;
+    }
+  }
+
+  // Delete an entire chat (only for meet creators)
+  Future<bool> deleteChat(String chatId, String userId) async {
+    if (_configProvider.isDemo) {
+      return true;
+    }
+
+    try {
+      // First verify the user is authorized to delete this chat
+      // This would typically be the meet creator
+      final meetResponse = await _supabase
+          .from('meets')
+          .select('creator_id')
+          .eq('chat_id', chatId)
+          .single();
+
+      if (meetResponse['creator_id'] != userId) {
+        print('User not authorized to delete this chat');
+        return false;
+      }
+
+      // Delete all messages in the chat
+      await _supabase
+          .from('messages')
+          .delete()
+          .eq('chat_id', chatId);
+
+      // Delete all chat participants
+      await _supabase
+          .from('chat_participants')
+          .delete()
+          .eq('chat_id', chatId);
+
+      // Delete the chat itself
+      await _supabase
+          .from('chats')
+          .delete()
+          .eq('id', chatId);
+
+      return true;
+    } catch (e) {
+      print('Error deleting chat: $e');
+      return false;
+    }
+  }
 }

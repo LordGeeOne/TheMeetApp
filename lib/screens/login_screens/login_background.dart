@@ -6,11 +6,13 @@ import 'package:the_meet_app/providers/theme_provider.dart';
 class LoginBackground extends StatefulWidget {
   final bool isSignUp;
   final VoidCallback onToggle;
+  final bool showSignUpPrompt;
 
   const LoginBackground({
     super.key,
     required this.isSignUp,
     required this.onToggle,
+    this.showSignUpPrompt = false,
   });
 
   @override
@@ -109,24 +111,41 @@ class _LoginBackgroundState extends State<LoginBackground> with SingleTickerProv
                               letterSpacing: -0.5,
                             ),
                           ),
-                          // Toggle button
-                          TextButton(
-                            onPressed: widget.onToggle,
-                            style: TextButton.styleFrom(
-                              backgroundColor: Colors.white.withOpacity(0.15),
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
+                          // Toggle section with text and button
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              // Only show prompt text for invalid login in login mode
+                              if (!widget.isSignUp && widget.showSignUpPrompt)
+                                Text(
+                                  "Don't have an account yet?",
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.8),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              if (!widget.isSignUp && widget.showSignUpPrompt)
+                                const SizedBox(height: 4),
+                              TextButton(
+                                onPressed: widget.onToggle,
+                                style: TextButton.styleFrom(
+                                  backgroundColor: Colors.white.withOpacity(0.15),
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                ),
+                                child: Text(
+                                  widget.isSignUp ? "Sign In" : "Sign Up",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              widget.isSignUp ? "Sign In" : "Sign Up",
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                            ],
                           ),
                         ],
                       ),

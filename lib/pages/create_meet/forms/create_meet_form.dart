@@ -692,7 +692,13 @@ class _CreateMeetFormState extends State<CreateMeetForm> {
           context,
           '${widget.meetType} meet created successfully!'
         );
-        Navigator.popUntil(context, (route) => route.isFirst);
+        // Navigate back to home tab to refresh the meet list
+        Navigator.pushNamedAndRemoveUntil(
+          context, 
+          '/home', 
+          (route) => false,
+          arguments: 0, // Home tab index
+        );
       }
     } catch (e) {
       print('Error during meet creation: $e');

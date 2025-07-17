@@ -71,23 +71,13 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
     final customTheme = themeProvider.currentCustomTheme;
     final scaffoldBackground = customTheme?.colorCategories['Background Colors']?['Scaffold Background'] 
         ?? Colors.grey.shade50;
-    
-    // Use SafeWalk-specific red color for the gradient
-    final safeWalkColor = customTheme?.colorCategories['Status Colors']?['Error'] ?? Colors.red;
-    final safeWalkGradient = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        safeWalkColor,
-        safeWalkColor.withOpacity(0.7),
-      ],
-    );
         
     return Scaffold(
       backgroundColor: scaffoldBackground,
       body: Container(
         decoration: BoxDecoration(
-          gradient: safeWalkGradient,
+          color: customTheme?.colorCategories['Primary Colors']?['Primary Color'] ??
+              const Color(0xFFCD1338), // Default to SPU primary color - same as login
         ),
         child: Stack(
           children: [
@@ -451,8 +441,38 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                             ),
                             const Divider(height: 1),
                             SwitchListTile(
-                              title: const Text('Enable Emergency Alerts'),
-                              subtitle: const Text('Press power button 5 times to send panic alert'),
+                              title: Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text('Enable Emergency Alerts'),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (BuildContext context) {
+                                          return AlertDialog(
+                                            title: const Text('Emergency Alert Setup'),
+                                            content: const Text('To set panic buttons go to Settings > Safe Module'),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.of(context).pop(),
+                                                child: const Text('OK'),
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      );
+                                    },
+                                    child: const Icon(
+                                      Icons.info_outline,
+                                      size: 20,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              subtitle: const Text('Press your set emergency alert buttons to send a panic alert'),
                               value: _enableEmergencyAlerts,
                               activeColor: Colors.red,
                               onChanged: (value) {
@@ -536,7 +556,7 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
                       const SizedBox(height: 24),
                       Center(
                         child: Text(
-                          'SPU Campus security: 0800-SAFETY (0800-723389)',
+                          'SPU Campus security: (+27) 53-491-0000',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey[600],
@@ -663,7 +683,13 @@ class _SafeWalkFormState extends State<SafeWalkForm> {
       print('SafeWalk created successfully with chat');
       
       if (mounted) {
-        Navigator.pop(context, meetId);
+        // Navigate back to home tab to refresh the meet list
+        Navigator.pushNamedAndRemoveUntil(
+          context, 
+          '/home', 
+          (route) => false,
+          arguments: 0, // Home tab index
+        );
       }
     } catch (e) {
       print('Error in _submitForm: $e');

@@ -9,35 +9,67 @@ class CampusLocationService {
   
   // Campus locations for SafeWalk
   static const List<String> campusLocations = [
-    // Residences
-    'Kopano Residence',
-    'Ametis Residence', 
-    'Ithemba Residence',
-    'Ubuntu Residence',
-    'YCrescent Residence',
-    'South Point Residence',
-    'Student Village',
-    // Main campus areas
-    'South Campus Main Gate',
-    'North Campus Main Gate', 
+    // Student accommodations
+    '5 Welgevonden',
+    '1 Cohen Street',
+    '3 Cohen Street',
+    '7 Cohen Street',
+    '80 Lawson Street',
+    '92 Lawson Street',
+    '42 Lawson Street',
+    '41 Lawson Street',
+    '39 Lawson Street',
+    '38 Lawson Street',
+    '37 Lawson Street',
+    '20 Scanlan Street',
+    '17 Scanlan Street',
+    '31 Holland Street',
+    '102 Waterworks',
+    '17 Bishops Road',
+    '1 Bishops Road',
+    'Scanlan 5',
+    'Scanlan 7',
+    'Scanlan 9',
+    'Scanlan McGregor',
+    '1 Pienaar Street',
+    '3 Pienaar Street',
+    '4 Pienaar Street',
+    '5 Pienaar Street',
+    '16 Pienaar Street',
+    '35 Law Street',
+    '36 Law Street',
+    '43 Law Street',
+    '46 Law Street',
+    '48 Law Street',
+    '1 Harhof Street',
+    '54 Black Street',
+    '54A Black Street',
+    '11 Hunt Street',
+    '36 Black Street',
+    '1 Angel Street',
+    '19 Truter Street',
+    '21 Truter Street',
+    '13 Meyer Street',
+    '3 Saga Street',
+    '27 Waterworks',
+    '22 Jan Hofmeyer',
+    '10 Golden Gate',
+    '3 Dalham Road',
+    '2 Custom Road',
+    '803 Mount Curtis Road',
+    '33 Woodley Street',
+    '44 De Beers',
+    // Campus locations
+    'Templar',
+    'Mhudi',
+    'South Campus',
+    'Moroka',
+    'SPU Library',
     'Central Campus',
-    'Library',
-    'Student Centre',
-    'Sport Centre',
+    'Madeira',
     'Rathaga',
-    'Mhudi Precinct',
-    'Medical School',
-    'Science Building',
-    'Engineering Building',
-    'Art Centre',
-    'Commerce Building',
-    'Law Building',
-    // Off-campus nearby locations
-    'Campus Square Mall',
-    'Melville',
-    'Auckland Park',
-    'Bus Station',
-    'Train Station',
+    'Rise',
+    'South Campus Field',
   ];
 
   // Location coordinates for campus locations
@@ -115,9 +147,9 @@ class CampusLocationService {
   /// Get security contact for specific area
   static String getSecurityContact(String locationName) {
     if (isHighSecurityArea(locationName)) {
-      return '0800-SAFETY (0800-723389)';
+      return '(+27) 53-491-0000';
     }
-    return '0800-SAFETY (0800-723389)'; // General campus security
+    return '(+27) 53-491-0000'; // General campus security
   }
 
   /// Validate SafeWalk route for safety
