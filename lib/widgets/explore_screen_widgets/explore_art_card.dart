@@ -41,35 +41,40 @@ class ExploreArtCard extends StatelessWidget {
       child: Row(
         children: [
           ...meetTypes.map((type) => Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.3),
-                  width: 1,
-                ),
-                color: selectedType == type 
-                  ? Colors.white.withOpacity(0.2)
-                  : Colors.white.withOpacity(0.1),
-              ),
-              child: InkWell(
-                onTap: () => onTypeSelected(true, type),
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Text(
-                    type,
-                    style: TextStyle(
-                      color: selectedType == type ? Colors.white : Colors.white.withOpacity(0.7),
-                      fontSize: 14,
-                      fontWeight: selectedType == type ? FontWeight.w600 : FontWeight.w400,
+                padding: const EdgeInsets.only(right: 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.3),
+                      width: 1,
+                    ),
+                    color: selectedType == type
+                        ? Colors.white.withOpacity(0.2)
+                        : Colors.white.withOpacity(0.1),
+                  ),
+                  child: InkWell(
+                    onTap: () => onTypeSelected(true, type),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      child: Text(
+                        type,
+                        style: TextStyle(
+                          color: selectedType == type
+                              ? Colors.white
+                              : Colors.white.withOpacity(0.7),
+                          fontSize: 14,
+                          fontWeight: selectedType == type
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          )),
+              )),
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
@@ -78,22 +83,27 @@ class ExploreArtCard extends StatelessWidget {
                 width: 1,
               ),
               color: selectedDate != null
-                ? Colors.white.withOpacity(0.2)
-                : Colors.white.withOpacity(0.1),
+                  ? Colors.white.withOpacity(0.2)
+                  : Colors.white.withOpacity(0.1),
             ),
             child: InkWell(
               onTap: () => onDateSelected(selectedDate == null),
               borderRadius: BorderRadius.circular(20),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Text(
-                  selectedDate == null 
-                    ? 'Date' 
-                    : '${selectedDate!.day}/${selectedDate!.month}',
+                  selectedDate == null
+                      ? 'Date'
+                      : '${selectedDate!.day}/${selectedDate!.month}',
                   style: TextStyle(
-                    color: selectedDate != null ? Colors.white : Colors.white.withOpacity(0.7),
+                    color: selectedDate != null
+                        ? Colors.white
+                        : Colors.white.withOpacity(0.7),
                     fontSize: 14,
-                    fontWeight: selectedDate != null ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: selectedDate != null
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                   ),
                 ),
               ),
@@ -107,7 +117,7 @@ class ExploreArtCard extends StatelessWidget {
   Widget _buildViewSwitcher() {
     return Theme(
       data: ThemeData(
-        tabBarTheme: const TabBarTheme(
+        tabBarTheme: const TabBarThemeData(
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
         ),

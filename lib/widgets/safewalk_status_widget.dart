@@ -5,7 +5,7 @@ import 'dart:async';
 
 class SafeWalkStatusWidget extends StatefulWidget {
   final bool mini;
-  
+
   const SafeWalkStatusWidget({
     super.key,
     this.mini = false,
@@ -15,8 +15,9 @@ class SafeWalkStatusWidget extends StatefulWidget {
   State<SafeWalkStatusWidget> createState() => _SafeWalkStatusWidgetState();
 }
 
-class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;  
+class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
   bool _isPressed = false;
   String? _buttonName;
   Timer? _alertTimer;
@@ -30,9 +31,13 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
       duration: const Duration(milliseconds: 500),
     );
     _animationController.repeat(reverse: true);
-      // Update time remaining every minute
-    _timeRemainingTimer = Timer.periodic(const Duration(seconds: 60), (_) {
-      setState(() {}); // Just trigger a rebuild to update time remaining
+
+    // Update time remaining every 2 minutes instead of every minute for better performance
+    // Most users don't need minute-by-minute accuracy for remaining time display
+    _timeRemainingTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (mounted) {
+        setState(() {}); // Just trigger a rebuild to update time remaining
+      }
     });
   }
 
@@ -63,18 +68,18 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
       });
     }
   }
-  
+
   // Format the time remaining string
   String _formatTimeRemaining(DateTime? endTime) {
     if (endTime == null) return '';
-    
+
     final now = DateTime.now();
     if (now.isAfter(endTime)) return 'Ending soon';
-    
+
     final difference = endTime.difference(now);
     final hours = difference.inHours;
     final minutes = difference.inMinutes % 60;
-    
+
     if (hours > 0) {
       return '${hours}h ${minutes}m left';
     } else {
@@ -92,7 +97,7 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
           debugPrint("SafeWalkStatusWidget stream error: ${snapshot.error}");
           return const SizedBox.shrink();
         }
-        
+
         // If still waiting for data, show nothing yet
         if (!snapshot.hasData) {
           return const SizedBox.shrink();
@@ -101,26 +106,28 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
         // Use null checks and safe casting to prevent runtime errors
         bool isMonitoring = false;
         int activeMeetCount = 0;
-        
+
         try {
           isMonitoring = snapshot.data?['isMonitoring'] ?? false;
-          activeMeetCount = (snapshot.data?['activeMeetIds'] is List) 
-              ? (snapshot.data!['activeMeetIds'] as List).length 
+          activeMeetCount = (snapshot.data?['activeMeetIds'] is List)
+              ? (snapshot.data!['activeMeetIds'] as List).length
               : 0;
         } catch (e) {
           debugPrint('Error reading monitoring status: $e');
           // Keep default values if there's an error
         }
-          
+
         // Get recent meet data for time remaining calculation
         String timeRemaining = '';
-        
+
         // Calculate time remaining if we have recent meet data
         try {
           if (snapshot.hasData && snapshot.data!.containsKey('recentMeet')) {
-            final recentMeetData = snapshot.data!['recentMeet'] as Map<String, dynamic>?;
-            
-            if (recentMeetData != null && recentMeetData.containsKey('endTime')) {
+            final recentMeetData =
+                snapshot.data!['recentMeet'] as Map<String, dynamic>?;
+
+            if (recentMeetData != null &&
+                recentMeetData.containsKey('endTime')) {
               final endTimeString = recentMeetData['endTime'] as String?;
               if (endTimeString != null) {
                 final endTime = DateTime.parse(endTimeString);
@@ -132,11 +139,14 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
           debugPrint('Error processing time remaining data: $e');
           timeRemaining = '';
         }
-          
+
         // Check for button press in the stream
-        if (snapshot.hasData && snapshot.data!.containsKey('buttonPressed') && snapshot.data!['buttonPressed'] != null) {
+        if (snapshot.hasData &&
+            snapshot.data!.containsKey('buttonPressed') &&
+            snapshot.data!['buttonPressed'] != null) {
           try {
-            final buttonData = snapshot.data!['buttonPressed'] as Map<String, dynamic>;
+            final buttonData =
+                snapshot.data!['buttonPressed'] as Map<String, dynamic>;
             final button = SafeButton.fromMap(buttonData);
             _handleButtonPress(button.name);
           } catch (e) {
@@ -150,12 +160,10 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
         }
 
         // Determine the background color based on button press state
-        final Color bgColor = _isPressed 
-          ? Colors.red 
-          : Colors.green;
+        final Color bgColor = _isPressed ? Colors.red : Colors.green;
 
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 300),          
+          duration: const Duration(milliseconds: 300),
           padding: EdgeInsets.symmetric(
             horizontal: widget.mini ? 8 : 12,
             vertical: widget.mini ? 4 : 6,
@@ -170,7 +178,7 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
                 offset: const Offset(0, 1),
               ),
             ],
-          ),          
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -180,11 +188,13 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
                     animation: _animationController,
                     builder: (context, child) {
                       return Icon(
-                        _isPressed ? Icons.warning : Icons.security,                    
+                        _isPressed ? Icons.warning : Icons.security,
                         size: widget.mini ? 16 : 20,
-                        color: _isPressed 
-                          ? _animationController.value > 0.5 ? Colors.white : Colors.yellow
-                          : Colors.white,
+                        color: _isPressed
+                            ? _animationController.value > 0.5
+                                ? Colors.white
+                                : Colors.yellow
+                            : Colors.white,
                       );
                     },
                   ),
@@ -205,8 +215,8 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
                         const SizedBox(height: 2),
                         Text(
                           _isPressed
-                            ? 'Button: ${_buttonName ?? "Unknown"}'
-                            : '$activeMeetCount active ${activeMeetCount == 1 ? 'meet' : 'meets'}',
+                              ? 'Button: ${_buttonName ?? "Unknown"}'
+                              : '$activeMeetCount active ${activeMeetCount == 1 ? 'meet' : 'meets'}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,
@@ -217,7 +227,7 @@ class _SafeWalkStatusWidgetState extends State<SafeWalkStatusWidget> with Single
                   ),
                 ],
               ),
-              
+
               // Time remaining display (right side)
               if (timeRemaining.isNotEmpty && !_isPressed)
                 Row(

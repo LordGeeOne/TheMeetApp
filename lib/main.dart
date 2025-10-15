@@ -9,6 +9,7 @@ import 'package:the_meet_app/providers/theme_provider.dart';
 import 'package:the_meet_app/providers/safe_button_provider.dart';
 import 'package:the_meet_app/providers/safewalk_provider.dart';
 import 'package:the_meet_app/providers/panic_button_provider.dart';
+import 'package:the_meet_app/providers/patrol_officer_provider.dart';
 import 'package:the_meet_app/services/panic_button_service.dart';
 import 'package:the_meet_app/services/chat_notification_manager.dart';
 import 'package:the_meet_app/pages/login_signup/login_page.dart';
@@ -16,8 +17,10 @@ import 'package:the_meet_app/screens/onboarding_screen.dart';
 import 'package:the_meet_app/screens/explore_screens/map_view_screen.dart';
 import 'package:the_meet_app/screens/profile_page.dart';
 import 'package:the_meet_app/pages/settings/settings_page.dart';
+
 import 'package:the_meet_app/models/meet.dart';
 import 'package:the_meet_app/widgets/navigation/main_navigation_bar.dart';
+import 'package:the_meet_app/widgets/navigation/pop main_navigation_bar.dart';
 import 'package:the_meet_app/widgets/screen_lock_overlay.dart';
 import 'package:the_meet_app/services/service_locator.dart';
 import 'package:the_meet_app/providers/chat_provider.dart';
@@ -40,7 +43,8 @@ void main() async {
 
   // Start timing for minimum loading duration
   final stopwatch = Stopwatch()..start();
-  const minLoadingDuration = Duration(seconds: 3); // Minimum 3 seconds to see the animation
+  const minLoadingDuration =
+      Duration(seconds: 3); // Minimum 3 seconds to see the animation
 
   try {
     // Initialize Supabase using config
@@ -52,14 +56,14 @@ void main() async {
   } catch (e) {
     print('Supabase initialization error: $e');
   }
-  
+
   // Initialize config provider (keep this lightweight)
   final configProvider = ConfigProvider();
   await configProvider.initialize();
-  
+
   // Initialize ServiceLocator with the config provider
   await ServiceLocator.setup(configProvider);
-  
+
   // Verify initialization completed successfully
   if (ServiceLocator.isInitialized) {
     print('✅ ServiceLocator initialization verified successfully');
@@ -70,29 +74,39 @@ void main() async {
 
   // Preload theme before app starts to avoid theme flicker
   final themeProvider = await ThemeProvider.preloadTheme();
-  
+
   // Ensure minimum loading time has passed to show the animation
   final elapsed = stopwatch.elapsed;
   if (elapsed < minLoadingDuration) {
     final remainingTime = minLoadingDuration - elapsed;
-    print('Adding ${remainingTime.inMilliseconds}ms delay to show loading animation');
+    print(
+        'Adding ${remainingTime.inMilliseconds}ms delay to show loading animation');
     await Future.delayed(remainingTime);
   }
-  
+
   // Now run the actual app
   runApp(
     provider_pkg.MultiProvider(
       providers: [
         provider_pkg.ChangeNotifierProvider(create: (_) => configProvider),
-        provider_pkg.ChangeNotifierProvider(create: (_) => AuthProvider(configProvider, userCache, delayInit: true)),
+        provider_pkg.ChangeNotifierProvider(
+            create: (_) =>
+                AuthProvider(configProvider, userCache, delayInit: true)),
         provider_pkg.ChangeNotifierProvider(create: (_) => UserProvider()),
-        provider_pkg.ChangeNotifierProvider(create: (_) => MeetProvider(configProvider: configProvider)),
+        provider_pkg.ChangeNotifierProvider(
+            create: (_) => MeetProvider(configProvider: configProvider)),
         provider_pkg.ChangeNotifierProvider(create: (_) => ChatProvider()),
-        provider_pkg.ChangeNotifierProvider(create: (_) => SafeButtonProvider()),
-        provider_pkg.ChangeNotifierProvider(create: (_) => PanicButtonProvider()),
+        provider_pkg.ChangeNotifierProvider(
+            create: (_) => SafeButtonProvider()),
+        provider_pkg.ChangeNotifierProvider(
+            create: (_) => PanicButtonProvider()),
         provider_pkg.ChangeNotifierProvider(create: (_) => SafewalkProvider()),
-        provider_pkg.ChangeNotifierProvider(create: (_) => ScreenLockProvider()),
-        provider_pkg.ChangeNotifierProvider.value(value: themeProvider), // Use the preloaded theme provider
+        provider_pkg.ChangeNotifierProvider(
+            create: (_) => ScreenLockProvider()),
+        provider_pkg.ChangeNotifierProvider(
+            create: (_) => PatrolOfficerProvider()),
+        provider_pkg.ChangeNotifierProvider.value(
+            value: themeProvider), // Use the preloaded theme provider
       ],
       child: const MyApp(),
     ),
@@ -117,22 +131,22 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    
+
     _pulseController = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     );
-    
+
     _dotsController = AnimationController(
       duration: const Duration(seconds: 4),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -140,7 +154,7 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _pulseAnimation = Tween<double>(
       begin: 0.8,
       end: 1.0,
@@ -148,7 +162,7 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
       parent: _pulseController,
       curve: Curves.easeInOut,
     ));
-    
+
     _fadeController.forward();
     _pulseController.repeat(reverse: true);
     _dotsController.repeat();
@@ -181,7 +195,8 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                 decoration: const BoxDecoration(
                   // Use a simple primary color background since ThemeProvider isn't available yet
                   // This will be replaced quickly by the actual app with themed colors
-                  color: Color(0xFF3f51b5), // Using a neutral indigo that will be quickly replaced
+                  color: Color(
+                      0xFF3f51b5), // Using a neutral indigo that will be quickly replaced
                 ),
                 child: Stack(
                   children: [
@@ -222,7 +237,7 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
-                    
+
                     // Main content
                     SafeArea(
                       child: Center(
@@ -232,7 +247,7 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               const SizedBox(height: 60),
-                              
+
                               // Enhanced stylized loading indicator
                               AnimatedBuilder(
                                 animation: _pulseAnimation,
@@ -257,7 +272,8 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                                         ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.white.withOpacity(0.1),
+                                            color:
+                                                Colors.white.withOpacity(0.1),
                                             blurRadius: 20,
                                             spreadRadius: 5,
                                           ),
@@ -271,7 +287,8 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                                             width: 70,
                                             height: 70,
                                             child: CircularProgressIndicator(
-                                              color: Colors.white.withOpacity(0.3),
+                                              color:
+                                                  Colors.white.withOpacity(0.3),
                                               strokeWidth: 2,
                                               strokeCap: StrokeCap.round,
                                             ),
@@ -292,10 +309,12 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                                             height: 24,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: Colors.white.withOpacity(0.9),
+                                              color:
+                                                  Colors.white.withOpacity(0.9),
                                               boxShadow: [
                                                 BoxShadow(
-                                                  color: Colors.white.withOpacity(0.3),
+                                                  color: Colors.white
+                                                      .withOpacity(0.3),
                                                   blurRadius: 8,
                                                 ),
                                               ],
@@ -312,9 +331,9 @@ class _LoadingAppState extends State<LoadingApp> with TickerProviderStateMixin {
                                   );
                                 },
                               ),
-                              
+
                               const SizedBox(height: 32),
-                              
+
                               // Loading text
                               Text(
                                 "Setting up your experience...",
@@ -350,7 +369,8 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   bool _initialized = false;
   bool _isFirstTime = true; // Track if it's first time opening the app
-  bool _checkingFirstTime = true; // Track if we're still checking first time status
+  bool _checkingFirstTime =
+      true; // Track if we're still checking first time status
 
   @override
   void initState() {
@@ -364,12 +384,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _initializeProviders();
     });
   }
-  
+
   Future<void> _checkFirstTimeStatus() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
-      
+
       if (mounted) {
         setState(() {
           _isFirstTime = !hasSeenOnboarding;
@@ -386,7 +406,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       }
     }
   }
-  
+
   Future<void> markOnboardingComplete() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -400,20 +420,20 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       print('Error marking onboarding complete: $e');
     }
   }
-  
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
-  
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _onAppResumed();
     }
   }
-  
+
   void _onAppResumed() {
     if (_initialized) {
       // App is already initialized
@@ -423,34 +443,40 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _initializeProviders() async {
     if (_initialized) return;
-    
+
     try {
-      final authProvider = provider_pkg.Provider.of<AuthProvider>(context, listen: false);
+      final authProvider =
+          provider_pkg.Provider.of<AuthProvider>(context, listen: false);
       // Trigger auth initialization now that the UI is ready
       await authProvider.initializeAsync();
-      
+
       // Only after auth is initialized, initialize user provider if authenticated
-      if (mounted && authProvider.isAuthenticated && authProvider.user != null) {
-        final userProvider = provider_pkg.Provider.of<UserProvider>(context, listen: false);
+      if (mounted &&
+          authProvider.isAuthenticated &&
+          authProvider.user != null) {
+        final userProvider =
+            provider_pkg.Provider.of<UserProvider>(context, listen: false);
         userProvider.loadUserData(authProvider.user!.uid);
       }
-      
+
       // Initialize panic button service
       if (mounted) {
-        final safeButtonProvider = provider_pkg.Provider.of<SafeButtonProvider>(context, listen: false);
-        
+        final safeButtonProvider = provider_pkg.Provider.of<SafeButtonProvider>(
+            context,
+            listen: false);
+
         // Initialize the panic button service with dependencies
         PanicButtonService().initialize(safeButtonProvider, context);
-        
+
         // Initialize chat notification manager for authenticated users
         if (authProvider.isAuthenticated) {
           await chatNotificationManager.initialize();
           await chatNotificationManager.startMonitoringAllChats();
         }
-        
+
         // Global SafeWalk monitoring initialization will be implemented here
       }
-      
+
       if (mounted) {
         setState(() {
           _initialized = true;
@@ -465,7 +491,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     // Get the theme from the ThemeProvider
     final themeProvider = provider_pkg.Provider.of<ThemeProvider>(context);
-    
+
     return MaterialApp(
       title: 'The Meet App',
       debugShowCheckedModeBanner: false,
@@ -475,9 +501,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           // Show loading while checking first time status or initializing
           if (_checkingFirstTime || !_initialized) {
             // Get theme colors if available, otherwise fallback to a simple color
-            final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? 
-                                  Theme.of(context).primaryColor;
-            
+            final primaryColor = themeProvider.currentCustomTheme
+                    ?.colorCategories['Primary Colors']?['Primary Color'] ??
+                Theme.of(context).primaryColor;
+
             return Container(
               decoration: BoxDecoration(
                 color: primaryColor,
@@ -510,14 +537,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               ),
             );
           }
-          
+
           // Show onboarding if it's first time and user is not authenticated
           if (_isFirstTime && !authProvider.isAuthenticated) {
             return OnboardingScreen(
               onComplete: markOnboardingComplete,
             );
           }
-          
+
           // Wrap the main content in a Stack with our lock overlay
           return Stack(
             children: [
@@ -525,7 +552,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               authProvider.isAuthenticated
                   ? const MainNavigationBar()
                   : const LoginPage(),
-                  
+
               // Screen lock overlay - it will only be visible when locked
               const ScreenLockOverlay(),
             ],
@@ -533,9 +560,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         },
       ),
       routes: {
-        '/onboarding': (context) => OnboardingScreen(onComplete: markOnboardingComplete),
+        '/onboarding': (context) =>
+            OnboardingScreen(onComplete: markOnboardingComplete),
         '/login': (context) => const LoginPage(),
         '/home': (context) => const MainNavigationBar(),
+        '/patrol-officer-home': (context) => const PatrolOfficerNavigationBar(),
         '/map': (context) {
           final args = ModalRoute.of(context)!.settings.arguments;
           if (args is Meet) {
@@ -568,26 +597,28 @@ class _LoadingDotsPainter extends CustomPainter {
         // Calculate distance from center for radius variation
         final centerX = size.width / 2;
         final centerY = size.height / 2;
-        final distanceToCenter = sqrt(pow(x - centerX, 2) + pow(y - centerY, 2));
+        final distanceToCenter =
+            sqrt(pow(x - centerX, 2) + pow(y - centerY, 2));
         final maxDistance = sqrt(pow(centerX, 2) + pow(centerY, 2));
         final normalizedDistance = distanceToCenter / maxDistance;
-        
+
         // Create gentle wave animation with distance-based offset
-        final waveOffset = (animationValue * 2 * pi) + (normalizedDistance * pi);
+        final waveOffset =
+            (animationValue * 2 * pi) + (normalizedDistance * pi);
         final dx = x + sin((x / size.width * 2 * pi) + waveOffset) * 6;
         final dy = y + cos((y / size.height * 2 * pi) + waveOffset) * 6;
-        
+
         // Ensure radius is always positive and subtle
         final radiusVariation = sin(waveOffset) * 0.5;
         final animatedRadius = (dotRadius + radiusVariation).clamp(0.5, 3.0);
-        
+
         // Ensure opacity is always valid and subtle
-        final opacityVariation = sin(waveOffset + pi/4) * 0.08;
+        final opacityVariation = sin(waveOffset + pi / 4) * 0.08;
         final animatedOpacity = (0.12 + opacityVariation).clamp(0.04, 0.2);
-        
+
         final animatedPaint = Paint()
           ..color = Colors.white.withOpacity(animatedOpacity);
-        
+
         // Only draw if coordinates are valid
         if (dx.isFinite && dy.isFinite && animatedRadius > 0) {
           canvas.drawCircle(Offset(dx, dy), animatedRadius, animatedPaint);

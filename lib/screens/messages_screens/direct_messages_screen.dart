@@ -23,7 +23,8 @@ class DirectMessagesScreen extends StatefulWidget {
 }
 
 class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
-  void _navigateToDirectMessageDetail(BuildContext context, DirectMessage message) {
+  void _navigateToDirectMessageDetail(
+      BuildContext context, DirectMessage message) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -291,7 +292,8 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                 splashColor: const Color(0xFF128C7E).withOpacity(0.1),
                 highlightColor: const Color(0xFF128C7E).withOpacity(0.05),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -300,11 +302,14 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                         children: [
                           CircleAvatar(
                             radius: 28,
-                            backgroundImage: CachedNetworkImageProvider(message.userPhoto),
+                            backgroundImage:
+                                CachedNetworkImageProvider(message.userPhoto),
                             backgroundColor: Colors.grey[300],
                             child: message.userPhoto.isEmpty
                                 ? Text(
-                                    message.userName.isNotEmpty ? message.userName[0].toUpperCase() : '?',
+                                    message.userName.isNotEmpty
+                                        ? message.userName[0].toUpperCase()
+                                        : '?',
                                     style: const TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w600,
@@ -346,10 +351,10 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                                 Expanded(
                                   child: Text(
                                     message.userName,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 16,
-                                      color: const Color(0xFF111B21),
+                                      color: Color(0xFF111B21),
                                       letterSpacing: -0.2,
                                     ),
                                     maxLines: 1,
@@ -360,10 +365,12 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                                   lastMessageTime,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: isUnread 
+                                    color: isUnread
                                         ? const Color(0xFF128C7E)
                                         : const Color(0xFF667781),
-                                    fontWeight: isUnread ? FontWeight.w600 : FontWeight.normal,
+                                    fontWeight: isUnread
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
                                   ),
                                 ),
                               ],
@@ -373,15 +380,17 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    message.lastMessage.isNotEmpty 
-                                        ? message.lastMessage 
+                                    message.lastMessage.isNotEmpty
+                                        ? message.lastMessage
                                         : 'No messages yet',
                                     style: TextStyle(
-                                      color: isUnread 
+                                      color: isUnread
                                           ? const Color(0xFF111B21)
                                           : const Color(0xFF667781),
                                       fontSize: 15,
-                                      fontWeight: isUnread ? FontWeight.w500 : FontWeight.normal,
+                                      fontWeight: isUnread
+                                          ? FontWeight.w500
+                                          : FontWeight.normal,
                                       height: 1.3,
                                     ),
                                     maxLines: 1,
@@ -391,7 +400,8 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                                 const SizedBox(width: 8),
                                 if (isUnread)
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
                                     decoration: const BoxDecoration(
                                       color: Color(0xFF128C7E),
                                       shape: BoxShape.circle,
@@ -401,7 +411,9 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
                                       minHeight: 20,
                                     ),
                                     child: Text(
-                                      message.unreadCount > 99 ? '99+' : message.unreadCount.toString(),
+                                      message.unreadCount > 99
+                                          ? '99+'
+                                          : message.unreadCount.toString(),
                                       style: const TextStyle(
                                         fontSize: 12,
                                         color: Colors.white,

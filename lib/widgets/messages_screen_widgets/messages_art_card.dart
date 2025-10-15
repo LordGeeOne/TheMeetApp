@@ -44,9 +44,9 @@ class MessagesArtCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected 
-            ? Colors.white.withOpacity(0.2)
-            : Colors.white.withOpacity(0.1),
+          color: isSelected
+              ? Colors.white.withOpacity(0.2)
+              : Colors.white.withOpacity(0.1),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: Colors.white.withOpacity(0.3),
@@ -70,14 +70,16 @@ class MessagesArtCard extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
-        children: messageFilters.map((filter) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: _buildFilterChip(
-            label: filter,
-            isSelected: selectedFilter == filter,
-            onTap: () => onFilterSelected(filter),
-          ),
-        )).toList(),
+        children: messageFilters
+            .map((filter) => Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: _buildFilterChip(
+                    label: filter,
+                    isSelected: selectedFilter == filter,
+                    onTap: () => onFilterSelected(filter),
+                  ),
+                ))
+            .toList(),
       ),
     );
   }
@@ -85,7 +87,7 @@ class MessagesArtCard extends StatelessWidget {
   Widget _buildViewSwitcher() {
     return Theme(
       data: ThemeData(
-        tabBarTheme: const TabBarTheme(
+        tabBarTheme: const TabBarThemeData(
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
         ),

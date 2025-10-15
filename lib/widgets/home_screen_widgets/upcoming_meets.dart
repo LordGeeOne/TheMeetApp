@@ -21,6 +21,19 @@ class UpcomingMeets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Debug output for UpcomingMeets widget
+    debugPrint('=== UPCOMING MEETS WIDGET BUILD ===');
+    debugPrint('isLoading: $isLoading');
+    debugPrint('showShimmer: $showShimmer');
+    debugPrint('upcomingMeets.length: ${upcomingMeets.length}');
+    debugPrint('upcomingMeets.isEmpty: ${upcomingMeets.isEmpty}');
+
+    for (int i = 0; i < upcomingMeets.length; i++) {
+      final meet = upcomingMeets[i];
+      debugPrint(
+          '  Meet $i: ${meet.title} (${meet.id}) - Status: ${meet.meetStatus}');
+    }
+
     return Column(
       children: [
         _buildSectionHeader(
@@ -46,6 +59,8 @@ class UpcomingMeets extends StatelessWidget {
                       itemCount: upcomingMeets.length,
                       itemBuilder: (context, index) {
                         final meet = upcomingMeets[index];
+                        debugPrint(
+                            'Building card for meet $index: ${meet.title} (${meet.id})');
                         return GestureDetector(
                           onTap: () => _navigateToMeetDetails(context, meet),
                           child: _buildEnhancedUpcomingMeetCard(context, meet),
@@ -64,8 +79,10 @@ class UpcomingMeets extends StatelessWidget {
     VoidCallback onAction,
   ) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    final primaryColor = themeProvider.currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] ?? const Color(0xFF667eea);
-    
+    final primaryColor = themeProvider.currentCustomTheme
+            ?.colorCategories['Primary Colors']?['Primary Color'] ??
+        const Color(0xFF667eea);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Row(
@@ -106,17 +123,18 @@ class UpcomingMeets extends StatelessWidget {
   Widget _buildEnhancedUpcomingMeetCard(BuildContext context, Meet meet) {
     final IconData typeIcon = _getIconForMeetType(meet.type);
     final Color typeColor = _getColorForMeetType(meet.type);
-    
+
     // Helper function to get time remaining status with started indicator
-    (String text, bool isStarted) getTimeRemainingWithStatus(DateTime meetTime) {
+    (String text, bool isStarted) getTimeRemainingWithStatus(
+        DateTime meetTime) {
       final now = DateTime.now();
       final difference = meetTime.difference(now);
-      
+
       if (difference.isNegative) {
         // Calculate time elapsed since start
         final elapsed = now.difference(meetTime);
         String timeAgo;
-        
+
         if (elapsed.inDays > 0) {
           timeAgo = '${elapsed.inDays}d ago';
         } else if (elapsed.inHours > 0) {
@@ -128,28 +146,28 @@ class UpcomingMeets extends StatelessWidget {
         }
         return ('Started $timeAgo', true);
       }
-      
+
       if (difference.inDays > 0) {
         return ('${difference.inDays}d', false);
       }
-      
+
       if (difference.inHours > 0) {
         if (difference.inHours == 1) {
           return ('1h', false);
         }
         return ('${difference.inHours}h', false);
       }
-      
+
       if (difference.inMinutes > 0) {
         return ('${difference.inMinutes}m', false);
       }
-      
+
       return ('Now', false);
     }
-    
+
     // Get time status with indicator
     final (timeText, isStarted) = getTimeRemainingWithStatus(meet.time);
-    
+
     return Container(
       width: 200,
       margin: const EdgeInsets.only(right: 16),
@@ -267,7 +285,8 @@ class UpcomingMeets extends StatelessWidget {
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: typeColor.withOpacity(0.7),
                             borderRadius: BorderRadius.circular(16),
@@ -310,9 +329,11 @@ class UpcomingMeets extends StatelessWidget {
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: meet.participantIds.length >= meet.maxParticipants
+                            color: meet.participantIds.length >=
+                                    meet.maxParticipants
                                 ? Colors.redAccent.withOpacity(0.7)
                                 : Colors.green.withOpacity(0.7),
                             borderRadius: BorderRadius.circular(16),
@@ -321,7 +342,8 @@ class UpcomingMeets extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                meet.participantIds.length >= meet.maxParticipants
+                                meet.participantIds.length >=
+                                        meet.maxParticipants
                                     ? Icons.group_off
                                     : Icons.group,
                                 size: 12,
@@ -364,19 +386,14 @@ class UpcomingMeets extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.location_on_rounded, 
-                        size: 14, 
-                        color: Color(0xFF757F8C)
-                      ),
+                      const Icon(Icons.location_on_rounded,
+                          size: 14, color: Color(0xFF757F8C)),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           meet.location,
                           style: const TextStyle(
-                            fontSize: 12, 
-                            color: Color(0xFF757F8C)
-                          ),
+                              fontSize: 12, color: Color(0xFF757F8C)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -396,9 +413,7 @@ class UpcomingMeets extends StatelessWidget {
                         child: Text(
                           meet.getFormattedDate(),
                           style: const TextStyle(
-                            fontSize: 12, 
-                            color: Color(0xFF757F8C)
-                          ),
+                              fontSize: 12, color: Color(0xFF757F8C)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -420,9 +435,7 @@ class UpcomingMeets extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: isStarted
-                                ? Colors.redAccent
-                                : Colors.green,
+                            color: isStarted ? Colors.redAccent : Colors.green,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -586,7 +599,7 @@ class UpcomingMeets extends StatelessWidget {
         return Icons.group;
     }
   }
-  
+
   Color _getColorForMeetType(String meetType) {
     switch (meetType.toLowerCase()) {
       case 'study':
@@ -612,7 +625,8 @@ class UpcomingMeets extends StatelessWidget {
     );
   }
 
-  void _navigateToAllUpcomingMeets(BuildContext context, List<Meet> upcomingMeets) {
+  void _navigateToAllUpcomingMeets(
+      BuildContext context, List<Meet> upcomingMeets) {
     Navigator.push(
       context,
       MaterialPageRoute(

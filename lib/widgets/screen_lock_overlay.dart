@@ -16,10 +16,16 @@ class ScreenLockOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<ScreenLockProvider>(
       builder: (context, lockProvider, _) {
+        print(
+            '🔒 ScreenLockOverlay build() called. Lock state: ${lockProvider.isLocked}');
+
         if (!lockProvider.isLocked) {
+          print(
+              '🔒 ScreenLockOverlay: Not locked, returning SizedBox.shrink()');
           return const SizedBox.shrink();
         }
-        
+
+        print('🔒 ScreenLockOverlay: Locked, showing _LockScreenContent');
         // Using a ValueKey ensures that a new [_LockScreenContent] state is
         // created each time the lock screen is shown, automatically resetting
         // the slider and other state variables.
@@ -37,7 +43,8 @@ class _LockScreenContent extends StatefulWidget {
   State<_LockScreenContent> createState() => _LockScreenContentState();
 }
 
-class _LockScreenContentState extends State<_LockScreenContent> with TickerProviderStateMixin {
+class _LockScreenContentState extends State<_LockScreenContent>
+    with TickerProviderStateMixin {
   // Controller for the unlock slider
   double _sliderPosition = 0.0;
   late AnimationController _animationController;
@@ -46,48 +53,50 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
   Timer? _inactivityTimer;
   bool _showUnlockHint = false;
   Timer? _hintTimer;
-  
+
   // Cache theme colors to avoid context issues
   Color? _cachedPrimaryColor;
   Color? _cachedAccentColor;
-  
+
   // Get colors from theme provider with caching
   Color _getPrimaryColor(BuildContext context) {
     _cachedPrimaryColor ??= Provider.of<ThemeProvider>(context, listen: false)
-        .currentCustomTheme?.colorCategories['Primary Colors']?['Primary Color'] 
-        ?? const Color(0xFF764ba2);
+            .currentCustomTheme
+            ?.colorCategories['Primary Colors']?['Primary Color'] ??
+        const Color(0xFF764ba2);
     return _cachedPrimaryColor!;
   }
-  
+
   Color _getAccentColor(BuildContext context) {
     _cachedAccentColor ??= Provider.of<ThemeProvider>(context, listen: false)
-        .currentCustomTheme?.colorCategories['Primary Colors']?['Accent Color'] 
-        ?? const Color(0xFF667eea);
+            .currentCustomTheme
+            ?.colorCategories['Primary Colors']?['Accent Color'] ??
+        const Color(0xFF667eea);
     return _cachedAccentColor!;
   }
-  
+
   // Alert animation controllers
   late AnimationController _pulseAnimationController;
   late Animation<double> _pulseAnimation;
   final bool _isAlertActive = false;
   StreamSubscription? _safeWalkMonitorSubscription;
-  
+
   // Battery tracking
   int _batteryLevel = 100;
   Timer? _batteryUpdateTimer;
-  
+
   // How far the user needs to drag to unlock (100% of screen width)
   final double _unlockThreshold = 1.0; // 100% of the slider width
-    @override
+  @override
   void initState() {
     super.initState();
     _resetColorCache();
-      // Enable wakelock to keep screen on
+    // Enable wakelock to keep screen on
     WakelockPlus.enable();
-    
+
     // Set system UI to be hidden for full screen experience
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
-    
+
     // Set system UI options for lock screen
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -95,54 +104,56 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       systemNavigationBarColor: Colors.transparent,
       systemNavigationBarIconBrightness: Brightness.light,
     ));
-    
+
     // Set preferred orientations to portrait only while locked
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
-    
+
     // Setup animation for slider returning to start
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    
+
     _unlockAnimation = Tween<double>(
       begin: 0.0,
       end: 0.0,
     ).animate(CurvedAnimation(
       parent: _animationController,
       curve: Curves.easeOut,
-    ))..addListener(() {
-      if (mounted) {
-        setState(() {
-          _sliderPosition = _unlockAnimation.value;
-        });
-      }
-    });
-    
+    ))
+      ..addListener(() {
+        if (mounted) {
+          setState(() {
+            _sliderPosition = _unlockAnimation.value;
+          });
+        }
+      });
+
     // Setup pulse animation controller for alerts
     _pulseAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    
+
     _pulseAnimation = Tween<double>(
       begin: 1.0,
       end: 1.3,
     ).animate(CurvedAnimation(
       parent: _pulseAnimationController,
       curve: Curves.easeInOut,
-    ))..addListener(() {
-      if (mounted) {
-        setState(() {});
-      }
-    });
-    
+    ))
+      ..addListener(() {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+
     // Only start pulse animation when alert is active
     // We'll control this in the stream listener
-    
+
     // Stub: Subscribe to SafeWalk monitor to detect alerts
     // _safeWalkMonitorSubscription = GlobalSafeWalkMonitor().monitoringStream.listen((data) {
     //   final bool hasButtonPressed = data['buttonPressed'] != null;
@@ -150,7 +161,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     //     setState(() {
     //       _isAlertActive = hasButtonPressed;
     //     });
-    //     
+    //
     //     if (_isAlertActive) {
     //       // Provide strong haptic feedback when alert is activated
     //       HapticFeedback.heavyImpact();
@@ -163,14 +174,14 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
     //     }
     //   }
     // });
-    
+
     // Show hint briefly when screen first appears
     Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) {
         _showHintTemporarily();
       }
     });
-    
+
     // Update battery level initially and then periodically
     _updateBatteryLevel();
     _batteryUpdateTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -179,32 +190,33 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       }
     });
   }
-    @override
+
+  @override
   void dispose() {
     // Stop all animations before disposal
     if (_animationController.isAnimating) {
       _animationController.stop();
     }
     _animationController.dispose();
-    
+
     if (_pulseAnimationController.isAnimating) {
       _pulseAnimationController.stop();
     }
     _pulseAnimationController.dispose();
-    
+
     // Cancel all timers
     _inactivityTimer?.cancel();
     _hintTimer?.cancel();
     _batteryUpdateTimer?.cancel();
-    
+
     // Cancel subscriptions
     _safeWalkMonitorSubscription?.cancel();
-      // Disable wakelock when lock screen is disposed
+    // Disable wakelock when lock screen is disposed
     WakelockPlus.disable();
-    
+
     // Restore system UI when lock screen is disposed
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    
+
     // Reset orientation options when widget is disposed
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -212,7 +224,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    
+
     super.dispose();
   }
 
@@ -225,14 +237,14 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       parent: _animationController,
       curve: Curves.easeOut,
     ));
-    
+
     _animationController.forward(from: 0.0);
   }
-  
+
   void _resetSliderAfterInactivity() {
     // Cancel any existing timer
     _inactivityTimer?.cancel();
-    
+
     // Create a new timer that will reset the slider after a delay
     _inactivityTimer = Timer(const Duration(seconds: 3), () {
       if (_sliderPosition > 0.0 && !_hasTriggeredUnlock && mounted) {
@@ -240,12 +252,12 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       }
     });
   }
-  
+
   void _showHintTemporarily() {
     setState(() {
       _showUnlockHint = true;
     });
-    
+
     _hintTimer?.cancel();
     _hintTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) {
@@ -255,7 +267,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       }
     });
   }
-  
+
   void _updateBatteryLevel() async {
     try {
       // Get battery level from platform channel
@@ -275,25 +287,27 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       }
     }
   }
-  
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _resetColorCache();
   }
-  
+
   // Reset the color cache when theme changes
   void _resetColorCache() {
     _cachedPrimaryColor = null;
     _cachedAccentColor = null;
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final maxSliderDistance = screenWidth * 0.7; // Maximum distance slider can move
-    final lockProvider = Provider.of<ScreenLockProvider>(context, listen: false);
-    
+    final maxSliderDistance =
+        screenWidth * 0.7; // Maximum distance slider can move
+    final lockProvider =
+        Provider.of<ScreenLockProvider>(context, listen: false);
+
     // Return a Scaffold that fully blocks the screen
     return WillPopScope(
       // Prevent back button from working when locked
@@ -307,7 +321,8 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
             statusBarIconBrightness: Brightness.light,
             systemNavigationBarIconBrightness: Brightness.light,
           ),
-          child: Stack(            children: [
+          child: Stack(
+            children: [
               // Block all interactions with a transparent overlay
               Positioned.fill(
                 child: GestureDetector(
@@ -319,17 +334,17 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                   child: Container(color: Colors.black),
                 ),
               ),
-              
+
               // Dim overlay with alert effect
               Positioned.fill(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
-                  color: _isAlertActive 
-                      ? Colors.red.withOpacity(0.1) 
+                  color: _isAlertActive
+                      ? Colors.red.withOpacity(0.1)
                       : Colors.black.withOpacity(0.3),
                 ),
               ),
-              
+
               // Additional pulse overlay for alert
               if (_isAlertActive)
                 Positioned.fill(
@@ -337,7 +352,9 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     animation: _pulseAnimationController,
                     builder: (context, child) {
                       return Opacity(
-                        opacity: 0.1 + (_pulseAnimationController.value * 0.1), // Pulsing opacity
+                        opacity: 0.1 +
+                            (_pulseAnimationController.value *
+                                0.1), // Pulsing opacity
                         child: Container(
                           color: Colors.red,
                         ),
@@ -345,7 +362,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     },
                   ),
                 ),
-              
+
               // Time and date display
               Positioned(
                 top: 80,
@@ -353,7 +370,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                 right: 0,
                 child: _buildTimeDisplay(),
               ),
-              
+
               // Lock icon indicator
               Positioned(
                 top: 40,
@@ -364,15 +381,17 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                   size: 24,
                 ),
               ),
-                // SafeWalk status indicator - positioned for better visibility
+              // SafeWalk status indicator - positioned for better visibility
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 300),
-                top: _isAlertActive ? 170 : 200, // Move up slightly when alert is active for emphasis
+                top: _isAlertActive
+                    ? 170
+                    : 200, // Move up slightly when alert is active for emphasis
                 left: 0,
                 right: 0,
                 child: _buildSafeWalkStatus(),
               ),
-              
+
               // Battery status info
               Positioned(
                 left: 0,
@@ -380,7 +399,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                 bottom: 70,
                 child: _buildBatteryStatus(),
               ),
-              
+
               // Emergency info
               Positioned(
                 left: 0,
@@ -399,12 +418,12 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                   ),
                 ),
               ),
-              
+
               // The unlock slider on top of everything else so it remains interactive
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 100, 
+                bottom: 100,
                 child: _buildUnlockSlider(maxSliderDistance, lockProvider),
               ),
             ],
@@ -416,9 +435,11 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
 
   Widget _buildTimeDisplay() {
     final now = DateTime.now();
-    final timeString = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    final dateString = '${_getWeekday(now.weekday)}, ${_getMonth(now.month)} ${now.day}';
-    
+    final timeString =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final dateString =
+        '${_getWeekday(now.weekday)}, ${_getMonth(now.month)} ${now.day}';
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -447,32 +468,58 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       ],
     );
   }
-  
+
   String _getWeekday(int weekday) {
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
     return days[weekday - 1];
   }
-  
+
   String _getMonth(int month) {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
     return months[month - 1];
-  }  Widget _buildSafeWalkStatus() {
+  }
+
+  Widget _buildSafeWalkStatus() {
     // Enhanced colors and text based on alert status
-    final Color iconColor = _isAlertActive ? Colors.red : const Color(0xFF667eea);
-    final Color circleColor = _isAlertActive ? Colors.red.withOpacity(0.2) : const Color(0xFF667eea).withOpacity(0.1);
-    final String statusText = _isAlertActive ? "ALERT TRIGGERED!" : "SafeWalk Protection Active";
-    final String subtitleText = _isAlertActive ? "Emergency services contacted" : "Panic buttons active";
-    
+    final Color iconColor =
+        _isAlertActive ? Colors.red : const Color(0xFF667eea);
+    final Color circleColor = _isAlertActive
+        ? Colors.red.withOpacity(0.2)
+        : const Color(0xFF667eea).withOpacity(0.1);
+    final String statusText =
+        _isAlertActive ? "ALERT TRIGGERED!" : "SafeWalk Protection Active";
+    final String subtitleText = _isAlertActive
+        ? "Emergency services contacted"
+        : "Panic buttons active";
+
     // Apply pulse animation to both icon and container when alert is active
     Widget iconContent = Icon(
       _isAlertActive ? Icons.warning_amber_rounded : Icons.shield_outlined,
       color: iconColor,
       size: 36,
     );
-    
+
     // Create animated container for alert visual
     Widget iconContainer = AnimatedContainer(
       duration: const Duration(milliseconds: 300),
@@ -484,25 +531,25 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
           color: iconColor.withOpacity(0.3),
           width: 1,
         ),
-        boxShadow: _isAlertActive 
-          ? [
-              BoxShadow(
-                color: Colors.red.withOpacity(0.3),
-                blurRadius: 20,
-                spreadRadius: 2,
-              )
-            ] 
-          : [
-              BoxShadow(
-                color: const Color(0xFF667eea).withOpacity(0.2),
-                blurRadius: 15,
-                spreadRadius: 1,
-              )
-            ],
+        boxShadow: _isAlertActive
+            ? [
+                BoxShadow(
+                  color: Colors.red.withOpacity(0.3),
+                  blurRadius: 20,
+                  spreadRadius: 2,
+                )
+              ]
+            : [
+                BoxShadow(
+                  color: const Color(0xFF667eea).withOpacity(0.2),
+                  blurRadius: 15,
+                  spreadRadius: 1,
+                )
+              ],
       ),
       child: iconContent,
     );
-    
+
     // Apply scale transition if alert is active
     if (_isAlertActive) {
       iconContainer = ScaleTransition(
@@ -510,7 +557,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
         child: iconContainer,
       );
     }
-    
+
     // Enhanced animated container with pulse effect
     return Column(
       children: [
@@ -552,7 +599,8 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
               decoration: BoxDecoration(
                 color: Colors.red.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.red.withOpacity(0.5), width: 1),
+                border:
+                    Border.all(color: Colors.red.withOpacity(0.5), width: 1),
               ),
               child: const Text(
                 "Help is on the way",
@@ -569,8 +617,9 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       ],
     );
   }
-  
-  Widget _buildUnlockSlider(double maxSliderDistance, ScreenLockProvider lockProvider) {
+
+  Widget _buildUnlockSlider(
+      double maxSliderDistance, ScreenLockProvider lockProvider) {
     return Column(
       children: [
         AnimatedOpacity(
@@ -618,7 +667,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                   ),
                 ),
               ),
-              
+
               // "Slide to unlock" hint text
               Center(
                 child: AnimatedOpacity(
@@ -636,7 +685,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                   ),
                 ),
               ),
-              
+
               // Progress indicator
               AnimatedContainer(
                 duration: const Duration(milliseconds: 100),
@@ -646,18 +695,25 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                       ? _getAccentColor(context).withOpacity(0.3)
                       : _getPrimaryColor(context).withOpacity(0.2),
                   borderRadius: BorderRadius.circular(30),
-                  boxShadow: _sliderPosition > 0 ? [
-                    BoxShadow(
-                      color: (_sliderPosition / maxSliderDistance >= _unlockThreshold
-                          ? _getAccentColor(context)
-                          : _getPrimaryColor(context)).withOpacity(0.3 + (_sliderPosition / maxSliderDistance) * 0.4),
-                      blurRadius: 10 + (_sliderPosition / maxSliderDistance) * 15,
-                      spreadRadius: 0,
-                    ),
-                  ] : null,
+                  boxShadow: _sliderPosition > 0
+                      ? [
+                          BoxShadow(
+                            color: (_sliderPosition / maxSliderDistance >=
+                                        _unlockThreshold
+                                    ? _getAccentColor(context)
+                                    : _getPrimaryColor(context))
+                                .withOpacity(0.3 +
+                                    (_sliderPosition / maxSliderDistance) *
+                                        0.4),
+                            blurRadius:
+                                10 + (_sliderPosition / maxSliderDistance) * 15,
+                            spreadRadius: 0,
+                          ),
+                        ]
+                      : null,
                 ),
               ),
-              
+
               // Draggable thumb
               Positioned(
                 left: _sliderPosition,
@@ -676,23 +732,25 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     // Update position but constrain within bounds
                     double newPosition = _sliderPosition + details.delta.dx;
                     newPosition = newPosition.clamp(0, maxSliderDistance);
-                    
+
                     setState(() {
                       _sliderPosition = newPosition;
                     });
-                    
+
                     // Provide haptic feedback at the halfway point
-                    if (_sliderPosition / maxSliderDistance > 0.5 && 
+                    if (_sliderPosition / maxSliderDistance > 0.5 &&
                         _sliderPosition / maxSliderDistance < 0.65 &&
                         details.delta.dx > 0) {
                       HapticFeedback.selectionClick();
                     }
-                    
+
                     // Check if we've passed the unlock threshold
-                    if (!_hasTriggeredUnlock && _sliderPosition / maxSliderDistance >= _unlockThreshold) {
+                    if (!_hasTriggeredUnlock &&
+                        _sliderPosition / maxSliderDistance >=
+                            _unlockThreshold) {
                       _hasTriggeredUnlock = true;
                       HapticFeedback.heavyImpact();
-                      
+
                       // Unlock with a slight delay to show the complete animation
                       Future.delayed(const Duration(milliseconds: 200), () {
                         if (mounted) {
@@ -705,10 +763,10 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     if (!_hasTriggeredUnlock) {
                       _startUnlockAnimation();
                       HapticFeedback.lightImpact();
-                      
+
                       // Set a timer to ensure the slider resets if user doesn't interact with it
                       _resetSliderAfterInactivity();
-                      
+
                       // Hide hint after drag ends
                       _hintTimer?.cancel();
                       _hintTimer = Timer(const Duration(milliseconds: 500), () {
@@ -724,41 +782,57 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
                     width: 50,
                     height: 50,
                     decoration: BoxDecoration(
-                      color: _sliderPosition / maxSliderDistance >= _unlockThreshold 
-                          ? _getAccentColor(context) 
+                      color: _sliderPosition / maxSliderDistance >=
+                              _unlockThreshold
+                          ? _getAccentColor(context)
                           : _getPrimaryColor(context),
                       shape: BoxShape.circle,
                       boxShadow: [
                         // Main glow effect that gets brighter as user unlocks
                         BoxShadow(
-                          color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                              ? _getAccentColor(context) 
-                              : _getPrimaryColor(context)).withOpacity(0.4 + (_sliderPosition / maxSliderDistance) * 0.6),
-                          blurRadius: 8 + (_sliderPosition / maxSliderDistance) * 20, // Increases as user unlocks
-                          spreadRadius: 1 + (_sliderPosition / maxSliderDistance) * 4, // Spreads as user unlocks
+                          color: (_sliderPosition / maxSliderDistance >=
+                                      _unlockThreshold
+                                  ? _getAccentColor(context)
+                                  : _getPrimaryColor(context))
+                              .withOpacity(0.4 +
+                                  (_sliderPosition / maxSliderDistance) * 0.6),
+                          blurRadius: 8 +
+                              (_sliderPosition / maxSliderDistance) *
+                                  20, // Increases as user unlocks
+                          spreadRadius: 1 +
+                              (_sliderPosition / maxSliderDistance) *
+                                  4, // Spreads as user unlocks
                         ),
                         // Additional outer glow for enhanced effect
                         if (_sliderPosition / maxSliderDistance > 0.3)
                           BoxShadow(
-                            color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                                ? _getAccentColor(context) 
-                                : _getPrimaryColor(context)).withOpacity(0.2 + (_sliderPosition / maxSliderDistance) * 0.3),
-                            blurRadius: 20 + (_sliderPosition / maxSliderDistance) * 30,
-                            spreadRadius: 3 + (_sliderPosition / maxSliderDistance) * 6,
+                            color: (_sliderPosition / maxSliderDistance >=
+                                        _unlockThreshold
+                                    ? _getAccentColor(context)
+                                    : _getPrimaryColor(context))
+                                .withOpacity(0.2 +
+                                    (_sliderPosition / maxSliderDistance) *
+                                        0.3),
+                            blurRadius:
+                                20 + (_sliderPosition / maxSliderDistance) * 30,
+                            spreadRadius:
+                                3 + (_sliderPosition / maxSliderDistance) * 6,
                           ),
                         // Intense inner glow when near completion
                         if (_sliderPosition / maxSliderDistance > 0.7)
                           BoxShadow(
-                            color: (_sliderPosition / maxSliderDistance >= _unlockThreshold 
-                                ? _getAccentColor(context) 
-                                : _getPrimaryColor(context)).withOpacity(0.8),
+                            color: (_sliderPosition / maxSliderDistance >=
+                                        _unlockThreshold
+                                    ? _getAccentColor(context)
+                                    : _getPrimaryColor(context))
+                                .withOpacity(0.8),
                             blurRadius: 40,
                             spreadRadius: 8,
                           ),
                       ],
                     ),
                     child: Icon(
-                      _sliderPosition / maxSliderDistance >= _unlockThreshold 
+                      _sliderPosition / maxSliderDistance >= _unlockThreshold
                           ? Icons.lock_open
                           : Icons.arrow_forward,
                       color: Colors.white,
@@ -773,36 +847,45 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       ],
     );
   }
-  
+
   Widget _buildBatteryStatus() {
     // Simple battery status display with current time
     final now = DateTime.now();
-    final timeString = '${_formatTwoDigits(now.hour)}:${_formatTwoDigits(now.minute)}';
-    
+    final timeString =
+        '${_formatTwoDigits(now.hour)}:${_formatTwoDigits(now.minute)}';
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         // Battery icon
         Container(
           decoration: BoxDecoration(
-            boxShadow: _batteryLevel < 20 ? [
-              BoxShadow(
-                color: Colors.red.withOpacity(0.5),
-                blurRadius: 8,
-                spreadRadius: 1,
-              ),
-            ] : _batteryLevel > 80 ? [
-              BoxShadow(
-                color: const Color(0xFF667eea).withOpacity(0.3),
-                blurRadius: 6,
-                spreadRadius: 0.5,
-              ),
-            ] : null,
+            boxShadow: _batteryLevel < 20
+                ? [
+                    BoxShadow(
+                      color: Colors.red.withOpacity(0.5),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : _batteryLevel > 80
+                    ? [
+                        BoxShadow(
+                          color: const Color(0xFF667eea).withOpacity(0.3),
+                          blurRadius: 6,
+                          spreadRadius: 0.5,
+                        ),
+                      ]
+                    : null,
           ),
           child: Icon(
-            _batteryLevel < 20 ? Icons.battery_alert : 
-            _batteryLevel < 50 ? Icons.battery_3_bar :
-            _batteryLevel < 80 ? Icons.battery_5_bar : Icons.battery_full,
+            _batteryLevel < 20
+                ? Icons.battery_alert
+                : _batteryLevel < 50
+                    ? Icons.battery_3_bar
+                    : _batteryLevel < 80
+                        ? Icons.battery_5_bar
+                        : Icons.battery_full,
             color: _batteryLevel < 20 ? Colors.red : const Color(0xFF667eea),
             size: 16,
           ),
@@ -841,7 +924,7 @@ class _LockScreenContentState extends State<_LockScreenContent> with TickerProvi
       ],
     );
   }
-  
+
   String _formatTwoDigits(int number) {
     return number.toString().padLeft(2, '0');
   }

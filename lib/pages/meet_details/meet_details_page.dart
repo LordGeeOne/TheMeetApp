@@ -54,6 +54,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
   Meet? _meet;
   bool _isLoading = true;
   bool _isJoining = false; // Add this line
+  bool _isEndingMeet = false;
   String? _errorMessage;
   bool _notifyWhenAvailable = false;
   late UserCacheService _userCacheService;
@@ -110,7 +111,8 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     final difference = meetTime.difference(DateTime.now());
     if (difference.isNegative) return 'Started';
     if (difference.inDays > 0) return '${difference.inDays}d';
-    if (difference.inHours > 0) return difference.inHours == 1 ? 'about 1h' : '${difference.inHours}h';
+    if (difference.inHours > 0)
+      return difference.inHours == 1 ? 'about 1h' : '${difference.inHours}h';
     if (difference.inMinutes > 0) return '${difference.inMinutes}m';
     return 'Now';
   }
@@ -158,7 +160,9 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(success ? 'Event added to calendar' : 'Calendar event was not added'),
+        content: Text(success
+            ? 'Event added to calendar'
+            : 'Calendar event was not added'),
         backgroundColor: success ? Colors.green : Colors.grey,
       ),
     );
@@ -179,9 +183,11 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Event: ${meet.title}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('Event: ${meet.title}',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                Text('When: ${DateFormat('EEE, MMM d, yyyy • h:mm a').format(meet.time)}'),
+                Text(
+                    'When: ${DateFormat('EEE, MMM d, yyyy • h:mm a').format(meet.time)}'),
                 const SizedBox(height: 4),
                 const Text('Duration: 2 hours'),
                 const SizedBox(height: 8),
@@ -190,7 +196,10 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                 const SizedBox(height: 16),
                 const Text(
                   'Note: Please add this event to your calendar manually.',
-                  style: TextStyle(fontStyle: FontStyle.italic, color: Colors.red, fontSize: 12),
+                  style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      color: Colors.red,
+                      fontSize: 12),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
@@ -231,7 +240,8 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
               children: [
                 _buildTitleSection(meet),
                 _buildCreatorSection(meet, isCreator, isParticipant),
-                _buildInfoCards(meet, isCreator, isParticipant, currentUserId, isFull),
+                _buildInfoCards(
+                    meet, isCreator, isParticipant, currentUserId, isFull),
               ],
             ),
           ),
@@ -242,15 +252,21 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
   (IconData, Color) _getMeetTypeInfo(String type) {
     switch (type.toLowerCase()) {
-      case 'coffee': return (Icons.coffee, Colors.brown);
-      case 'study': return (Icons.school, Colors.indigo);
-      case 'meal': return (Icons.restaurant, Colors.orange);
-      case 'activity': return (Icons.sports_basketball, Colors.green);
-      default: return (Icons.group, Colors.blueGrey);
+      case 'coffee':
+        return (Icons.coffee, Colors.brown);
+      case 'study':
+        return (Icons.school, Colors.indigo);
+      case 'meal':
+        return (Icons.restaurant, Colors.orange);
+      case 'activity':
+        return (Icons.sports_basketball, Colors.green);
+      default:
+        return (Icons.group, Colors.blueGrey);
     }
   }
 
-  Widget _buildMeetHeader(Meet meet, IconData typeIcon, Color typeColor, bool isFull, String timeRemaining) {
+  Widget _buildMeetHeader(Meet meet, IconData typeIcon, Color typeColor,
+      bool isFull, String timeRemaining) {
     return Stack(
       children: [
         _buildMeetImage(meet),
@@ -281,20 +297,20 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         maxHeight: MediaQuery.of(context).size.height * 0.4,
       ),
       child: meet.displayImageUrl.isEmpty
-        ? _buildDefaultMeetImage(meet)
-        : meet.isDefaultImage
-          ? Image.asset(
-              meet.displayImageUrl,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              errorBuilder: (_, __, ___) => _buildDefaultMeetImage(meet),
-            )
-          : Image.network(
-              meet.displayImageUrl,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              errorBuilder: (_, __, ___) => _buildDefaultMeetImage(meet),
-            ),
+          ? _buildDefaultMeetImage(meet)
+          : meet.isDefaultImage
+              ? Image.asset(
+                  meet.displayImageUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  errorBuilder: (_, __, ___) => _buildDefaultMeetImage(meet),
+                )
+              : Image.network(
+                  meet.displayImageUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  errorBuilder: (_, __, ___) => _buildDefaultMeetImage(meet),
+                ),
     );
   }
 
@@ -321,7 +337,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
               child: Opacity(
                 opacity: 0.1,
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     image: DecorationImage(
                       image: AssetImage('assets/images/checker_pattern.png'),
                       repeat: ImageRepeat.repeat,
@@ -394,7 +410,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         ),
       );
     }
-    
+
     // Default fallback for other meet types
     return Container(
       color: Colors.grey[200],
@@ -451,12 +467,16 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                   // Creator Avatar
                   CircleAvatar(
                     radius: 20,
-                    backgroundColor: _getCreatorAvatarColor(meet.type, isCreator).withOpacity(0.2),
-                    child: creatorName != 'Unknown User' && creatorName != 'User'
+                    backgroundColor:
+                        _getCreatorAvatarColor(meet.type, isCreator)
+                            .withOpacity(0.2),
+                    child: creatorName != 'Unknown User' &&
+                            creatorName != 'User'
                         ? Text(
                             _getInitials(creatorName),
                             style: TextStyle(
-                              color: _getCreatorAvatarColor(meet.type, isCreator),
+                              color:
+                                  _getCreatorAvatarColor(meet.type, isCreator),
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
                             ),
@@ -485,7 +505,10 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                           isCreator ? 'Creator (You)' : 'Creator',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withOpacity(0.7),
                           ),
                         ),
                       ],
@@ -507,25 +530,34 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     return Row(
       children: [
         MeetActionButton(
-          onPressed: (isCreator || isParticipant) 
-            ? () => _navigateToMeetChat(meet)
-            : null,
+          onPressed: (isCreator || isParticipant)
+              ? () => _navigateToMeetChat(meet)
+              : null,
           icon: Icons.chat_bubble_outline,
           label: 'Chat',
           backgroundColor: Theme.of(context).primaryColor,
         ),
         const SizedBox(width: 8),
-        if (!isCreator) MeetActionButton(
-          onPressed: _isJoining ? null : () => isParticipant ? _leaveMeet(meet) : _joinMeet(meet),
-          icon: _isJoining ? Icons.hourglass_empty : (isParticipant ? Icons.exit_to_app : Icons.add),
-          label: _isJoining ? 'Please wait...' : (isParticipant ? 'Leave' : 'Join'),
-          backgroundColor: isParticipant ? Colors.orange : Theme.of(context).primaryColor,
-        ),
+        if (!isCreator)
+          MeetActionButton(
+            onPressed: _isJoining
+                ? null
+                : () => isParticipant ? _leaveMeet(meet) : _joinMeet(meet),
+            icon: _isJoining
+                ? Icons.hourglass_empty
+                : (isParticipant ? Icons.exit_to_app : Icons.add),
+            label: _isJoining
+                ? 'Please wait...'
+                : (isParticipant ? 'Leave' : 'Join'),
+            backgroundColor:
+                isParticipant ? Colors.orange : Theme.of(context).primaryColor,
+          ),
       ],
     );
   }
 
-  Widget _buildInfoCards(Meet meet, bool isCreator, bool isParticipant, String currentUserId, bool isFull) {
+  Widget _buildInfoCards(Meet meet, bool isCreator, bool isParticipant,
+      String currentUserId, bool isFull) {
     return Column(
       children: [
         MeetInfoCard(
@@ -533,7 +565,9 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
           title: 'Description',
           colorScheme: Colors.blue,
           content: Text(
-            meet.description.isNotEmpty ? meet.description : 'No description provided.',
+            meet.description.isNotEmpty
+                ? meet.description
+                : 'No description provided.',
             style: TextStyle(
               fontSize: 15,
               height: 1.5,
@@ -576,7 +610,8 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                   onPressed: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => MeetMapScreen(meet: meet)),
+                      MaterialPageRoute(
+                          builder: (_) => MeetMapScreen(meet: meet)),
                     );
                   },
                   icon: Icons.map,
@@ -589,7 +624,10 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
                   'Map view unavailable (coordinates: ${meet.latitude.toStringAsFixed(6)}, ${meet.longitude.toStringAsFixed(6)})',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.6),
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -619,8 +657,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
             ],
           ),
         ),
-        if (isFull && !isParticipant && !isCreator)
-          _buildNotificationToggle(),
+        if (isFull && !isParticipant && !isCreator) _buildNotificationToggle(),
       ],
     );
   }
@@ -648,30 +685,31 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
   // Helper method to check if meet has valid coordinates for mapping
   bool _hasValidCoordinates(Meet meet) {
     // Check for valid latitude and longitude according to Earth's coordinate system
-    final bool hasValidLat = meet.latitude != 0.0 && 
-                             meet.latitude.abs() <= 90.0 &&
-                             !meet.latitude.isNaN &&
-                             meet.latitude.isFinite;
-    
-    final bool hasValidLng = meet.longitude != 0.0 && 
-                             meet.longitude.abs() <= 180.0 &&
-                             !meet.longitude.isNaN &&
-                             meet.longitude.isFinite;
-    
+    final bool hasValidLat = meet.latitude != 0.0 &&
+        meet.latitude.abs() <= 90.0 &&
+        !meet.latitude.isNaN &&
+        meet.latitude.isFinite;
+
+    final bool hasValidLng = meet.longitude != 0.0 &&
+        meet.longitude.abs() <= 180.0 &&
+        !meet.longitude.isNaN &&
+        meet.longitude.isFinite;
+
     final bool isValid = hasValidLat && hasValidLng;
-    
+
     return isValid;
   }
 
   // Helper method to get user initials from name
   String _getInitials(String name) {
     if (name.isEmpty) return 'U';
-    
+
     final words = name.trim().split(' ');
     if (words.length == 1) {
       return words[0].substring(0, 1).toUpperCase();
     } else if (words.length >= 2) {
-      return '${words[0].substring(0, 1)}${words[1].substring(0, 1)}'.toUpperCase();
+      return '${words[0].substring(0, 1)}${words[1].substring(0, 1)}'
+          .toUpperCase();
     }
     return name.substring(0, 1).toUpperCase();
   }
@@ -681,7 +719,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     if (isCreator) {
       return Theme.of(context).colorScheme.primary;
     }
-    
+
     switch (meetType.toLowerCase()) {
       case 'coffee':
         return Colors.brown;
@@ -706,7 +744,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     if (isCreator) {
       return Icons.star;
     }
-    
+
     switch (meetType.toLowerCase()) {
       case 'coffee':
         return Icons.coffee;
@@ -734,7 +772,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
           return cachedUser!.displayName;
         }
       }
-      
+
       // Just return cached or default for now since we don't have direct user service access
       return 'User';
     } catch (e) {
@@ -760,7 +798,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
       print('Attempting to join meet ${meet.id} with user $userId');
       print('Current participants before join: ${meet.participantIds}');
-      
+
       final joinResult = await meetProvider.joinMeet(meet.id, userId);
       print('Join result: $joinResult');
 
@@ -769,9 +807,10 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         final chatId = 'meet_${meet.id}';
         await meetProvider.updateMeetChatId(meet.id, chatId);
       }
-      
+
       final updatedMeet = await meetProvider.fetchMeetById(meet.id);
-      print('After join - Meet participant IDs: ${updatedMeet?.participantIds}');
+      print(
+          'After join - Meet participant IDs: ${updatedMeet?.participantIds}');
       if (mounted && updatedMeet != null) {
         setState(() {
           _meet = updatedMeet;
@@ -813,21 +852,23 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
       await meetProvider.addUserToLeftField(meet.id, userId);
       await meetProvider.leaveMeet(meet.id, userId);
-      
+
       // Remove the chat from local storage when user leaves meet
       // This is the WhatsApp-style behavior - chats persist until you leave
       try {
         if (ServiceLocator.isInitialized && meet.chatId.isNotEmpty) {
           await persistentChatService.removeChatForUser(meet.chatId, userId);
-          print('Removed chat ${meet.chatId} from local storage (user left meet)');
+          print(
+              'Removed chat ${meet.chatId} from local storage (user left meet)');
         }
       } catch (e) {
         print('Warning: Could not remove chat from local storage: $e');
         // Don't fail the leave operation if chat removal fails
       }
-      
+
       final updatedMeet = await meetProvider.fetchMeetById(meet.id);
-      print('After leave - Meet participant IDs: ${updatedMeet?.participantIds}');
+      print(
+          'After leave - Meet participant IDs: ${updatedMeet?.participantIds}');
       if (mounted && updatedMeet != null) {
         setState(() {
           _meet = updatedMeet;
@@ -855,7 +896,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
 
     try {
       String chatId = meet.chatId;
-      
+
       // Create chat object with current meet participant data
       final currentChat = Chat(
         id: chatId,
@@ -867,13 +908,14 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         lastMessageTime: DateTime.now(),
         unreadCount: 0,
       );
-      
+
       // Update the persistent storage with current participant information
       // This ensures the cached data stays synchronized with meet changes
       try {
         if (ServiceLocator.isInitialized) {
           // Update the chat with current participant data in local storage
-          await persistentChatService.updateMeetChatParticipants(chatId, currentChat);
+          await persistentChatService.updateMeetChatParticipants(
+              chatId, currentChat);
           // Also refresh from server to ensure we have the latest data
           await persistentChatService.refreshChatParticipants(chatId, meet.id);
         }
@@ -881,7 +923,7 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
         print('Warning: Could not update chat participants in storage: $e');
         // Continue anyway - this is just a sync optimization
       }
-      
+
       if (mounted) {
         await Navigator.push(
           context,
@@ -904,28 +946,129 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
     final meetProvider = Provider.of<MeetProvider>(context, listen: false);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final userId = authProvider.user?.uid;
-    
+
     if (userId == null || _meet == null) return;
 
     try {
       final success = value
-        ? await meetProvider.registerForAvailabilityNotification(_meet!.id, userId)
-        : await meetProvider.unregisterFromAvailabilityNotification(_meet!.id, userId);
+          ? await meetProvider.registerForAvailabilityNotification(
+              _meet!.id, userId)
+          : await meetProvider.unregisterFromAvailabilityNotification(
+              _meet!.id, userId);
 
       if (mounted && success) {
         setState(() => _notifyWhenAvailable = value);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(value 
-              ? 'You\'ll be notified when a spot opens up'
-              : 'Notification canceled'
-            ),
+            content: Text(value
+                ? 'You\'ll be notified when a spot opens up'
+                : 'Notification canceled'),
             backgroundColor: value ? Colors.green : Colors.grey,
           ),
         );
       }
     } catch (e) {
       _handleError('Failed to update notification settings');
+    }
+  }
+
+  Future<void> _endMeet() async {
+    if (_meet == null || !mounted) return;
+
+    // Show confirmation dialog
+    final shouldEnd = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End Meet'),
+        content: Text(
+            'Are you sure you want to end "${_meet!.title}"? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('End Meet'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldEnd != true || !mounted) return;
+
+    setState(() => _isEndingMeet = true);
+
+    try {
+      final meetProvider = Provider.of<MeetProvider>(context, listen: false);
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userId = authProvider.user?.uid;
+
+      if (userId == null) {
+        throw Exception('User not authenticated');
+      }
+
+      // Check if user is the creator
+      if (_meet!.creatorId != userId) {
+        throw Exception('Only the creator can end this meet');
+      }
+
+      // Create updated meet with inactive status
+      final updatedMeet = _meet!.copyWith(
+        meetStatus: 'inactive',
+      );
+
+      // Update meet using the provider (which handles authentication properly)
+      final success = await meetProvider.updateMeet(updatedMeet);
+
+      if (!success) {
+        throw Exception('Failed to update meet status');
+      }
+
+      // Force refresh all provider data to ensure consistency
+      await meetProvider.refreshMeets();
+
+      // Also refresh user provider data
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      await userProvider.loadUserMeets();
+
+      // Reload meet details to reflect the change
+      await _loadMeetDetails();
+
+      debugPrint('Meet ${_meet!.id} status updated to inactive');
+      debugPrint('Updated meet status in UI: ${_meet?.meetStatus}');
+
+      if (mounted) {
+        setState(() => _isEndingMeet = false);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Meet has been ended successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        // Navigate back to previous screen with a result to indicate refresh is needed
+        Navigator.of(context).pop('meet_ended');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isEndingMeet = false);
+
+        // Provide more specific error messages
+        String errorMessage = 'Failed to end meet';
+        if (e.toString().contains('42501')) {
+          errorMessage =
+              'Permission denied. Only the meet creator can end this meet.';
+        } else if (e.toString().contains('authentication')) {
+          errorMessage = 'Authentication required. Please log in again.';
+        } else {
+          errorMessage = 'Failed to end meet: ${e.toString()}';
+        }
+
+        _handleError(errorMessage);
+      }
     }
   }
 
@@ -960,13 +1103,29 @@ class _MeetDetailScreenState extends State<MeetDetailScreen> {
       appBar: ConsistentAppBar(
         title: 'Meet Details',
         actions: [
-          if (isCreator)
+          if (isCreator && _meet!.meetStatus == 'active')
+            IconButton(
+              icon: _isEndingMeet
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : const Icon(Icons.stop_circle),
+              onPressed: _isEndingMeet ? null : _endMeet,
+              tooltip: _isEndingMeet ? 'Ending meet...' : 'End Meet',
+            )
+          else if (isCreator && _meet!.meetStatus == 'inactive')
             IconButton(
               icon: const Icon(Icons.delete),
               onPressed: () => showDialog(
                 context: context,
                 builder: (context) => DeleteMeetDialog(meetId: _meet!.id),
               ),
+              tooltip: 'Delete Meet',
             ),
         ],
       ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/providers/theme_provider.dart';
@@ -37,56 +36,66 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final ScrollController _scrollController = ScrollController();
   final FocusNode _messageFocusNode = FocusNode();
   List<Message> _messages = [];
-  final Map<String, List<Map<String, dynamic>>> _messageReactions = {}; // Store reactions for each message
+  final Map<String, List<Map<String, dynamic>>> _messageReactions =
+      {}; // Store reactions for each message
   bool _isLoading = true;
   bool _isEmojiMode = false; // Track emoji keyboard mode
   late StreamSubscription<List<Message>> _messagesSubscription;
-  int? _currentParticipantCount; // Track current participant count for meet chats
+  int?
+      _currentParticipantCount; // Track current participant count for meet chats
 
   @override
   void initState() {
     super.initState();
-    
+
     // Initialize participant count from widget
     if (!widget.isDirectMessage && widget.chat != null) {
       _currentParticipantCount = widget.chat!.participantIds.length;
     }
-    
+
     // Set current chat in notification manager to avoid notifications
     chatNotificationManager.setCurrentChat(widget.chatId);
-    
+
     // Sync participant data for meet chats before loading
     _syncParticipantData();
-    
+
     // Mark this chat as read
     _markChatAsRead();
 
     // Clear any existing notifications for this chat
-    chatNotificationManager.clearNotificationsForChat(widget.chatId, widget.isDirectMessage);
+    chatNotificationManager.clearNotificationsForChat(
+        widget.chatId, widget.isDirectMessage);
 
     // Subscribe to message updates via stream based on chat type
     if (widget.isDirectMessage) {
-      _messagesSubscription = ServiceLocator.chatService.getDirectChatMessages(widget.chatId).listen(
+      _messagesSubscription = ServiceLocator.chatService
+          .getDirectChatMessages(widget.chatId)
+          .listen(
         (messages) {
           if (mounted) {
-            print('ChatDetailScreen: Received ${messages.length} direct messages');
-            
+            print(
+                'ChatDetailScreen: Received ${messages.length} direct messages');
+
             // Remove any temporary messages that have been replaced by real ones
-            final tempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
-            final realMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
-            
+            final tempMessages =
+                _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+            final realMessages =
+                messages.where((msg) => !msg.id.startsWith('temp_')).toList();
+
             // Check if we have new real messages that should replace temp ones
             bool hasNewRealMessage = false;
             if (tempMessages.isNotEmpty && realMessages.isNotEmpty) {
               final latestRealMessage = realMessages.last;
               final latestTempMessage = tempMessages.last;
-              
+
               // If the latest real message is newer than temp message, remove temp
-              if (latestRealMessage.timestamp.isAfter(latestTempMessage.timestamp.subtract(const Duration(seconds: 5)))) {
+              if (latestRealMessage.timestamp.isAfter(latestTempMessage
+                  .timestamp
+                  .subtract(const Duration(seconds: 5)))) {
                 hasNewRealMessage = true;
               }
             }
-            
+
             setState(() {
               if (hasNewRealMessage) {
                 // Remove temp messages and use real ones
@@ -94,8 +103,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 _messages = messages;
               } else {
                 // Keep temp messages if no corresponding real message yet
-                final nonTempMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
-                final currentTempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+                final nonTempMessages = messages
+                    .where((msg) => !msg.id.startsWith('temp_'))
+                    .toList();
+                final currentTempMessages = _messages
+                    .where((msg) => msg.id.startsWith('temp_'))
+                    .toList();
                 _messages = [...nonTempMessages, ...currentTempMessages];
               }
               _isLoading = false;
@@ -126,27 +139,33 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         },
       );
     } else {
-      _messagesSubscription = ServiceLocator.chatService.getChatMessages(widget.chatId).listen(
+      _messagesSubscription =
+          ServiceLocator.chatService.getChatMessages(widget.chatId).listen(
         (messages) {
           if (mounted) {
-            print('ChatDetailScreen: Received ${messages.length} meet chat messages');
-            
+            print(
+                'ChatDetailScreen: Received ${messages.length} meet chat messages');
+
             // Remove any temporary messages that have been replaced by real ones
-            final tempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
-            final realMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
-            
+            final tempMessages =
+                _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+            final realMessages =
+                messages.where((msg) => !msg.id.startsWith('temp_')).toList();
+
             // Check if we have new real messages that should replace temp ones
             bool hasNewRealMessage = false;
             if (tempMessages.isNotEmpty && realMessages.isNotEmpty) {
               final latestRealMessage = realMessages.last;
               final latestTempMessage = tempMessages.last;
-              
+
               // If the latest real message is newer than temp message, remove temp
-              if (latestRealMessage.timestamp.isAfter(latestTempMessage.timestamp.subtract(const Duration(seconds: 5)))) {
+              if (latestRealMessage.timestamp.isAfter(latestTempMessage
+                  .timestamp
+                  .subtract(const Duration(seconds: 5)))) {
                 hasNewRealMessage = true;
               }
             }
-            
+
             setState(() {
               if (hasNewRealMessage) {
                 // Remove temp messages and use real ones
@@ -154,13 +173,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 _messages = messages;
               } else {
                 // Keep temp messages if no corresponding real message yet
-                final nonTempMessages = messages.where((msg) => !msg.id.startsWith('temp_')).toList();
-                final currentTempMessages = _messages.where((msg) => msg.id.startsWith('temp_')).toList();
+                final nonTempMessages = messages
+                    .where((msg) => !msg.id.startsWith('temp_'))
+                    .toList();
+                final currentTempMessages = _messages
+                    .where((msg) => msg.id.startsWith('temp_'))
+                    .toList();
                 _messages = [...nonTempMessages, ...currentTempMessages];
               }
               _isLoading = false;
             });
-            
+
             // Load reactions for all messages
             _loadReactionsForMessages();
 
@@ -192,31 +215,39 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Future<void> _syncParticipantData() async {
     // Only sync for meet chats, not direct messages
     if (widget.isDirectMessage || widget.chat == null) return;
-    
+
     try {
       final meetId = widget.chat!.meetId;
       if (meetId.isNotEmpty && ServiceLocator.isInitialized) {
-        print('ChatDetailScreen: Syncing participant data for chat ${widget.chatId} (meet $meetId)');
-        
+        print(
+            'ChatDetailScreen: Syncing participant data for chat ${widget.chatId} (meet $meetId)');
+
         // Refresh participant data in storage
-        await ServiceLocator.persistentChatService.refreshChatParticipants(widget.chatId, meetId);
-        
+        await ServiceLocator.persistentChatService
+            .refreshChatParticipants(widget.chatId, meetId);
+
         // Get the updated chat from storage to reflect in UI
-        final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? 'demo-user-1';
-        final updatedChats = await ServiceLocator.persistentChatService.getMeetChats(userId);
+        final userId =
+            Provider.of<AuthProvider>(context, listen: false).user?.uid ??
+                'demo-user-1';
+        final updatedChats =
+            await ServiceLocator.persistentChatService.getMeetChats(userId);
         final updatedChat = updatedChats.firstWhere(
           (chat) => chat.id == widget.chatId,
           orElse: () => widget.chat!,
         );
-        
+
         // Update the participant count if it changed
-        if (mounted && updatedChat.participantIds.length != (widget.chat?.participantIds.length ?? 0)) {
-          print('ChatDetailScreen: Participant count updated from ${widget.chat?.participantIds.length ?? 0} to ${updatedChat.participantIds.length}');
+        if (mounted &&
+            updatedChat.participantIds.length !=
+                (widget.chat?.participantIds.length ?? 0)) {
+          print(
+              'ChatDetailScreen: Participant count updated from ${widget.chat?.participantIds.length ?? 0} to ${updatedChat.participantIds.length}');
           setState(() {
             _currentParticipantCount = updatedChat.participantIds.length;
           });
         }
-        
+
         print('ChatDetailScreen: Participant sync completed');
       }
     } catch (e) {
@@ -230,13 +261,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     try {
       // Cancel current subscription
       await _messagesSubscription.cancel();
-      
+
       // Restart subscription
       if (widget.isDirectMessage) {
-        _messagesSubscription = ServiceLocator.chatService.getDirectChatMessages(widget.chatId).listen(
+        _messagesSubscription = ServiceLocator.chatService
+            .getDirectChatMessages(widget.chatId)
+            .listen(
           (messages) {
             if (mounted) {
-              print('ChatDetailScreen: Manually refreshed ${messages.length} direct messages');
+              print(
+                  'ChatDetailScreen: Manually refreshed ${messages.length} direct messages');
               setState(() {
                 _messages = messages;
                 _isLoading = false;
@@ -249,10 +283,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           },
         );
       } else {
-        _messagesSubscription = ServiceLocator.chatService.getChatMessages(widget.chatId).listen(
+        _messagesSubscription =
+            ServiceLocator.chatService.getChatMessages(widget.chatId).listen(
           (messages) {
             if (mounted) {
-              print('ChatDetailScreen: Manually refreshed ${messages.length} meet chat messages');
+              print(
+                  'ChatDetailScreen: Manually refreshed ${messages.length} meet chat messages');
               setState(() {
                 _messages = messages;
                 _isLoading = false;
@@ -277,12 +313,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         print('Chat ID is empty, cannot mark as read');
         return;
       }
-      
+
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final userId = authProvider.user?.uid ?? 'demo-user-1';
-      
+
       if (widget.isDirectMessage) {
-        await ServiceLocator.chatService.markDirectChatAsRead(widget.chatId, userId);
+        await ServiceLocator.chatService
+            .markDirectChatAsRead(widget.chatId, userId);
       } else {
         await ServiceLocator.chatService.markChatAsRead(widget.chatId, userId);
       }
@@ -295,7 +332,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void dispose() {
     // Clear current chat from notification manager
     chatNotificationManager.setCurrentChat(null);
-    
+
     _messageController.dispose();
     _scrollController.dispose();
     _messageFocusNode.dispose();
@@ -306,19 +343,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    
+
     // Determine if this is a direct message or meet chat
     final isDirectMessage = widget.isDirectMessage;
-    final chatTitle = isDirectMessage 
+    final chatTitle = isDirectMessage
         ? widget.directMessage?.userName ?? 'Direct Message'
         : widget.chat?.meetTitle ?? 'Meet Chat';
     final chatSubtitle = isDirectMessage
         ? 'Direct Message'
         : '${_currentParticipantCount ?? widget.chat?.participantIds.length ?? 0} participants';
-    
+
     // Determine color based on chat type for better theming
     IconData typeIcon = isDirectMessage ? Icons.person : Icons.group;
-    
+
     if (!isDirectMessage && widget.chat != null) {
       switch (widget.chat!.meetType.toLowerCase()) {
         case 'coffee':
@@ -335,17 +372,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           break;
       }
     }
-    
+
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark 
-          ? const Color(0xFF0B141B) 
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF0B141B)
           : const Color(0xFFE5DDD5), // WhatsApp-style background
       appBar: ConsistentAppBar(
         title: chatTitle,
         actions: [
           IconButton(
             icon: Icon(
-              typeIcon, 
+              typeIcon,
               color: Colors.white,
               size: 22,
             ),
@@ -354,26 +391,30 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.videocam_outlined, size: 26, color: Colors.white),
+            icon: const Icon(Icons.videocam_outlined,
+                size: 26, color: Colors.white),
             onPressed: () {
               // Video call functionality
             },
           ),
           IconButton(
-            icon: const Icon(Icons.call_outlined, size: 24, color: Colors.white),
+            icon:
+                const Icon(Icons.call_outlined, size: 24, color: Colors.white),
             onPressed: () {
               // Voice call functionality
             },
           ),
           if (!isDirectMessage && widget.chat != null)
             IconButton(
-              icon: const Icon(Icons.info_outline, size: 24, color: Colors.white),
+              icon:
+                  const Icon(Icons.info_outline, size: 24, color: Colors.white),
               onPressed: () {
                 // Navigate to meet details
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => MeetDetailScreen(meetId: widget.chat!.meetId),
+                    builder: (context) =>
+                        MeetDetailScreen(meetId: widget.chat!.meetId),
                   ),
                 );
               },
@@ -405,23 +446,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     onRefresh: _refreshMessages,
                     child: ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 12),
                       itemCount: _messages.length,
                       itemBuilder: (context, index) {
                         final message = _messages[index];
-                        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                        final isMe = message.senderId == (authProvider.user?.uid ?? 'demo-user-1');
-                        
+                        final authProvider =
+                            Provider.of<AuthProvider>(context, listen: false);
+                        final isMe = message.senderId ==
+                            (authProvider.user?.uid ?? 'demo-user-1');
+
                         // Add date separator if needed
                         bool showDateSeparator = false;
-                        if (index == 0 || 
-                            !_isSameDay(_messages[index - 1].timestamp, message.timestamp)) {
+                        if (index == 0 ||
+                            !_isSameDay(_messages[index - 1].timestamp,
+                                message.timestamp)) {
                           showDateSeparator = true;
                         }
-                        
+
                         return Column(
                           children: [
-                            if (showDateSeparator) _buildDateSeparator(message.timestamp),
+                            if (showDateSeparator)
+                              _buildDateSeparator(message.timestamp),
                             _buildMessageBubble(message, isMe, themeProvider),
                           ],
                         );
@@ -429,7 +475,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ),
                   ),
                 ),
-                
+
                 // Modern message input
                 _buildMessageInput(themeProvider),
               ],
@@ -440,8 +486,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   // Helper method to check if two dates are the same day
   bool _isSameDay(DateTime date1, DateTime date2) {
     return date1.year == date2.year &&
-           date1.month == date2.month &&
-           date1.day == date2.day;
+        date1.month == date2.month &&
+        date1.day == date2.day;
   }
 
   // Build date separator widget
@@ -449,7 +495,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final messageDate = DateTime(date.year, date.month, date.day);
-    
+
     String dateText;
     if (messageDate == today) {
       dateText = 'Today';
@@ -458,7 +504,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     } else {
       dateText = DateFormat('MMM d, yyyy').format(date);
     }
-    
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
@@ -490,7 +536,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark 
+        color: Theme.of(context).brightness == Brightness.dark
             ? const Color(0xFF1F2C34)
             : Colors.white,
       ),
@@ -501,7 +547,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark 
+                  color: Theme.of(context).brightness == Brightness.dark
                       ? const Color(0xFF2A3942)
                       : const Color(0xFFF7F7F7),
                   borderRadius: BorderRadius.circular(25),
@@ -511,8 +557,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   focusNode: _messageFocusNode,
                   maxLines: null,
                   textCapitalization: TextCapitalization.sentences,
-                  keyboardType: _isEmojiMode ? TextInputType.text : TextInputType.multiline,
-                  textInputAction: _isEmojiMode ? TextInputAction.send : TextInputAction.newline,
+                  keyboardType: _isEmojiMode
+                      ? TextInputType.text
+                      : TextInputType.multiline,
+                  textInputAction: _isEmojiMode
+                      ? TextInputAction.send
+                      : TextInputAction.newline,
                   decoration: InputDecoration(
                     hintText: 'Message',
                     hintStyle: TextStyle(
@@ -527,7 +577,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ),
                     prefixIcon: IconButton(
                       icon: Icon(
-                        _isEmojiMode ? Icons.keyboard : Icons.emoji_emotions_outlined,
+                        _isEmojiMode
+                            ? Icons.keyboard
+                            : Icons.emoji_emotions_outlined,
                         color: Theme.of(context).brightness == Brightness.dark
                             ? Colors.grey[500]
                             : Colors.grey[600],
@@ -540,9 +592,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         IconButton(
                           icon: Icon(
                             Icons.attach_file,
-                            color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.grey[500]
-                                : Colors.grey[600],
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.grey[500]
+                                    : Colors.grey[600],
                           ),
                           onPressed: () {
                             // Attachment functionality
@@ -551,9 +604,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         IconButton(
                           icon: Icon(
                             Icons.camera_alt_outlined,
-                            color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.grey[500]
-                                : Colors.grey[600],
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.grey[500]
+                                    : Colors.grey[600],
                           ),
                           onPressed: () {
                             // Camera functionality
@@ -586,7 +640,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     );
   }
 
-  Widget _buildMessageBubble(Message message, bool isMe, ThemeProvider themeProvider) {
+  Widget _buildMessageBubble(
+      Message message, bool isMe, ThemeProvider themeProvider) {
     return Container(
       margin: EdgeInsets.only(
         left: isMe ? 64 : 8,
@@ -595,21 +650,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         bottom: 2,
       ),
       child: Column(
-        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment:
+            isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+            mainAxisAlignment:
+                isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Flexible(
                 child: GestureDetector(
                   onLongPress: () => _showReactionPicker(message),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: isMe 
+                      color: isMe
                           ? Theme.of(context).colorScheme.primary
-                          : (Theme.of(context).brightness == Brightness.dark 
+                          : (Theme.of(context).brightness == Brightness.dark
                               ? const Color(0xFF2A3942)
                               : Colors.white),
                       borderRadius: BorderRadius.only(
@@ -644,10 +702,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         Text(
                           message.text,
                           style: TextStyle(
-                            color: isMe 
-                                ? Colors.white 
-                                : (Theme.of(context).brightness == Brightness.dark 
-                                    ? Colors.white 
+                            color: isMe
+                                ? Colors.white
+                                : (Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white
                                     : const Color(0xFF111B21)),
                             fontSize: 16,
                             height: 1.3,
@@ -661,9 +720,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                               _formatMessageTime(message.timestamp),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isMe 
+                                color: isMe
                                     ? Colors.white.withOpacity(0.7)
-                                    : (Theme.of(context).brightness == Brightness.dark
+                                    : (Theme.of(context).brightness ==
+                                            Brightness.dark
                                         ? Colors.grey[400]
                                         : Colors.grey[600]),
                               ),
@@ -685,7 +745,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ),
             ],
           ),
-          
+
           // Display reactions if any exist
           _buildReactionsDisplay(message),
         ],
@@ -697,14 +757,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Widget _buildReactionsDisplay(Message message) {
     final reactions = _messageReactions[message.id] ?? [];
     if (reactions.isEmpty) return const SizedBox.shrink();
-    
+
     // Group reactions by emoji
     final Map<String, List<Map<String, dynamic>>> reactionGroups = {};
     for (final reaction in reactions) {
       final emoji = reaction['emoji'] ?? '';
       reactionGroups.putIfAbsent(emoji, () => []).add(reaction);
     }
-    
+
     return Container(
       margin: const EdgeInsets.only(top: 6),
       child: Wrap(
@@ -715,20 +775,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           final reactionList = entry.value;
           final count = reactionList.length;
           final userReacted = _userHasReacted(reactionList);
-          
+
           return GestureDetector(
             onTap: () => _toggleReaction(message, emoji, reactionList),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: userReacted 
+                color: userReacted
                     ? Theme.of(context).colorScheme.primary.withOpacity(0.15)
                     : (Theme.of(context).brightness == Brightness.dark
                         ? Colors.grey[800]
                         : Colors.grey[100]),
                 borderRadius: BorderRadius.circular(12),
                 border: userReacted
-                    ? Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.3))
+                    ? Border.all(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withOpacity(0.3))
                     : null,
               ),
               child: Row(
@@ -766,18 +830,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   bool _userHasReacted(List<Map<String, dynamic>> reactions) {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final currentUserId = authProvider.user?.uid ?? '';
-    
+
     return reactions.any((reaction) => reaction['user_id'] == currentUserId);
   }
 
   // Toggle reaction (add if not present, remove if present)
-  Future<void> _toggleReaction(Message message, String emoji, List<Map<String, dynamic>> reactions) async {
+  Future<void> _toggleReaction(Message message, String emoji,
+      List<Map<String, dynamic>> reactions) async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final currentUserId = authProvider.user?.uid ?? '';
     final currentUserName = authProvider.user?.displayName ?? 'Unknown';
-    
+
     final userReacted = _userHasReacted(reactions);
-    
+
     try {
       if (userReacted) {
         // Remove reaction
@@ -796,10 +861,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           'emoji': emoji,
         });
       }
-      
+
       // Reload reactions for this message
       _loadReactionsForMessages();
-      
     } catch (e) {
       print('Error toggling reaction: $e');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -844,7 +908,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         chatId: widget.chatId,
         isRead: true,
       );
-      
+
       // Add message optimistically to UI immediately
       setState(() {
         _messages.add(optimisticMessage);
@@ -863,7 +927,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
       // Send message to backend
       bool success = false;
-      
+
       try {
         print('ChatDetailScreen: Trying enhanced message sending...');
         success = await ServiceLocator.chatService.sendEnhancedMessage(
@@ -879,15 +943,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         print('Enhanced message sending failed, using regular method: $e');
         success = false;
       }
-      
+
       // Fallback to regular message sending if enhanced fails
       if (!success) {
         print('ChatDetailScreen: Using fallback message sending...');
         if (widget.isDirectMessage) {
           final recipientId = widget.directMessage?.userId ?? '';
-          await ServiceLocator.chatService.sendDirectMessage(widget.chatId, userModel, recipientId, message);
+          await ServiceLocator.chatService.sendDirectMessage(
+              widget.chatId, userModel, recipientId, message);
         } else {
-          await ServiceLocator.chatService.sendChatMessage(widget.chatId, userModel, message);
+          await ServiceLocator.chatService
+              .sendChatMessage(widget.chatId, userModel, message);
         }
         print('ChatDetailScreen: Fallback message sending completed');
       }
@@ -901,7 +967,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       // Update chat list to reflect new message
       if (!widget.isDirectMessage) {
         try {
-          await ServiceLocator.persistentChatService.refreshChatParticipants(widget.chatId, widget.chat?.meetId ?? '');
+          await ServiceLocator.persistentChatService.refreshChatParticipants(
+              widget.chatId, widget.chat?.meetId ?? '');
         } catch (e) {
           print('Error refreshing chat participants after message: $e');
         }
@@ -925,7 +992,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to send message: ${e.toString()}')),
       );
-      
+
       // Remove the optimistic message on error
       setState(() {
         _messages.removeWhere((msg) => msg.id.startsWith('temp_'));
@@ -956,7 +1023,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Title
             const Text(
               'React to message',
@@ -966,10 +1033,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Emoji grid
             Wrap(
-              children: ['❤️', '👍', '😂', '😮', '😢', '😡', '🔥', '👏'].map((emoji) {
+              children:
+                  ['❤️', '👍', '😂', '😮', '😢', '😡', '🔥', '👏'].map((emoji) {
                 return InkWell(
                   onTap: () {
                     Navigator.pop(context);
@@ -986,7 +1054,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 );
               }).toList(),
             ),
-            
+
             const SizedBox(height: 16),
           ],
         ),
@@ -1018,7 +1086,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final currentUserId = authProvider.user?.uid ?? '';
       final currentUserName = authProvider.user?.displayName ?? 'Unknown';
-      
+
       if (currentUserId.isNotEmpty) {
         // Add reaction directly to database
         await _supabase.from('message_reactions').insert({
@@ -1027,10 +1095,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           'user_name': currentUserName,
           'emoji': emoji,
         });
-        
+
         // Reload reactions to show the new one
         _loadReactionsForMessages();
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Added $emoji reaction!'),
@@ -1054,10 +1122,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             .from('message_reactions')
             .select('*')
             .eq('message_id', message.id);
-        
+
         if (mounted) {
           setState(() {
-            _messageReactions[message.id] = List<Map<String, dynamic>>.from(reactions);
+            _messageReactions[message.id] =
+                List<Map<String, dynamic>>.from(reactions);
           });
         }
       } catch (e) {

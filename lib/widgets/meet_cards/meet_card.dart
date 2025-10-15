@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,7 +8,7 @@ import 'package:the_meet_app/styles/app_text_styles.dart';
 import 'package:the_meet_app/styles/app_dimensions.dart';
 import 'package:the_meet_app/widgets/common/styled_badge.dart';
 
-class MeetCard extends StatelessWidget {
+class MeetCard extends StatefulWidget {
   final Meet meet;
   final VoidCallback? onTap;
   final String? userId;
@@ -21,23 +22,53 @@ class MeetCard extends StatelessWidget {
     this.isCompact = false,
   });
 
+  @override
+  State<MeetCard> createState() => _MeetCardState();
+}
+
+class _MeetCardState extends State<MeetCard> {
+  Timer? _updateTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startUpdateTimer();
+  }
+
+  @override
+  void dispose() {
+    _updateTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startUpdateTimer() {
+    // Update every minute to refresh the time display
+    _updateTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
+      if (mounted) {
+        setState(() {
+          // This will trigger a rebuild to update the time display
+        });
+      }
+    });
+  }
+
   // Helper function for time calculation
   (String text, bool isStarted) _getTimeRemaining(DateTime meetTime) {
     final now = DateTime.now();
     final difference = meetTime.difference(now);
-    
+
     // Debug: Print the exact times being compared
     print('DEBUG TIME CALC:');
     print('  Current time: $now');
     print('  Meet time: $meetTime');
     print('  Difference: ${difference.inMinutes} minutes');
     print('  Difference: ${difference.inHours} hours');
-    
+
     if (difference.isNegative) {
       // Calculate time elapsed since start
       final elapsed = now.difference(meetTime);
       String timeAgo;
-      
+
       if (elapsed.inDays > 0) {
         timeAgo = '${elapsed.inDays}d ago';
       } else if (elapsed.inHours > 0) {
@@ -49,7 +80,7 @@ class MeetCard extends StatelessWidget {
       }
       return ('Started $timeAgo', true);
     }
-    
+
     // Calculate time remaining until meet starts
     String timeRemaining;
     if (difference.inDays > 0) {
@@ -66,7 +97,7 @@ class MeetCard extends StatelessWidget {
     } else {
       timeRemaining = 'Now';
     }
-    
+
     return (timeRemaining, false);
   }
 
@@ -122,15 +153,15 @@ class MeetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Determine icon and color based on meet type
-    final (typeIcon, typeColor) = _getTypeIconAndColor(meet.type);
+    final (typeIcon, typeColor) = _getTypeIconAndColor(widget.meet.type);
 
     return Card(
-      elevation: isCompact ? 3 : 5,
+      elevation: widget.isCompact ? 3 : 5,
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.symmetric(
-        horizontal: isCompact ? AppDimensions.spaceMd : AppDimensions.spaceLg, 
-        vertical: AppDimensions.spaceSm
-      ),
+          horizontal:
+              widget.isCompact ? AppDimensions.spaceMd : AppDimensions.spaceLg,
+          vertical: AppDimensions.spaceSm),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
         side: BorderSide(
@@ -140,13 +171,13 @@ class MeetCard extends StatelessWidget {
       ),
       shadowColor: Colors.black.withOpacity(0.15),
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Cover Image
             _buildCoverImage(typeIcon, typeColor),
-            
+
             // Content
             Padding(
               padding: const EdgeInsets.all(AppDimensions.spaceLg),
@@ -155,7 +186,7 @@ class MeetCard extends StatelessWidget {
                 children: [
                   // Title
                   Text(
-                    meet.title,
+                    widget.meet.title,
                     style: AppTextStyles.headerMedium.copyWith(
                       fontSize: 18,
                     ),
@@ -163,19 +194,17 @@ class MeetCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: AppDimensions.spaceSm),
-                  
+
                   // Location
                   Row(
                     children: [
-                      const Icon(
-                        Icons.location_on, 
-                        size: AppDimensions.iconSmall, 
-                        color: AppColors.formIconColor
-                      ),
+                      const Icon(Icons.location_on,
+                          size: AppDimensions.iconSmall,
+                          color: AppColors.formIconColor),
                       const SizedBox(width: AppDimensions.spaceXs),
                       Expanded(
                         child: Text(
-                          meet.location,
+                          widget.meet.location,
                           style: AppTextStyles.bodySecondary,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -184,7 +213,7 @@ class MeetCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppDimensions.spaceSm),
-                  
+
                   // Date and Time details for additional context
                   Row(
                     children: [
@@ -195,7 +224,7 @@ class MeetCard extends StatelessWidget {
                       ),
                       const SizedBox(width: AppDimensions.spaceXs),
                       Text(
-                        meet.getFormattedDate(),
+                        widget.meet.getFormattedDate(),
                         style: AppTextStyles.bodySecondary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -209,13 +238,17 @@ class MeetCard extends StatelessWidget {
                       const SizedBox(width: AppDimensions.spaceXs),
                       Text(
                         () {
-                          final (timeText, isStarted) = _getTimeRemaining(meet.time);
+                          final (timeText, isStarted) =
+                              _getTimeRemaining(widget.meet.time);
                           return isStarted ? timeText : "Starts in: $timeText";
                         }(),
                         style: AppTextStyles.bodySecondary.copyWith(
                           color: () {
-                            final (_, isStarted) = _getTimeRemaining(meet.time);
-                            return isStarted ? AppColors.errorText : AppColors.successGreen;
+                            final (_, isStarted) =
+                                _getTimeRemaining(widget.meet.time);
+                            return isStarted
+                                ? AppColors.errorText
+                                : AppColors.successGreen;
                           }(),
                           fontWeight: FontWeight.w500,
                         ),
@@ -240,7 +273,7 @@ class MeetCard extends StatelessWidget {
           width: double.infinity,
           child: _buildCoverImageContent(typeIcon, typeColor),
         ),
-        
+
         // Gradient overlay for text readability
         Positioned(
           top: 0,
@@ -248,9 +281,10 @@ class MeetCard extends StatelessWidget {
           right: 0,
           child: Container(
             padding: EdgeInsets.symmetric(
-              horizontal: AppDimensions.spaceMd, 
-              vertical: isCompact ? AppDimensions.spaceXs : AppDimensions.spaceSm
-            ),
+                horizontal: AppDimensions.spaceMd,
+                vertical: widget.isCompact
+                    ? AppDimensions.spaceXs
+                    : AppDimensions.spaceSm),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -269,17 +303,19 @@ class MeetCard extends StatelessWidget {
                 _buildBadge(
                   color: typeColor,
                   icon: typeIcon,
-                  text: meet.type,
+                  text: widget.meet.type,
                 ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.only(top: 4),
                   child: _buildBadge(
-                    color: meet.participantIds.length >= meet.maxParticipants 
-                        ? AppColors.errorText 
+                    color: widget.meet.participantIds.length >=
+                            widget.meet.maxParticipants
+                        ? AppColors.errorText
                         : AppColors.successGreen,
                     icon: _getParticipantIcon(),
-                    text: '${meet.participantIds.length}/${meet.maxParticipants}',
+                    text:
+                        '${widget.meet.participantIds.length}/${widget.meet.maxParticipants}',
                     useMinSize: true,
                   ),
                 ),
@@ -294,17 +330,19 @@ class MeetCard extends StatelessWidget {
 
   // Helper method for cover image content
   Widget _buildCoverImageContent(IconData typeIcon, Color typeColor) {
-    return meet.isDefaultImage
-      ? Image.asset(
-          meet.displayImageUrl,
-          fit: BoxFit.cover,
-        )
-      : CachedNetworkImage(
-          imageUrl: meet.displayImageUrl,
-          fit: BoxFit.cover,
-          placeholder: (context, url) => _buildSimplePlaceholder(typeIcon, typeColor),
-          errorWidget: (context, url, error) => _buildErrorPlaceholder(typeIcon, typeColor),
-        );
+    return widget.meet.isDefaultImage
+        ? Image.asset(
+            widget.meet.displayImageUrl,
+            fit: BoxFit.cover,
+          )
+        : CachedNetworkImage(
+            imageUrl: widget.meet.displayImageUrl,
+            fit: BoxFit.cover,
+            placeholder: (context, url) =>
+                _buildSimplePlaceholder(typeIcon, typeColor),
+            errorWidget: (context, url, error) =>
+                _buildErrorPlaceholder(typeIcon, typeColor),
+          );
   }
 
   // Simple placeholder for loading images
@@ -320,7 +358,7 @@ class MeetCard extends StatelessWidget {
       ),
     );
   }
-  
+
   // Error placeholder with gradient background
   Widget _buildErrorPlaceholder(IconData icon, Color color) {
     return Container(
@@ -362,11 +400,12 @@ class MeetCard extends StatelessWidget {
 
   // Helper to determine participant icon
   IconData _getParticipantIcon() {
-    if (userId != null && meet.participantIds.contains(userId)) {
+    if (widget.userId != null &&
+        widget.meet.participantIds.contains(widget.userId)) {
       return Icons.check_circle;
     }
-    return meet.participantCount >= meet.maxParticipants 
-        ? Icons.group_off 
+    return widget.meet.participantCount >= widget.meet.maxParticipants
+        ? Icons.group_off
         : Icons.group;
   }
 }

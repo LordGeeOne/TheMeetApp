@@ -34,13 +34,11 @@ class AlertService {
         'user_location': await _getCurrentUserLocation(),
       };
 
-      final response = await _supabase
-          .from('alerts')
-          .insert(alertData)
-          .select()
-          .single();
-      
-      debugPrint('AlertService: Saved alert ${response['id']} for meet $meetId');
+      final response =
+          await _supabase.from('alerts').insert(alertData).select().single();
+
+      debugPrint(
+          'AlertService: Saved alert ${response['id']} for meet $meetId');
       return response['id'];
     } catch (e) {
       debugPrint('AlertService: Error saving alert: $e');
@@ -51,14 +49,12 @@ class AlertService {
   /// Get all alerts for a specific meet
   Future<List<Alert>> getAlertsForMeet(String meetId) async {
     try {
-      final response = await _supabase
+      final data = await _supabase
           .from('alerts')
           .select()
           .eq('meet_id', meetId)
-          .order('timestamp', ascending: false)
-          .execute();
-      
-      final data = response.data as List;
+          .order('timestamp', ascending: false);
+
       return data.map((doc) => Alert.fromMap(doc)).toList();
     } catch (e) {
       debugPrint('AlertService: Error getting alerts for meet $meetId: $e');
@@ -69,14 +65,12 @@ class AlertService {
   /// Get all alerts for a specific user
   Future<List<Alert>> getAlertsForUser(String userId) async {
     try {
-      final response = await _supabase
+      final data = await _supabase
           .from('alerts')
           .select()
           .eq('user_id', userId)
-          .order('timestamp', ascending: false)
-          .execute();
-      
-      final data = response.data as List;
+          .order('timestamp', ascending: false);
+
       return data.map((doc) => Alert.fromMap(doc)).toList();
     } catch (e) {
       debugPrint('AlertService: Error getting alerts for user $userId: $e');
@@ -87,16 +81,14 @@ class AlertService {
   /// Mark an alert as resolved
   Future<bool> resolveAlert(String alertId, String resolvedByUserId) async {
     try {
-      final response = await _supabase
-          .from('alerts')
-          .update({
-            'resolved': true,
-            'resolved_at': DateTime.now().toIso8601String(),
-            'resolved_by': resolvedByUserId,
-          })
-          .eq('id', alertId);
-      
-      debugPrint('AlertService: Resolved alert $alertId by user $resolvedByUserId');
+      await _supabase.from('alerts').update({
+        'resolved': true,
+        'resolved_at': DateTime.now().toIso8601String(),
+        'resolved_by': resolvedByUserId,
+      }).eq('id', alertId);
+
+      debugPrint(
+          'AlertService: Resolved alert $alertId by user $resolvedByUserId');
       return true;
     } catch (e) {
       debugPrint('AlertService: Error resolving alert $alertId: $e');
@@ -107,11 +99,8 @@ class AlertService {
   /// Delete an alert
   Future<bool> deleteAlert(String alertId) async {
     try {
-      await _supabase
-          .from('alerts')
-          .delete()
-          .eq('id', alertId);
-      
+      await _supabase.from('alerts').delete().eq('id', alertId);
+
       debugPrint('AlertService: Deleted alert $alertId');
       return true;
     } catch (e) {
@@ -127,8 +116,23 @@ class AlertService {
     return Stream.value([]);
   }
 
+  /// Get all alerts from the database
+  Future<List<Alert>> getAllAlerts() async {
+    try {
+      final data = await _supabase
+          .from('alerts')
+          .select()
+          .order('timestamp', ascending: false);
+
+      return data.map((doc) => Alert.fromMap(doc)).toList();
+    } catch (e) {
+      debugPrint('AlertService: Error getting all alerts: $e');
+      return [];
+    }
+  }
+
   /// Stream of unresolved alerts
-  /// TODO: Implement with proper Supabase realtime subscriptions  
+  /// TODO: Implement with proper Supabase realtime subscriptions
   Stream<List<Alert>> streamUnresolvedAlerts() {
     // For now, return empty stream to prevent compilation errors
     return Stream.value([]);

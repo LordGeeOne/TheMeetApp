@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart' as provider_pkg; // Add prefix to avoid conflict
+import 'package:provider/provider.dart'
+    as provider_pkg; // Add prefix to avoid conflict
 import 'package:the_meet_app/providers/auth_provider.dart';
 import 'package:the_meet_app/screens/login_screens/login_background.dart';
 import 'package:the_meet_app/screens/login_screens/login_foreground.dart';
@@ -16,7 +17,8 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
   bool _isLoading = false;
   String _errorMessage = '';
   bool _obscurePassword = true;
@@ -36,24 +38,54 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _handleEmailSignIn() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     // Dismiss keyboard
     FocusScope.of(context).unfocus();
-    
+
     setState(() {
       _isLoading = true;
       _errorMessage = '';
       _showSignUpPrompt = false; // Clear prompt when starting new attempt
     });
-    
+
     try {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
-      
-      // Use AuthProvider to handle signin
-      final authProvider = provider_pkg.Provider.of<AuthProvider>(context, listen: false);
+
+      // Check if this is a patrol officer email first
+      if (email.toLowerCase() == 'wackskuby1t@gmail.com') {
+        // Authenticate patrol officer with Supabase - use the provided password
+        final authProvider =
+            provider_pkg.Provider.of<AuthProvider>(context, listen: false);
+
+        try {
+          // Authenticate using the actual email and password provided
+          final success = await authProvider.signInWithEmail(email, password);
+
+          if (success && mounted) {
+            Navigator.pushReplacementNamed(context, '/patrol-officer-home');
+          } else {
+            // If login fails, show normal login error
+            setState(() {
+              _errorMessage =
+                  'Invalid patrol officer credentials. Please check your email and password.';
+            });
+          }
+        } catch (e) {
+          // Handle authentication errors normally
+          final parsedError = _parseSupabaseError(e.toString());
+          setState(() {
+            _errorMessage = parsedError;
+          });
+        }
+        return;
+      }
+
+      // Use AuthProvider to handle signin for regular users
+      final authProvider =
+          provider_pkg.Provider.of<AuthProvider>(context, listen: false);
       final success = await authProvider.signInWithEmail(email, password);
-      
+
       if (success && mounted) {
         Navigator.pushReplacementNamed(context, '/home');
       }
@@ -63,7 +95,8 @@ class _LoginPageState extends State<LoginPage> {
         setState(() {
           _errorMessage = parsedError;
           // Show sign up prompt only for invalid email message
-          _showSignUpPrompt = parsedError.contains('Please enter a valid email address');
+          _showSignUpPrompt =
+              parsedError.contains('Please enter a valid email address');
         });
       }
     } finally {
@@ -74,32 +107,34 @@ class _LoginPageState extends State<LoginPage> {
       }
     }
   }
-  
+
   Future<void> _handleEmailSignUp() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     // Dismiss keyboard
     FocusScope.of(context).unfocus();
-    
+
     setState(() {
       _isLoading = true;
       _errorMessage = '';
       _isWarning = false;
     });
-    
+
     try {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
       final name = _nameController.text.trim();
-      
-      final authProvider = provider_pkg.Provider.of<AuthProvider>(context, listen: false);
+
+      final authProvider =
+          provider_pkg.Provider.of<AuthProvider>(context, listen: false);
       final success = await authProvider.signUpWithEmail(email, password, name);
-      
+
       if (success && mounted) {
         // Switch to login mode and show verification message
         setState(() {
           _isSignUp = false;
-          _errorMessage = 'Please check your email and click the confirmation link, then come back and login.';
+          _errorMessage =
+              'Please check your email and click the confirmation link, then come back and login.';
           _isWarning = true;
           // Preserve the email for convenience
           _passwordController.clear();
@@ -108,7 +143,8 @@ class _LoginPageState extends State<LoginPage> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Please check your email and click the confirmation link, then come back and login.';
+          _errorMessage =
+              'Please check your email and click the confirmation link, then come back and login.';
           _isWarning = true;
         });
       }
@@ -124,7 +160,7 @@ class _LoginPageState extends State<LoginPage> {
   String _parseSupabaseError(String error) {
     // Detailed error handling with specific messages
     final message = error.toLowerCase();
-    
+
     if (message.contains('email not confirmed')) {
       return 'Your email is not confirmed yet. Please check your inbox and spam folder for the confirmation link, then try logging in again.';
     } else if (message.contains('invalid login credentials')) {
@@ -145,7 +181,7 @@ class _LoginPageState extends State<LoginPage> {
     } else if (message.contains('500')) {
       return 'Server error occurred. Please try again. If the problem persists, try clearing your browser cache or using a private/incognito window.';
     }
-    
+
     // Return the actual error for debugging but cleaned up
     return 'Error: ${error.replaceAll('Exception: ', '').replaceAll('AuthException: ', '')}.';
   }
@@ -169,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
               });
             },
           ),
-          
+
           // Foreground layer
           Positioned(
             top: 180, // Adjust this to position the white container
@@ -201,7 +237,8 @@ class _LoginPageState extends State<LoginPage> {
               onSubmit: _isSignUp ? _handleEmailSignUp : _handleEmailSignIn,
               onPasswordChanged: (value) {
                 if (_isSignUp) {
-                  setState(() {}); // Trigger rebuild for password strength indicator
+                  setState(
+                      () {}); // Trigger rebuild for password strength indicator
                 }
               },
             ),
@@ -210,5 +247,4 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
-  
 }
